@@ -58,3 +58,16 @@ Runs `gate.py` with numpy and with `--no-numpy`, `docs_check.py --base origin/ma
 `gate: PASS | numpy: Ran N tests ... | no numpy: Ran N tests ...`, `docs: PASS | missing lines and tokens: 0`,
 `merge: PASS | no conflicts with origin/main` (FAIL with the failing mode, the missing count or the conflicted
 files). Exit 1 if any fails; `--verbose` adds each tool's tail on stderr. Paste the three lines in the PR body.
+
+## One-source audit: `onesource/audit.mjs`
+```
+node scripts/dev/onesource/audit.mjs SITE OUT.json [owner,1,5]   # SITE holds index.html and data/ (board.json, boards/N.json)
+```
+What every view of the page prints, per board, so one quantity can be compared across views (owner, 28 Dec 2026:
+"Same data displaying differently depending on location is inexcusable"). A phone browser (Playwright, as
+`tests/smoke.mjs`), the clock frozen at each board's `generated_at`, the owner's board and `?team=1..12`; every view
+from the bottom bar and the More sheet, every folded row and Future lineups tab opened. Per view: `named` (hero score,
+bar labels, win ring, Starters band, Wrap score, tiles), `rows` (each element with a player id: summary and opened
+text), `tabs`, `text`; plus the More sheet's lines and Start/Sit as the page's own `ssHalf` draws each rostered
+player. It reads only and checks nothing: run it on the base commit and on the change and diff the two files
+(`reports/one_source_audit.md` holds the before table). Needs `NODE_PATH` to reach Playwright where it is not local.

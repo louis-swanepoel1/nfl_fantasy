@@ -118,6 +118,14 @@ class ComingStart(unittest.TestCase):
     """D9: Coming weeks starts at the next week once Week 13's lineup is locked or the week is over."""
 
     def weeks(self, b, **kw):
+        """As a build writes it: each player locked once his game has kicked off at the build's clock, and
+        board.score from those rows (the played note reads board.score: team_score, coming.score_note)."""
+        import team_score
+        built = kw.get("at") or C._ts((b.get("clock") or {}).get("built")) or C._ts(b.get("generated_at"))
+        for p in b["players"]:
+            ko = C._ts(p.get("kickoff_utc"))
+            p["locked"] = bool(built and ko and GC.kicked_off(ko, built))
+        b["score"] = team_score.board_score(b)
         c = C.coming_block(b, **kw)
         return c, [x["week"] for x in c["weeks"]]
 

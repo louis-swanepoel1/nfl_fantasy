@@ -11,6 +11,7 @@ made here, once (CLAUDE.md "One method per quantity"):
                 when he is listed and the rule priced him, else our model's chance of playing that week (next week:
                 next_values' p_play; later weeks: 1, as the card's healthy weeks); 0 on a reserve list.
   number()      (shown, chance): the median x the chance, 0 under coming.SURE_OUT ("ruled out").
+  no_game()     why he has no game for his fantasy team that week (a reserve list, an IR spot): 0 and out in both views.
   card_weeks()  {week: {"v", "h", "pp"}} for every week after this one, on a card (model.build_board's
                 players[].weeks_shown): next week our model on that game (ctx.next_values' healthy, what Start/Sit
                 reads), weeks after next Ctx.ros_live(basis="median") (RB/WR/TE (next + neutral)/2 on the median,
@@ -45,6 +46,17 @@ def chance(p_back_w, p_play, status) -> float:
     if AV.is_long_term(status):
         pp = 0.0
     return pp
+
+
+def no_game(status, in_ir: bool = False) -> str | None:
+    """Why he has no game for his fantasy team in a coming week, whatever his number: a reserve list, suspension or
+    not with the team (status.reason), or a reserve (IR) spot on his fantasy roster ("IR"); None when he has one.
+    One rule for Future lineups (future._no_game: 0 and out) and Start/Sit's next week (audit row 6, owner, 28 Dec
+    2026: "Is should be pulled from one source"), so a player in an IR spot never reads a chance in one view and 0
+    in the other."""
+    if AV.is_long_term(status):
+        return AV.reason(status)
+    return "IR" if in_ir else None
 
 
 def number(healthy: float, pp: float) -> tuple[float, float, float, bool]:
