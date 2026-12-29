@@ -1172,5 +1172,7 @@ instruction.
 
 PR-ready (round 5 task 2 tree, 29 Dec 2026):
 ```
-PR_READY_LINES
+gate: PASS | numpy: Ran 4551 tests in 537.454s OK (skipped=3) | no numpy: Ran 4551 tests in 540.056s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
 ```
