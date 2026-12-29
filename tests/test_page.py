@@ -340,11 +340,12 @@ class Page(unittest.TestCase):
         """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
         status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
         flag the build would write. stamp=False keeps the fixture's own flags (the page must read them).
-        board.score likewise: my side recomputed from the edited rows by the build's own function
+        board.score always (stamp or not; a board without the field stays without): my side recomputed from the edited rows by the build's own function
         (team_score.board_score), the opponent's kept."""
-        if stamp and isinstance(board, dict):
-            from model import stamp_in_doubt
-            stamp_in_doubt(board.get("players"))
+        if isinstance(board, dict):
+            if stamp:
+                from model import stamp_in_doubt
+                stamp_in_doubt(board.get("players"))
             sc = board.get("score")
             if isinstance(sc, dict):
                 import team_score
@@ -3579,7 +3580,7 @@ class Page(unittest.TestCase):
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
         broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L, b);", "", 1), "columns shown once seeding is fixed")
-        broken("menu line", "toilet", lambda h: h.replace('`last place ${Math.round((me.last_prob || 0) * 100)}%`', '"playoffs 0%"', 1), "the League menu line reads")
+        broken("menu line", "toilet", lambda h: h.replace('`last place ${pOdds(me.last_prob || 0)}`', '"playoffs 0%"', 1), "the League menu line reads")
         broken("future no_game", "place", lambda h: h.replace("const NG = ((F && F.no_game)", "const NG = ((null && F.no_game)", 1), "no-game Week 17")
         broken("coming no_game", "out", lambda h: h.replace("data-nogame=", "data-nogam=", 2), "doesn't list Week 17 as no game")
         broken("league suggestion repeats the card", "toilet", lambda h: h.replace('league: ["#bracket-odds"', 'league: ["#nothing"', 1),

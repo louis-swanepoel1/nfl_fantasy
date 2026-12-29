@@ -1679,15 +1679,27 @@ function noGameCard(b) {
 // scripts/team_score.py (scored points once kicked off, a covered starter's worth while his auto-sub is to play,
 // else projection × chance). teamScore is its only reader: This week's hero and bars, the Starters band and the
 // Wrap print these strings and nothing else; the page sums nothing and the simulation's mean is never a total.
-// No board.score (a board built before it): null, and no view prints a total. Read after a kickoff the build had
-// to come, it stays the build's number under the views' "As of" marks.
+// No board.score (a board built before it): null, and no view prints a total. A starter who has kicked off since
+// the build (playedP by the page's clock, week timing D2) no longer counts his projection: the number the build
+// counted for him (team_score.row_pts: his spot's worth or exp_pts, 1 decimal) comes off and he leaves the
+// to-play mark, here, once, so every view still prints one number that the Starters rows add up to.
 const leftMark = a => !a || !a.length ? "" : `${a.length <= 2 ? a.join(", ") : a.length} to play`;
 function teamScore(b) {
   const s = b && b.score;
   if (!s || !isNum(s.me)) return null;
-  return { me: n1(s.me), them: isNum(s.them) ? n1(s.them) : null, meV: +s.me, themV: isNum(s.them) ? +s.them : null,
-    left: (s.left_me || []).length, theirLeft: (s.left_them || []).length,
-    markMe: s.final ? "" : leftMark(s.left_me), markThem: s.final ? "" : leftMark(s.left_them) };
+  const P = Object.fromEntries((b.players || []).map(p => [p.id, p]));
+  let me = +s.me, i = 0;
+  const leftMe = [];     // board.score.left_me is the starters still to play at the build, in lineup order (team_score.my_side)
+  for (const l of b.lineup || []) { const p = P[l.player_id];
+    if (!p || p.locked || p.game_state === "live" || p.game_state === "final") continue;
+    const name = p.bye ? null : (s.left_me || [])[i++];
+    if (!kickedOff(p)) { if (name != null) leftMe.push(name); continue; }
+    const v = p.slot_value && isNum(p.slot_value.pts) ? p.slot_value.pts : p.exp_pts;
+    if (isNum(v)) me -= +n1(v); }
+  me = Math.max(0, Math.round(me * 10) / 10);
+  return { me: n1(me), them: isNum(s.them) ? n1(s.them) : null, meV: me, themV: isNum(s.them) ? +s.them : null,
+    left: leftMe.length, theirLeft: (s.left_them || []).length,
+    markMe: s.final ? "" : leftMark(leftMe), markThem: s.final ? "" : leftMark(s.left_them) };
 }
 const tsNum = (T, side) => `<span class="tscore" data-side="${side}">${side === "me" ? T.me : T.them}</span>`;
 const tsMark = (T, side) => { const t = side === "me" ? T.markMe : T.markThem; return t ? `<span class="tmark" data-side="${side}">${esc(t)}</span>` : ""; };

@@ -636,9 +636,11 @@ async function startSitFlow(page, scheme, hasTrades) {
     if (ys.length === 2 && ys[0].some((y, i) => Math.abs(y - ys[1][i]) > 1)) fail.push(`${tag}/${lbl}: the table rows start at different heights (${ys.map(y => y.join(",")).join(" v ")})`);
     if (ys.length === 2 && ys[0].length && !(await page.textContent("#startsit")).includes("Matchup")) fail.push(`${tag}/${lbl}: the table has no Matchup band`);
     // Each number once: a half's own number shows one time (his next game's, when this week's is over).
-    for (const [R, H] of [[A, ha], [B, hb]]) { const v = ssEffV(S, R); if (typeof v === "number" && !R.lk && !R.why) {
-      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
-      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)} shows ${k} times`);
+    // A player in doubt reads as on his lineup row: his healthy number with the asterisk (the page's ssShown), once.
+    for (const [R, H] of [[A, ha], [B, hb]]) { const v0 = ssEffV(S, R); if (typeof v0 === "number" && !R.lk && !R.why) {
+      const dbt = !!R.d && typeof R.h === "number" && v0 === R.v, v = dbt ? R.h : v0;
+      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}${dbt ? "\\*" : ""}(?![\\d.])`, "g")) || []).length;
+      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)}${dbt ? "*" : ""} shows ${k} times`);
     } }
     // A game that is over is never the matchup in a half; his next game says its week; two weeks say so in one line.
     for (const [R, H] of [[A, ha], [B, hb]]) if (ssOver(S, R)) {
@@ -1232,17 +1234,19 @@ try {
         const SUM_MARK = "* counts each player in doubt at his chance to play";
         if (totalTxt && !/^\d+\.\d pts(\*.*)?$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
         // The total is board.score.me (scripts/team_score.py), the one team score every view prints; the rows add up
-        // to it whenever the page's clock and the build agree on who has kicked off (a board read after a kickoff it
-        // had to come keeps the build's total, marked "As of"). No board.score: no total at all.
+        // to it; a starter who kicked off after the build comes off it (the page's teamScore). No board.score: no total at all.
         const SC = board.score && typeof board.score.me === "number" ? board.score : null;
-        const sameClock = startRows.every(r => { const p = PL[r.id]; return !p || played(p) === !!(p.locked || p.game_state === "live" || p.game_state === "final"); });
         if (!SC && totalTxt) fail.push(`${scheme}/week: the Starters band prints "${totalTxt}" with no board.score`);
-        if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== (+SC.me).toFixed(1))
-          fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}`);
+        // Week timing D2: a starter who has kicked off since the build stops counting what the build counted for him.
+        const since = startRows.reduce((t, r) => { const p = PL[r.id], sv = p && p.slot_value;
+          return !p || !played(p) || p.locked || p.game_state === "live" || p.game_state === "final" ? t : t + +f1(sv && sv.pts != null ? sv.pts : p.exp_pts || 0); }, 0);
+        const want = SC ? Math.max(0, +SC.me - since).toFixed(1) : null;
+        if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== want)
+          fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}${since ? ` less ${since.toFixed(1)} kicked off since the build` : ""}`);
         // A scored row shows his points to 1 decimal while the total adds them exactly (a final score is Sleeper's):
         // each scored starter may leave the rows 0.05 apart from the total, no more.
         const nScored = startRows.filter(r => PL[r.id] && played(PL[r.id])).length;
-        if (SC && sameClock && Math.abs(rowSum - SC.me) > 0.051 + 0.05 * nScored)
+        if (SC && Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051 + 0.05 * nScored)
           fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))

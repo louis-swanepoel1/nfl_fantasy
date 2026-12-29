@@ -12,8 +12,13 @@ The last two are rounded to 1 decimal per row first, as the page shows each row 
 own rounding can leave the rows 0.05 a scored starter apart from the total, never more.
 The simulation's mean (matchup.my_mean / their_mean) feeds only win %, odds and the hero's bars.
 The opponent's side uses the same rule on his Sleeper starters with the build's values for them (the
-values the matchup simulation is given); his covers are not counted (owner, 26 Dec 2026: "Assume none
-were set"). Standard library only; it computes no player number of its own.
+values the matchup simulation is given). No auto-sub of his is counted: the build knows of none (the
+auto-subs on a board are the ones that board recommends to its own team; the simulation's bench covers
+are a share of managers who swap, an odds input, not a set sub), so each of his starters still to play
+counts projection x chance. His own board can therefore show another number before kickoff (his
+suggested lineup and its auto-subs): the registered, non-gating cross-board diagnostic.
+A starter who kicks off after the build: the page's teamScore takes his row number off (week timing D2).
+Standard library only; it computes no player number of its own.
 """
 from __future__ import annotations
 
