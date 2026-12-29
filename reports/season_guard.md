@@ -1346,6 +1346,41 @@ of a pair; `delivery_on.json`: 0.000 points pooled and in every season).
   which seasons fire; it does. **The live rows must carry team-season clusters** (`season_guard.team_season`); the
   ledger rows the weekly job feeds the guard (task r2-t2) should be keyed that way.
 
+### Live path (29 Dec 2026, task r2-t2)
+
+**What the ledger logs** (`ledger.ros_fields`, private ledger only; the full board's `ros` is already public, so
+`display.public_board` gains nothing): each owner-board entry whose card carries `ros.delivery` keeps
+`ros_weekly` (ros.weekly, the delivered values), `ros_if_plays` (ros.weekly_if_plays) and `ros_delivery` (the
+factors), each `{week: value}` over the delivered later weeks only, overwritten by each pre-kickoff build and frozen at
+his kickoff like the rest of the entry. Not in `FIRST_KEYS`. Absence-priced cards and DEFs have no `ros.delivery`, so
+nothing is logged (off = on there). Wide rows ("league") do not carry a skill player's `ros` and `ledger_wide.py` was
+not widened, so the live guard reads the owner's board only: about 16 players × 16 origin weeks ≈ 250 (player,
+origin) groups and ≈ 2,200 (player, origin, target week) rows a season, about 90 KB of ledger JSON, across about 13-16
+team-season clusters (far fewer than the back-test's ~4,000 origin rows over 32 teams, so the live z is noisier).
+
+**How the rows are formed** (`season_guard.ledger_ros_pairs`, kind `derived_later_value` in `ROS_LEDGER_KINDS`, only
+when the entry's `rule.measure` is `"ros_sum"`): the origin is a player's week-w0 graded ledger row
+(`grade_ledger.entry_row`, published before his week-w0 kickoff). For each delivered week t > w0 that is graded: **on**
+= `ros_weekly[t]`; **off** = `ros_if_plays[t]` × `delivery.TABLE_TODAY["pooled"][min(t − w0, 5)]`, rounded to 2 dp as
+`delivery.deliver` rounds (what main served before the switch); **actual** = Sleeper's scored points for week t under
+league scoring from the stat lines grade_ledger already loads (`grade_ledger.actual_lookup`; 0 when he did not play;
+an unread week is counted in `missing_actual` by week and left out, never filled in); **cluster** =
+`team_season(season, team)` of the origin row; key = player id, origin = w0. A week counts as graded once it has a
+graded row and no row waiting for its game (`grade_ledger.graded_weeks`). `write_ledger_state` evaluates the entry
+through `season_guard.evaluate` (the one evaluator) into `.cache/season_guard_ledger.json`, and `_merge_ledger` merges
+it like the other ledger kinds; a soft failure is a note, never a failed grade.
+
+**First live season: 2027.** 2026's ledger has no logged rest-of-season weeks, so its `later_delivery` season reads
+"no graded week of 2026 yet" (dry run of `grade_ledger.py` on the ledger as of 29 Dec 2026: `later_delivery 2026:
+watch, 0 weeks`, no warnings). The first rows are logged from Week 1 of 2027; its first possible fire is the 6th graded
+target week.
+
+Tests: `tests/test_season_guard_ros_ledger.py` (deploy gate): logging only with `ros.delivery` and never in "first";
+hand-checked off/on (TABLE_TODAY) with undelivered weeks skipped, unread actuals counted, team-season clusters and
+ungraded weeks ignored; a synthetic season like 2023 (actuals follow today's table) flags after the 6th graded week,
+one like 2026 (actuals between the two tables) does not. Switching off to `delivery.TABLE` fails three tests, the
+2023-like one included.
+
 ### Wording replaced (archived verbatim)
 
 | Date | Where | Old text | New text |
