@@ -29,14 +29,16 @@ by an absence rule (Out, Doubtful, a reserve list: the return curve owns those, 
 """
 from __future__ import annotations
 
+import derived_later                # job 7's switch (OFF): today's very value while off; reports/derived_later.md
+
 POSITIONS = ("QB", "RB", "WR", "TE", "K", "DEF")
-HORIZONS = (1, 2, 3, 4, 5)          # weeks ahead; measured to 5, the last one stands in beyond
+HORIZONS = derived_later.get("delivery.HORIZONS", (1, 2, 3, 4, 5))   # weeks ahead; measured to 5, the last stands in beyond
 STATES = ("starter", "backup", "questionable", "returner")
-PRIOR = 3000.0                      # published points of weight on the parent (about 300 player-weeks)
-STARTER_SNAP = {"RB": 0.5, "WR": 0.65, "TE": 0.6}
-RETURN_GAMES = 3                    # a returner for his first three team games back
-MIN_LEVEL = 3.0                     # the house's graded rows
-MIN_P_PLAY = 0.5
+PRIOR = derived_later.get("delivery.PRIOR", 3000.0)   # published points of weight on the parent (about 300 player-weeks)
+STARTER_SNAP = derived_later.get("delivery.STARTER_SNAP", {"RB": 0.5, "WR": 0.65, "TE": 0.6})
+RETURN_GAMES = derived_later.get("delivery.RETURN_GAMES", 3)   # a returner for his first three team games back
+MIN_LEVEL = derived_later.get("delivery.MIN_LEVEL", 3.0)       # the house's graded rows
+MIN_P_PLAY = derived_later.get("delivery.MIN_P_PLAY", 0.5)
 
 
 def starter(position: str, snap4=None, qb_start=None) -> bool:
