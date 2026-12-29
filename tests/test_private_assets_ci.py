@@ -39,6 +39,7 @@ _spec.loader.exec_module(ttw)
 BOARD = ROOT / ".github" / "workflows" / "board.yml"
 TRAIN = ROOT / ".github" / "workflows" / "train_blend.yml"
 WORKFLOWS = (BOARD, TRAIN)
+ALL_WORKFLOWS = tuple(sorted((ROOT / ".github" / "workflows").glob("*.yml")))   # uploads and prints: every workflow
 FETCH_STEP = "Fetch private assets"
 SITE_FILES = {"index.html", "data/board.json", "data/boards", "data/teams.json", "data/usage.json"}
 
@@ -138,7 +139,7 @@ class Uploads(unittest.TestCase):
 
     def test_no_upload_artifact_path_covers_a_manifest_path(self):
         n = 0
-        for wf in WORKFLOWS:
+        for wf in ALL_WORKFLOWS:
             for job, spec in _jobs(wf).items():
                 for s in spec.get("steps", []):
                     if str(s.get("uses", "")).startswith(("actions/upload-artifact", "actions/upload-pages-artifact")):
@@ -268,7 +269,7 @@ class NeverPrinted(unittest.TestCase):
                 r"|python3?\s+-m\s+json\.tool)(?![\w-])")
 
     def test_no_step_prints_an_asset(self):
-        for wf in WORKFLOWS:
+        for wf in ALL_WORKFLOWS:
             for job, spec in _jobs(wf).items():
                 for s in spec.get("steps", []):
                     for line in _code(str(s.get("run", ""))).splitlines():
