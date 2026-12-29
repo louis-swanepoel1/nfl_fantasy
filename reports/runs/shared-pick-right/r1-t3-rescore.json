@@ -1,0 +1,8 @@
+{
+ "id": "t3-rescore",
+ "status": "partial",
+ "commits": [
+  "67304d74"
+ ],
+ "summary": "23 changes leaned on pick-right; 10 used per-arm close sets (class A, 0 class B); 5 re-scored on identical pairs (9 comparisons), 5 skipped (blend matrices or refit inputs not on disk). No flips. SUPPORT LOST: own_model.RIDGE WR 3 (per-arm z +2.56 -> identical +0.02 pts z +0.37; miss size still sound z +0.22). Job 7 delivery table: per-arm +0.25 z 7.39 -> identical -0.02 pts z -0.72, HOLDS on weekly miss size (+0.63% z 5.97, 2-SE, guard 2022). Others HOLD: RIDGE QB +0.30 z 0.61, DEF -0.08 z -0.67; kdef K +0.06 z 0.23, DEF +0.06 z 0.45 (unverified); qbstat -0.14 z -0.57 (unverified); longhist QB +0.25 z 1.07, RB +0.06 z 0.29. Registry results for primary and both diagnostics. pr_ready: gate PASS both modes, docs FAIL (13 items, main's page.md change after branch cut, pre-existing), merge PASS. Ran on Opus (Fable usage limit; owner 26 Dec 'Carry on on Opus (Recommended)')."
+}
