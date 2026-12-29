@@ -2001,11 +2001,11 @@ function playerDetail(p) {
   const line = lineTile(p);
   const tiles = (skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], line]
     : p.pos === "QB" ? [[n1(p.recent_pts), "Avg pts L4"], line]
-    : [[n1(p.ros?.value_if_plays ?? p.ros?.value), "Rest of season/wk"], [n1(p.ros?.playoff_avg_if_plays ?? p.ros?.playoff_avg), "Playoff avg"], line]).filter(Boolean);
+    : [[n1(rosOf(p.ros)), "Rest of season/wk"], [n1(rosOf(p.ros, "playoff_avg")), "Playoff avg"], line]).filter(Boolean);
   // The rest-of-season numbers are his healthy level (the weeks Future lineups shows). No factor table, weight
   // or factor's points anywhere (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically
   // gives our entire weighting system away"); an old board's factor table and expert ranks are never read.
-  const extra = skill && p.ros ? `Rest of season ${n1(p.ros.value_if_plays ?? p.ros.value)}/wk, playoffs ${n1(p.ros.playoff_avg_if_plays ?? p.ros.playoff_avg)}` : "";
+  const extra = skill && p.ros ? `Rest of season ${n1(rosOf(p.ros))}/wk, playoffs ${n1(rosOf(p.ros, "playoff_avg"))}` : "";
   // Played: the game's result and the projection; flags and injury notes are stale, so they go.
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
@@ -2200,7 +2200,7 @@ function fwRow(l, kind) {
   const body = [
     star ? `<div class="meta doubt"><span class="astx">${astWords(chance, isNum(l.healthy) ? l.healthy : null)}</span></div>` : "",
     l.out ? `<div class="meta">${outWhy}: counts 0 this week.</div>` : "",
-    isNum(r.value_if_plays ?? r.value) ? `<div class="meta">Rest of season ${n1(r.value_if_plays ?? r.value)}/wk${isNum(r.playoff_avg_if_plays ?? r.playoff_avg) ? `, playoffs ${n1(r.playoff_avg_if_plays ?? r.playoff_avg)}` : ""}</div>` : "",
+    isNum(rosOf(r)) ? `<div class="meta">Rest of season ${n1(rosOf(r))}/wk${isNum(rosOf(r, "playoff_avg")) ? `, playoffs ${n1(rosOf(r, "playoff_avg"))}` : ""}</div>` : "",
     p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(l.name)} ↗</a></div>` : "",
   ].filter(Boolean).join("") || `<div class="meta">Nothing more for this week.</div>`;
   return `<details class="row fw-row${kind === "ir" ? " ir" : ""}${l.out ? " out" : ""}" data-pid="${esc(l.id)}" data-kind="${kind}"><summary>${badge}
@@ -2402,6 +2402,13 @@ const addGone = id => koGone(KO[String(id)]);
 // then the first week that still counts, "Wk 14 9.1", never "this wk"; a board that didn't know says nothing.
 const hasPlayed = (x, id) => (x && x.this_week_played === true) || addGone(id) || koGone(((x || {}).availability || {}).kickoff_utc);
 const fromWk = x => isNum(x && x.value_from) && isNum(x.value_from_week) ? `Wk ${x.value_from_week} ${n1(x.value_from)}` : "";
+// One shown rest-of-season week (audit row 7; "The page shows if-plays per week"; owner, 28 Dec 2026: "Is should be
+// pulled from one source"): the lineup row's players[].ros.value_if_plays ?? value, looked up by id; a player not on
+// the board keeps the row's own number (fb). Gains and costs stay the build's (delivered).
+let ROS_P = {};
+const rosOf = (r, k = "value") => r ? (r[k + "_if_plays"] ?? r[k]) : undefined;
+const rosWk = (id, fb, k = "value") => { const v = rosOf((ROS_P[String(id)] || {}).ros, k); return isNum(v) ? +v : fb; };
+const spareIds = w => new Set(((w && w.drop_candidates) || []).filter(d => d && d.spare).map(d => String(d.player_id)));
 const weekOnly = s => !!s.this_week_only || !(isNum(s.gain_ros) && s.gain_ros > 0.05);
 // A plan step that only helps this week and can't any more: his game, or my K/DEF slot, has kicked off.
 const streamStale = (a, pos) => a.kind === "stream" && (addGone(a.player_id) || koGone(SLOT_KO[pos]));
@@ -2520,7 +2527,8 @@ function addsCard(w) {
   // A stand-out stash has its own block (stashNextCard): one fact, one place.
   const stashIds = new Set((w.stash_next || []).filter(Boolean).map(r => String(r.id)));
   const tg = (w.targets || []).filter(Boolean).filter(x => !stashIds.has(String(x.player_id)));
-  const dc = (w.drop_candidates || []).filter(Boolean);
+  const dc = (w.drop_candidates || []).filter(Boolean), spare = spareIds(w);
+  const dropWk = (id, fb) => spare.has(String(id)) ? "spare" : isNum(rosWk(id, fb)) ? n1(rosWk(id, fb)) + "/wk" : "suggested";
   const rows = tg.map(x => ({ id: x.player_id, name: x.name, pos: x.pos, team: x.team, gain: x.gain, unit: "/wk", bid: (x.importance && isNum(x.importance.suggested)) ? x.importance.suggested : x.bid && x.bid.suggested,
     run: runOf(x.availability, w), x, step: stepOf(x.player_id), gone: addGone(x.player_id) || koGone((x.availability || {}).kickoff_utc) }))
     .filter(r => !(r.step && stepStale(r.step)));
@@ -2552,10 +2560,10 @@ function addsCard(w) {
   const rowHtml = (r, i) => {
     const x = r.x, d = r.d;
     const drops = [];
-    if (x.drop && x.drop.name) drops.push(`<li data-drop="${esc(x.drop.name)}"><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${isNum(x.drop.ros) ? n1(x.drop.ros) + "/wk" : "suggested"}</span>${schedStrip(x.drop.sched_sum)}</li>`);
+    if (x.drop && x.drop.name) drops.push(`<li data-drop="${esc(x.drop.name)}"><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${dropWk(x.drop.player_id, x.drop.ros)}</span>${schedStrip(x.drop.sched_sum)}</li>`);
     if (!r.kdef) for (const c of dc) {
       if (drops.length >= 3 || !c.name || (x.drop && c.name === x.drop.name) || !(isNum(c.ros) && isNum(x.ros) && c.ros < x.ros)) continue;
-      drops.push(`<li data-drop="${esc(c.name)}"><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${n1(c.ros)}/wk · ${plus(x.ros - c.ros)}</span>${schedStrip(c.sched_sum)}</li>`);
+      drops.push(`<li data-drop="${esc(c.name)}"><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${dropWk(c.player_id, c.ros)} · ${plus(x.ros - c.ros)}</span>${schedStrip(c.sched_sum)}</li>`);
     }
     // His opponents sit right above his drop's, week under week, so the two schedules compare by eye.
     const strip = schedStrip(x.sched_sum);
@@ -2772,6 +2780,7 @@ function renderWaivers(w, b) {
   if (!w) { el.innerHTML = `<section class="card" id="adds"><h2>Best adds</h2><p class="empty">No waiver data in this build.</p></section>`; return; }
   [KO, SLOT_KO] = waiverKickoffs(w, b);
   BOARD_WEEK = b && b.week;
+  ROS_P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
   const t = w.timing || {};
   const lg = w.league || [];
   const me = lg.find(x => x.me) || {};
@@ -2787,7 +2796,7 @@ function renderWaivers(w, b) {
   // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
   const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : d.spare ? "spare" : `${n1(rosWk(d.player_id, d.ros))}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
@@ -2796,7 +2805,7 @@ function renderWaivers(w, b) {
     // Marks, in the tables' own column words (Wk · ROS · Playoffs).
     const mp = k.mine && (k.mine.this_week_played === true || koGone(SLOT_KO[pos]) || koGone(k.mine.game_utc));
     const mwk = !k.mine ? "" : mp ? fromWk(k.mine) : `Wk ${n1(k.mine.this_week)}`;
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(rosWk(k.mine.id, k.mine.ros))} · Playoffs ${n1(rosWk(k.mine.id, k.mine.playoff_avg, "playoff_avg"))}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const live = (k.advice || []).filter(a => !streamStale(a, pos));
     const advice = live.filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     // The matchup a row names is the week his numbers count from (opp_week): this week's only while his game is to
