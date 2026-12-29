@@ -36,6 +36,25 @@ GROUP B (the three passed together, key_role.joint_B, on the sound bar only: no 
     store reads the same fields; the served Blend number was NOT scored here). The same constants are read live by
     every board number built on model.role and the team projection (expected targets, later weeks, waivers,
     trades), so they move with it. No season guard: no season fell below z -2.
+
+GROUP C (the rule 3 values and the RB half-life passed together, key_role.joint_C, on the sound bar only: no measured
+gain, -0.00% miss size, z -0.52, with 2024 clearly worse (z -2.15): a season-guard entry goes with a switch-on)
+  - model.RB_CORE_SHARE, model.RANK_RATIO, model.RB_INFLATED_JUMP, model.CORE_MIN_GAMES (rule 3: which absent
+    teammate makes a game's role "inflated"; model.rb_core_share(), rank_ratio(), rb_inflated_jump(),
+    core_min_games()): each moves vol and exp_targets and what is built on them, as group B's do: FIELDS_VERSION bump,
+    data/training repack with the switch on, Base refit, Blend rebuild (the served Blend number was NOT scored).
+  - model.BIG_FAVOURITE (rule 2's "Volume risk" depth flag, model.volume_risk_spread(); display only): no stored
+    field, no served number, nothing to rebuild. The flag is barely a sign at any cut (flagged players fall short of
+    their number 51.0% of the time at 7 and 51.7% at 1, against 50.8% for all candidates) and a switch-on flags 3.5
+    times the rows: the report recommends leaving it out of a first switch-on, or dropping the flag.
+  - own_model.USAGE_HL RB (not wired: integration): as group A's own_model values.
+
+THE WHOLE SWITCH (key_role.joint_all, run once): every served-number value of groups A, B and C together, each season
+at its own nested picks, on the Base rows. Miss size +0.01% (z 0.42) but close-pair pick-right 54.34% -> 54.23%
+(z -1.19, under the -1 bar): the set did NOT pass together. Leaving any one group out passes; leaving group B out
+recovers the most (pick-right z +0.13), so group B is the one to leave out of a switch-on. Before ON is set, remove
+group B's three names (or more) from DERIVED. The returns gates (group A) are the only values here with a measured
+gain and were scored on their own rows (key_role.joint_A).
 """
 from __future__ import annotations
 
@@ -50,6 +69,7 @@ DERIVED = {
     # not wired: integration (scripts/own_model.py is the integrator's; see the docstring)
     "own_model.KAL_RATIOS": 0.04,     # today 0.02: the ratio behind om_b_kal (RB); KAL_RATIOS[0] and the "b_kal0.02" key
     "own_model.TREND.form": 0.20,     # today 0.30: TREND["form"], the share of his level behind om_t_form_hot (WR)
+    "own_model.USAGE_HL": {"RB": 1000},   # today RB 6 games (TE 6 stands): 1000 = no decay inside the usage window
     # group B (scripts/model.py: share_weights(), team_window(), matchup_cap())
     "model.SHARE_WEIGHTS": [1.2 ** i for i in range(4)],   # today [4, 3, 2, 1]: geometric, r = 1.2 (1, 1.2, 1.44, 1.728)
     "model.TEAM_WINDOW": 1,                                # today 5 games
