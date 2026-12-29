@@ -2063,6 +2063,28 @@ try {
         const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
         for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
       }
+      // Free agents (one_source_followup W1-W2; owner, 28 Dec 2026: "Is should be pulled from one source"): every
+      // free-agent row the board carries reads one per-week rest of season, its ros_if_plays (the card's if-plays,
+      // else its own number), wherever Waivers prints his "Rest of season/wk" tile; a board without the field (an
+      // older board) is checked only for one number per player.
+      if (wv) {
+        const fa = {}, put = (id, r) => { if (id != null && r && !PL[String(id)] && r.ros_if_plays != null) (fa[String(id)] = fa[String(id)] || new Set()).add(one(r.ros_if_plays)); };
+        for (const t of W.targets || []) put(t.player_id, t);
+        for (const k of ["kicker", "defense"]) for (const c of [...((W[k] || {}).pivot || []), ...((W[k] || {}).stream || [])]) put(c.player_id, c);
+        for (const x of W.spikes || []) put(x.player_id, x);
+        for (const s of ((W.plan || {}).steps || [])) put((s.add || {}).id, s);
+        for (const [id, set] of Object.entries(fa)) if (set.size > 1) fail.push(`${scheme}/waivers: free agent ${id}'s rows carry ${[...set].join(" and ")} as his rest of season`);
+        const tiles = await page.$$eval("#waivers details[data-pid]", els => els.map(e => [e.getAttribute("data-pid"),
+          [...e.querySelectorAll(".tile")].filter(t => /Rest of season\/wk/.test(t.textContent)).map(t => (t.querySelector("b") || {}).textContent || "")]));
+        const seen = {};
+        for (const [id, nums] of tiles) for (const n of nums) {
+          if (PL[String(id)] || !/^\d+\.\d$/.test(n.trim())) continue;
+          (seen[id] = seen[id] || new Set()).add(n.trim());
+          const want = fa[String(id)];
+          if (want && want.size === 1 && !want.has(n.trim())) fail.push(`${scheme}/waivers: free agent ${id} shows ${n.trim()} rest of season/wk, his row's if-plays number is ${[...want][0]}`);
+        }
+        for (const [id, set] of Object.entries(seen)) if (set.size > 1) fail.push(`${scheme}/waivers: free agent ${id} reads ${[...set].join(" and ")} rest of season/wk in two places`);
+      }
     }
     for (const Q of expect.same || []) {
       for (const [view, sel] of Q.where) {

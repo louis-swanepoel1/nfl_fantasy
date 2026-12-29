@@ -1732,6 +1732,32 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, "Waivers showed the delivered rest of season and the smoke test passed")
         self.assertIn("the lineup row's rest of season", out.stderr)
 
+    def fa_ros_board(self) -> tuple[dict, dict]:
+        """The fixture board and its first Best adds target: rest of season delivered (ros) and if plays
+        (ros_if_plays, his card's value_if_plays: one_source_followup W1)."""
+        b, _ = self.ros_board()
+        t = next(t for t in b["waivers"]["targets"] if t.get("ros_if_plays") is not None)
+        f1 = lambda v: f"{v:.1f}"  # noqa: E731
+        assert f1(t["ros"]) != f1(t["ros_if_plays"]), "the fixture's delivered and if-plays numbers must differ"
+        return b, {"id": t["player_id"], "ifp": f1(t["ros_if_plays"]), "old": f1(t["ros"])}
+
+    def test_free_agent_rest_of_season_reads_if_plays(self):
+        """One source (owner, 28 Dec 2026: "Is should be pulled from one source, should it not?"): a free agent's
+        Best adds tile reads his row's ros_if_plays (the card's if-plays, the basis my players' rows show), never
+        the delivered number; the smoke test's free-agent check (one number per player, equal to the field) passes."""
+        b, t = self.fa_ros_board()
+        same = [{"q": "free agent rest of season", "value": f"{t['ifp']}Rest of season/wk",
+                 "not": [f"{t['old']}Rest of season/wk"], "where": [["waivers", f'#adds details[data-pid="{t["id"]}"] .tile']]}]
+        self.render(b, "free agent rest of season, if plays", {"same": same})
+
+    def test_free_agent_rest_of_season_reads_if_plays_break(self):
+        """Deliberate break: the Best adds tile back on the row's delivered x.ros fails the smoke test."""
+        b, _ = self.fa_ros_board()
+        out = self.run_smoke(b, "free agent rest of season, delivered", page=lambda h: h.replace(
+            '[n1(rosOf(x, "ros")), "Rest of season/wk"]', '[n1(x.ros), "Rest of season/wk"]'))
+        self.assertNotEqual(out.returncode, 0, "a free agent showed his delivered rest of season and the smoke test passed")
+        self.assertIn("his row's if-plays number", out.stderr)
+
     def test_opponent_kicked_off_since_the_build_comes_off_his_total(self):
         """One rule for both sides (week timing D2): an opponent starter still to play at the build whose game has
         kicked off since comes off his total (his row number, never kept as projection) and leaves the "Them:" mark,
