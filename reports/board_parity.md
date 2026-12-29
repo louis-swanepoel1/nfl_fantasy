@@ -10,6 +10,21 @@ same on origin/main); the chief of staff adds them.
 Pre-registration: `reports/registry/board_parity.jsonl`, idea `board_parity_schedule`, primary
 `all_every_build_one_job` (commit 782ab1f4). Round 1 changes nothing live.
 
+## Summary
+
+- **23 differences** from your board on the other 11: **11 must go**, 10 are legitimate, **2 need your answer**
+  (6 questions in all, section 3.4). No section, menu or view is missing on any board.
+- **Today** the others are rebuilt 8 times a week (06:10 SAST daily, Wednesday 18:10 SAST) and at merges, yours
+  19 times plus game days; on Tue 29 Dec, 09:40 SAST, all 11 were **11.79 hours behind yours**.
+- **Cost of parity:** the 11 boards take **92 s median, 134 s at the worst tenth** (132 builds; 8.4 s a team).
+- **Minutes are not billed** (public repository, 0 billable ms on 4 runs): the 2,000 budget does not bind. Run
+  time is about 20,000 minutes a month today (18,262 from 1 to 29 Dec); parity adds about 112 to 124.
+- **Your board** is published about 39 minutes after its build starts (30 are the browser test). The chosen
+  variant moves it **0 s** later; the registered primary would move it 92 s median, 134 s at the worst tenth.
+- **Verdict:** the primary (all boards before one deploy) **fails**, 134 s against a 60 s bar. Round 2 builds
+  **`two_deploys`** (yours as today, the others about 2.5 minutes later), once you answer Q1 and Q2.
+- **Round 2:** 3 build tasks, 17 named tests that fail on today's main, 9 rule lines to change (section 3).
+
 ## 1. Differences (round 1, task 1: audit)
 
 **What was compared.** The live site on Tue 29 Dec 2026, fetched 09:40 SAST: `data/board.json` (the owner's,
@@ -228,7 +243,8 @@ Reading the tables:
   were made private or the jobs moved to larger runners. If the minutes were billed, December would be about
   **20,000** (18,262 measured in 28.3 days: pull requests 9,410, pushes 5,070, scheduled 2,892, manual 890), ten
   times the allowance, because a build is 35 to 47 billed minutes, not the 7 the estimate in `board.yml` and
-  CLAUDE.md ("Budget ~1,080 of 2,000") uses. `board.yml` line 9 still says "private repo: 2,000 a month"; line 92
+  `reports/rules_detail.md` ("~1,080 a month of the 2,000"; CLAUDE.md no longer carries a budget line: task 3's
+  correction) uses. `board.yml` line 9 still says "private repo: 2,000 a month"; line 92
   says "The repo is public, so minutes are free".
 - **Limits that apply either way** (measured here where it says so, otherwise from memory, not verified):
   scheduled runs start late or not at all (measured above); one run at a time holds the `pages-<ref>`
@@ -284,3 +300,399 @@ published and whether a team-news build beats kickoff; `ci_gate.LAST_START_MIN` 
 
 Template blockers met in this task (not worked on): `board.yml`'s crons carry 2026 dates (19, 20, 25, 26, 27 Dec,
 3 Jan) and UTC kickoff slots; `ci_gate.SITE_BOARD` is this site's URL.
+
+## 3. Round 2 build plan (round 1, task 3)
+
+**Check of sections 1 and 2 first (29 Dec 2026).** `audit.py` re-run on the saved live data gives the same
+`audit.json` as task 1's (equal object; 11.79 h, 11 stale, 79 shape paths, 2 by ownership, 106,837 bytes).
+`minutes.py` re-run on the saved 506 runs prints the same tables as section 2 (the build-class table and the
+variant table compared line by line). Every constant and branch the table cites was found where it says
+(`league_boards.py` lines 38–41, 182, 231–234; `index.html` `OTHER_STALE_H`, `reasonText`, `openTeams`, the
+`ageH <= 8` branch; `wrap_live.py` lines 737 and 810; `wrap.for_roster`; `build_board.py` `base_warnings`;
+`trade_tools.TIME_BUDGET` 25). **One mismatch, corrected in 2.3:** section 2 quoted "Budget ~1,080 of 2,000" as
+CLAUDE.md's; CLAUDE.md's Schedule bullet has no budget line today (it says "Actions minutes are free: **the repo
+is public**"); the 1,080 figure lives in `reports/rules_detail.md` line 677. The project brief's "total about
+1,650 of 2,000" (training job) is not in CLAUDE.md either: nothing to change there. No number changed.
+
+**What round 2 builds: `two_deploys`,** pending the owner's word on Q1 and Q2 (3.4). By the registered rule no
+variant passes, because condition (2) fails for today's build before any board is added; `two_deploys` is the
+first in the registered order that meets every condition a variant can change, and it leaves the owner's path
+exactly as it is.
+
+### 3.1 The three build tasks, in order
+
+Each task writes its tests from 3.2 first, sees them fail, then makes the change. One agent a task, one after the
+other (they share `build_board.py`, `league_boards.py` and the test files). Decision logic and workflow: an
+independent reviewer for tasks 1 and 2; task 3 is page and docs, reviewed by the chief of staff.
+
+**Order against the two branches that merge first** (read 29 Dec 2026, origin/main c9c39aa9):
+
+| Branch | State | Touches that round 2 also touches |
+|---|---|---|
+| `claude/build-status` | local only, 19 commits ahead of main, **not on origin** | `index.html` › `render(b, meta)` (the 8-hour branch, beside `meta.other`), `renderAbout`, `leagueOdds`; `scripts/league_boards.py` › `build_others` (+5: `build_due.stamp(..., others=True)`); `scripts/model.py` › `build_board` (+8); `scripts/build_due.py` (new: `OTHERS_CRONS`, `counts(others=)`); `.claude/rules/page.md` line 54 (Header); `board.yml` (the offline test list); `tests/smoke.mjs` (+99), `tests/test_page.py` (+83), `tests/test_build_due.py` (new), `tests/test_dev_tools.py`, `scripts/dev/README.md` |
+| `claude/one-source-totals` | on origin, 41 commits ahead | `index.html` (152 lines: `renderWeek`, `renderWaivers`, `renderTrades`, `renderLeague`, `matchupHero`, `playerDetail`, `addsCard`, `planCard`, `fwRow`, `ssHalf`; not `render`, `openTeams` or `reasonText`); `.claude/rules/page.md` (three other bullets), `CLAUDE.md` (two other bullets), `reports/rules_detail.md`, `reports/owner_decisions.jsonl` (+2 lines), `board.yml` (the offline test list), `scripts/model.py` (+22), `tests/smoke.mjs` (+92), `tests/test_page.py` (+217), `tests/test_dev_tools.py`, `tests/test_public_board.py`, `scripts/dev/README.md` |
+
+- Round 2 starts from main **after both are merged**. The real overlap is `claude/build-status`: its
+  `others=True` stamp and `OTHERS_CRONS` are exactly what row 20 removes, and its edit to `render` sits on the
+  lines rows 3 and 4 change. Task 1 can start before it merges only without the row 20 part; task 2 cannot.
+- Page changes below are named by function and rule, never by line number: both branches move `index.html`.
+- Every rule quote in 3.3 is from origin/main c9c39aa9; the builder greps each again after the merges.
+
+**Task 1: build and schedule (rows 1, 2, 7, 9, 20 and the schedule).** Big job, alone; about 60 calls.
+
+- `.github/workflows/board.yml`: the `Build data/board.json` step's `OTHER_TEAMS_BUDGET` expression (600 on two
+  crons, pushes and `inputs.others`, else 0) becomes 600 on every build; the comment block above it ("To keep the
+  Actions minutes for the owner, the others are rebuilt only on ...") and the header's "private repo: 2,000 a
+  month" note are rewritten. Two deploys: the owner's board is built, smoke-tested, assembled and deployed as
+  today; then a step builds the others, the site is assembled again and deployed again. The `build` job already
+  holds `pages: write` and `id-token: write`; today the one deploy is the separate `deploy` job (`needs:
+  build`), so the builder chooses between a deploy step inside `build` for the owner's and the `deploy` job for
+  the second, or two artifacts with two deploy jobs. The concurrency group `pages-<ref>` stays. First thing to
+  measure, on the PR's own CI run and one manual fast run: the 11 boards' seconds on the fast path (never run in
+  CI) and B, the others' lag.
+- `scripts/build_board.py` › `main`: a way to run the owner's board alone and, later in the same job, the others
+  alone from the saved state without rewriting `data/board.json` (for example `--others-only`); if the shared
+  `Ctx` cannot be kept between the two steps, the builder reports the rebuild cost (task 2 estimated setup 48 s
+  + data 29 s for a second job) before going on. `inputs.all_teams` must stay true on the owner's step so the
+  owner's league odds take the shared path on every build (row 18).
+- `scripts/league_boards.py`: `FAST_BUDGET` 0 → the full budget; `budget`; the module note "0 on the team-news
+  builds"; `OTHER_TRADE_BUDGET` 8 → `trade_tools.TIME_BUDGET` (25 s; up to 187 s more for the 11 boards while
+  trades are open, none of it before the owner's deploy); `FULL_BUDGET` (900 in code, 600 in CI: one number) and
+  `PER_TEAM_MAX` sized from the measured 134 s p90 + 187 s, guard kept; `build_others` reason "skipped:
+  owner-only build" only for a replay or `--others-budget 0`; `teams_index` unchanged (stale = not rebuilt).
+- `scripts/build_due.py` (after `claude/build-status`): drop `OTHERS_CRONS` and the `others` argument of `counts`,
+  `build_due` and `stamp`; `league_boards.build_others` stamps every board from the one cron list.
+- Tests: 3.2 numbers 1–8.
+
+**Task 2: the same fields and the same page (rows 3, 4, 5, 6, 10, 12, 13, 20's page half).** About 60 calls.
+
+- `scripts/wrap_live.py`: the state dict's `"pregame_matchup": ... if inp.primary else None` → every roster's
+  pre-kickoff win chance, kept point-in-time (frozen before kickoff, never recomputed after); source in order of
+  preference: the private ledger's `decisions` per roster, else a small per-week store beside `.cache/boards`.
+  `refresh_frozen`'s `if getattr(inp, "primary", True)` warning → the team it concerns.
+- `scripts/build_board.py` › `main` and `scripts/wrap.py` › `for_roster`: the owner's wrap goes through
+  `for_roster` too, so `wrap.prev.by_roster` (107 KB) leaves the owner's board. `base_warnings`: shared-work
+  warnings (raised while building the shared `Ctx`) reach every board; roster-only ones stay with their roster;
+  the season-guard line as Q3 answers. `scripts/league_boards.py` › `team_inputs` takes the shared list.
+- `index.html` › `render` (`meta.other` branch, `OTHER_STALE_H`, the `#stale` notice and the "· N days ago"
+  header), `reasonText`, `openTeams` (the legend "Boards for other teams can be a few hours older than the
+  owner's."), `buildStatus` (after `claude/build-status`): one status rule for every board; no text says "the
+  owner's"; a board that kept its last good copy says "Its last update ran out of time." or "Its last update
+  didn't finish." in the status line; the age notice as Q5 answers.
+- Tests: 3.2 numbers 9–15.
+
+**Task 3: rules, the same-look checks and the re-audit.** About 40 calls; page and docs.
+
+- The rule lines of 3.3 in `CLAUDE.md`, `.claude/rules/page.md`, `reports/rules_detail.md`; the two 29 Dec
+  answers are in `reports/owner_decisions.jsonl` by then (chief of staff).
+- `tests/smoke.mjs` team flow and `tests/test_page.py` › `test_league_other_team`: the same-look step (3.2
+  number 16) replaces the stale-notice step.
+- `scripts/dev/parity/audit.py`: a `--strict` mode that exits 1 when a path differs by ownership, with its test
+  (3.2 number 17); then both parity scripts on one same-build set of 12 boards (round 1 could only compare
+  boards built 11.79 h apart): the 77 "state" paths should fall to roster-only ones, rows 7 and 11–13 seen in
+  data where a fixture can show them.
+- `tests/test_ci_gate.py` minutes simulation and `scripts/ci_gate.py` notes (3.2 number 8 lands in task 1; the
+  wording of the notes here).
+
+**What must not change, in any task.**
+
+- Owner first: the owner's board is built, written and deployed, complete, before any other team's work; nothing
+  the others do can delay, fail or rewrite it (owner, 30 Nov 2026: "I am the one paying and the main user").
+- Another team's board never fails the build, and a team not rebuilt keeps its last good board (`.cache/boards`).
+- Every published board goes through `display.public_board` (owner, 5 Dec 2026), the kept ones too.
+- No text names the owner's team on another's page; `?pick`, `?team=<id>`, the remembered team, Switch team and
+  "No board for X yet" work as today; the owner's default load fetches only `data/board.json`.
+- No number changes on any board: no model file, switch, fit or `config.json` value; the owner's board bytes are
+  the same before and after, apart from `wrap.prev.by_roster` leaving it.
+- `ci_gate`'s gates and the cron list; the ledger's contents apart from an added per-roster field if task 2
+  takes that route; `blend-train`; `BACKLOG.md` (chief of staff).
+
+### 3.2 Tests that fail on today's main
+
+Not written; each is offline. "Row" is section 1.1's table. Rows 8, 9 (as a fallback), 14, 16–19, 21–23 are
+LEGITIMATE and need none; rows 11 and 15 wait for Q3 and Q4.
+
+| # | Row | File › test | Assertion | Why it fails today |
+|---|---|---|---|---|
+| 1 | 1, schedule | `tests/test_ci_gate.py` › `test_every_build_builds_every_board` | for every schedule string in `board.yml`, a push to main and both manual inputs, the build step's `OTHER_TEAMS_BUDGET` evaluates above 0 | 0 on 17 of the 19 regular crons and on every gated cron |
+| 2 | 2 | `tests/test_league_boards.py` › `test_fast_build_builds_the_others` | `LB.budget(fast=True) == LB.budget(fast=False) > 0` | `FAST_BUDGET` is 0.0 |
+| 3 | 1, 9 | `tests/test_league_boards.py` › `test_a_skipped_team_is_a_fault_not_the_schedule` | a default build (no replay, no `--others-budget 0`) of a fixture league leaves no `teams.json` row with `stale: true` or a "skipped:" reason | a fast or owner-only default build marks all others "skipped: owner-only build" |
+| 4 | 7 | `tests/test_league_boards.py` › `test_other_teams_get_the_same_trade_search_time` | `LB.team_inputs(...).trade_budget` equals the owner's (`trade_tools.TIME_BUDGET`) | 8.0 against 25.0 |
+| 5 | 20 | `tests/test_build_due.py` › `test_every_board_is_due_at_the_owners_time` | for one build time, `stamp` gives another team's board the owner's `build_due_utc`; `build_due` has no `OTHERS_CRONS` | no `build_due.py` on main; after `claude/build-status`, `others=True` gives a later time |
+| 6 | schedule | `tests/test_ci_gate.py` › `test_owner_is_deployed_before_the_others_are_built` | in `board.yml` the owner's deploy comes before the step that builds the others, and a second deploy after it | one build step, one deploy |
+| 7 | schedule (owner first) | `tests/test_league_boards.py` › `test_others_only_run_never_rewrites_the_owners_board` | the others-only run leaves `data/board.json` byte for byte and still exits 0 when every other team fails | no such run exists |
+| 8 | schedule | `tests/test_ci_gate.py` › `test_minutes_count_the_other_boards_on_every_build` | the month simulation counts the others' seconds on every build that reaches the build step, and the total printed equals the figure the workflow note states | 8 builds a week counted; note says "~345 a month" |
+| 9 | 6 | `tests/test_wrap_live.py` › `test_every_team_keeps_its_pre_kickoff_win_chance` | a state built with `primary=False` and a pre-kickoff matchup has `matchup.win_prob_before` filled, and a kicked-off build never overwrites it | `None` unless `inp.primary` |
+| 10 | 10 | `tests/test_league_boards.py` › `test_owner_board_carries_no_other_teams_wrap` | `"by_roster"` is not in the owner's written `wrap.prev` | the owner's wrap skips `for_roster` |
+| 11 | 12 | `tests/test_wrap_live.py` › `test_frozen_scores_warning_reaches_every_team` | `refresh_frozen` with `primary=False` and no final scores appends the same warning | guarded by `primary` |
+| 12 | 13 | `tests/test_league_boards.py` › `test_shared_work_warnings_reach_every_board` | a warning raised while the shared `Ctx` is built is on every team's board; an owner-roster one is on the owner's only | others start from the snapshot taken before |
+| 13 | 6, 10 | `tests/test_league_boards.py` › `test_same_sections_and_fields_on_every_board` | fixture league, one build: the key tree to depth 4 of the owner's board equals another team's with the same roster state | `wrap.prev.by_roster`, `wrap.live.matchup.win_prob_before` |
+| 14 | 3, 20 | `tests/test_page.py` › `test_one_build_status_for_every_board` | the owner's page and `?team=<id>` drawn from boards with the same build time show the same status and notices at +1, +9, +20 and +44 h; `OTHER_STALE_H` is not in `index.html` | 8 h flag on one, 30 h notice on the other |
+| 15 | 4, 5 | `tests/test_page.py` › `test_no_page_text_says_the_owners` | no string the page can draw holds "the owner's", "once a day" or "few hours older" | `reasonText`, `openTeams` |
+| 16 | 3, 4, 5, 20 | `tests/smoke.mjs` team flow › same-look step (run by `tests/test_page.py` › `test_league_other_team`) | headings, bottom bar, More menu and the build-status line of `?team=<id>` equal the owner's for the same fixture state, at 360x640 and 390x664 | the stale-notice step asserts today's difference |
+| 17 | all MUST GO | `tests/test_dev_tools.py` › `test_parity_audit_strict` | `audit.py --strict` on a fixture set exits 0 only when no path differs by ownership | no `--strict`; two ownership paths |
+
+Existing tests that assert today's behaviour and **change**:
+
+- `tests/test_league_boards.py` › `test_fast_build_gives_others_no_time` (reverses), `test_owner_only_build_skips_others`
+  (stays for a replay or budget 0), `test_wrap_for_roster` (extended to the owner).
+- `tests/test_ci_gate.py` › `test_new_crons_fit_the_minutes`: `BOARD_YML_MINUTES` and its 1,975 bar; with the
+  others on every build the simulated November is 2,096 to 2,110, so the bar is restated (minutes are free).
+- `tests/test_page.py` › `test_league_other_team` ("This board is 3 days old", "didn't finish", "Check Sleeper
+  before you lock"; no "update may have failed"), `test_stale_board`; `test_a_board_without_schedule_fields_still_draws`
+  (its docstring says "rebuilt once a day at most").
+- `tests/smoke.mjs` team flow, step 4 ("This board is N days old", "N days ago" in the header) and the fresh-board
+  check before it.
+- `tests/test_season_guard_tell.py` › `test_the_line_goes_after_the_other_teams_snapshot`,
+  `test_other_teams_inputs_never_hold_it`: they read `base_warnings` in the source; they change with row 13 and Q3.
+- After `claude/build-status`: `tests/test_build_due.py` › `test_others_count_only_the_crons_that_rebuild_other_teams`,
+  `test_others_crons_match_the_workflow_budget_line`, `test_the_real_condition_and_its_crons_agree`,
+  `test_owner_and_other_boards_carry_the_field`; the smoke test's `buildStatusCheck` gains a non-owner page.
+
+Tests that must keep passing unchanged (owner first): `tests/test_league_boards.py` ›
+`test_owner_board_unchanged_by_the_split`, `test_failing_other_team_keeps_owner_and_last_good_board`,
+`test_slow_other_team_times_out`, `test_budget_runs_out_before_the_next_team`,
+`test_main_writes_owner_board_even_if_others_crash`, `test_team_without_any_board_is_listed_without_one`;
+`tests/test_public_board.py`; `tests/test_ci_gate.py` › `test_offline_tests_never_see_the_fast_build_switch`.
+
+### 3.3 Rule lines to change
+
+Each "Today" block is the file's text on origin/main c9c39aa9, checked with a fixed-string search. Only what
+"Same look, same schedule" changes is reworded; "owner first" stays. The wording assumes `two_deploys` (Q1) and
+the recommended answers to Q3 to Q5.
+
+**`CLAUDE.md` line 101**
+
+Today:
+
+```text
+- **Every league member's board** (`scripts/league_boards.py`): `data/boards/{roster_id}.json`, `data/teams.json`; `data/board.json` is the owner's. League-wide work once on a shared `Ctx` (`model.shared`).
+```
+
+New:
+
+```text
+- **Every league member's board** (`scripts/league_boards.py`): `data/boards/{roster_id}.json`, `data/teams.json`; `data/board.json` is the owner's. League-wide work once on a shared `Ctx` (`model.shared`). **Every board is the same** (owner, 29 Dec 2026: "Other teams' boars should look the same as mine", "Same look, same schedule"; `reports/board_parity.md`): the same sections, fields, build status and schedule; only the roster differs.
+```
+
+**`CLAUDE.md` line 102**
+
+Today:
+
+```text
+  - **Owner first (owner, 30 Nov: "I am the one paying and the main user"):** the owner's board is built and written, complete, first; others best effort within `OTHER_TEAMS_BUDGET` (0 on team-news builds), never failing the build, keeping their last good board (`.cache/boards`, stale in `teams.json`); rebuilt only at 04:10, Wednesday's 16:10 and every merge to main.
+```
+
+New:
+
+```text
+  - **Owner first (owner, 30 Nov: "I am the one paying and the main user"):** the owner's board is built, written and deployed, complete, first; then every build, team-news builds included, builds every other team's board and deploys again, about 2.5 minutes later (`two_deploys`); best effort within `OTHER_TEAMS_BUDGET`, never failing the build, keeping their last good board (`.cache/boards`, stale in `teams.json`: a failure, never the schedule).
+```
+
+**`CLAUDE.md` line 99** (the Schedule bullet; only this sentence changes)
+
+Today:
+
+```text
+1,731–1,946 a month in all (worst Nov).
+```
+
+New:
+
+```text
+1,731–1,946 a month in all (worst Nov), plus about 125 for the other teams' boards on every build (`reports/board_parity.md`).
+```
+
+**`.claude/rules/page.md` line 50** (the rest of the bullet stays; the age wording follows Q5)
+
+Today:
+
+```text
+No text names the owner's team on another's page. Another board over 30 hours old: "This board is N days old", the reason, "Check Sleeper before you lock".
+```
+
+New:
+
+```text
+No text names the owner's team on another's page, and no page text says "the owner's". **Same look on every board** (owner, 29 Dec 2026: "Same look, same schedule"): the same sections, the same build status against the same schedule, no age notice of its own; a board that kept its last good copy says why in the status line ("Its last update ran out of time.", "Its last update didn't finish.").
+```
+
+**`.claude/rules/page.md` line 54** (`claude/build-status` replaces this line first; round 2 adds one sentence to its version)
+
+Today:
+
+```text
+- **Header:** team name as title, "Week N" above, "Updated <build time>" in local time; warning when the owner's board is over 8 hours old.
+```
+
+New:
+
+```text
+(the line `claude/build-status` puts here, unchanged, plus:) The same line, cut-offs and schedule on every league member's board (`build_due.stamp`, one cron list).
+```
+
+**`reports/rules_detail.md` line 584**
+
+Today:
+
+```text
+  - Another team's board over 30 hours old (they're rebuilt once a day) shows "This board is N days old", the reason from `teams.json` in words, and "Check Sleeper before you lock"; the owner's 8-hour warning doesn't apply to them.
+```
+
+New:
+
+```text
+  - Every board shows the same build status against the same schedule (owner, 29 Dec 2026: "Same look, same schedule"); another team's board has no age notice of its own. One that kept its last good copy adds the reason from `teams.json` in words.
+```
+
+**`reports/rules_detail.md` line 599** (under Header)
+
+Today:
+
+```text
+  - A warning once the owner's board is over 8 hours old.
+```
+
+New:
+
+```text
+  - The build status atop How this works (`claude/build-status`), the same on every league member's board.
+```
+
+**`reports/rules_detail.md` line 677**
+
+Today:
+
+```text
+  - About 250 Actions minutes a week if every cron runs (~1,080 a month of the 2,000), plus up to ~345 a month for the other teams' boards (8 builds a week, capped at 10 minutes each).
+```
+
+New:
+
+```text
+  - Actions minutes are free while the repo is public (0 billable ms, 29 Dec 2026). Every build also builds the other teams' boards: about 92 s a build (134 s at the worst tenth), about 125 minutes a month on the cron simulation; measured run time is about 20,000 minutes a month (`reports/board_parity.md` section 2).
+```
+
+**`reports/rules_detail.md` line 682**
+
+Today:
+
+```text
+  - **Owner first (owner, 30 Nov: "I am the one paying and the main user"):** the owner's board is built and written, complete, before any other team's work; other teams are best effort within `OTHER_TEAMS_BUDGET` seconds (0 on team-news builds), a failure or timeout never fails the build, and a team not rebuilt keeps its last good board (`.cache/boards`), marked stale in `teams.json`. Minutes go to the owner: others are rebuilt only on the 04:10 build, Wednesday's 16:10 and every merge to main (owner, 3 Dec 2026, so a fix shows on every team's page at once; ~2 minutes a merge).
+```
+
+New:
+
+```text
+  - **Owner first (owner, 30 Nov: "I am the one paying and the main user"):** the owner's board is built, written and deployed, complete, before any other team's work. **Same schedule (owner, 29 Dec 2026: "Same look, same schedule"):** every build then builds every other team's board (team-news builds too) and deploys a second time, about 2.5 minutes after the owner's; best effort within `OTHER_TEAMS_BUDGET` seconds, a failure or timeout never fails the build, and a team not rebuilt keeps its last good board (`.cache/boards`), marked stale in `teams.json` with the reason.
+```
+
+**Not in CLAUDE.md today (the project brief quoted older wording):** "Budget ~1,080 of 2,000 Actions minutes a
+month, + ~345 for other teams" and the training job's "total about 1,650 of 2,000". The first survives only in
+`reports/rules_detail.md` line 677 (above) and in its "Superseded CLAUDE.md wording" part (left as history).
+
+**Only if Q3 is answered "every team":** CLAUDE.md line 79, "is flagged on the owner's board, the Wrap and the scorecard", and `wrap.for_roster`'s guard filter.
+
+**Left as it is:** `reports/rules_detail.md` line 290, "the page warns once a board is over 8 hours old" (Part 1, the archived text of 27 Nov);
+`claude/build-status` owns the 8-hour wording.
+
+Not rule files, changed in task 1: the comment block above `Build data/board.json` in `board.yml`, its header
+note "private repo: 2,000 a month", and the module notes of `scripts/league_boards.py` and `scripts/build_due.py`.
+
+### 3.4 Questions for the owner
+
+1. **Which way to build every board on every build?** *Recommended: two deploys.* Yours is published as today
+   (0 s later); the other 11 follow about 2.5 minutes after; the workflow gains a second deploy (about 15 a day
+   instead of 7.5). The other way, everything before one deploy, is simpler but puts yours 92 s later on a median
+   build and 134 s on the worst tenth: over the 60 s tolerance registered before measuring. For scale, your board
+   goes out about 39 minutes after its build starts.
+2. **Today's build already misses one registered test, with or without other boards.** A team-news build takes
+   39 minutes (46 at the worst tenth), 30 of them the browser test, so the last cron of a window (22 minutes
+   before kickoff) would publish 24 minutes after kickoff. In December all 16 team-news builds still beat
+   kickoff, by a median 33 minutes, because they started earlier. *Recommended: judge parity on "your board is
+   never later than today" (cost 0) and make the 30-minute browser test its own backlog job.* The alternative,
+   holding round 2 until the browser test is faster, delays parity by that job.
+3. **Season-guard lines (row 11): every team's page, or only yours?** *Recommended: only yours* (today's rule,
+   25 Dec "Watch and tell": the line asks you whether to switch a model change off). Cost 0 either way; none has
+   fired yet.
+4. **A trade watch list in `config.json` (row 15) would show on every team's Trades.** *Recommended: your board
+   only.* Cost 0; none is set today.
+5. **The age notice.** Yours has no notice on the main page once the build status lands (28 Dec); another team's
+   says "This board is N days old ... Check Sleeper before you lock" past 30 hours. *Recommended: the same for
+   everyone: the build-status line only, which turns red on its own for a board that failed.* The alternative
+   keeps a main-page notice, then on every board, yours included, past the same age.
+6. **Trade search time (row 7): 25 s for every team, as yours?** *Recommended: yes.* Up to 187 s more for the 11
+   boards while trades are open (from the constants, not measured); with two deploys none of it touches yours,
+   and the others would follow by about 5.6 minutes instead of 2.5. With one deploy it would add up to 187 s to
+   yours.
+
+### 3.5 For the chief of staff
+
+- **The two 29 Dec answers are not in `reports/owner_decisions.jsonl`** (93 lines here and on origin/main;
+  `claude/one-source-totals` adds two 28 Dec lines). Proposed lines, in the file's form:
+
+```json
+{"date": "2026-12-29", "quote": "Other teams' boars should look the same as mine. Work it as a template. I want anyone to be able to use it next year", "decision": "Every league member's board has the same sections, fields, build status and schedule as the owner's; owner first stays", "binds": "board parity, league_boards, board.yml, index.html other-team branches", "source": "owner message 29 Dec 2026"}
+{"date": "2026-12-29", "quote": "Same look, same schedule (Recommended)", "decision": "Other teams' boards are rebuilt on every build the owner's is; the extra minutes measured first (reports/board_parity.md)", "binds": "board parity round 2, OTHER_TEAMS_BUDGET, FAST_BUDGET", "source": "option card 29 Dec 2026"}
+{"date": "2026-12-29", "quote": "Any Sleeper league", "decision": "'Anyone' is any Sleeper league; the template is a separate off-season job, not board parity", "binds": "BACKLOG template job", "source": "option card 29 Dec 2026"}
+```
+
+- **The registered rule cannot be met by any variant** (condition 2, section 2.1). Round 2 needs Q2 answered, or
+  your ruling that a condition no variant can affect does not block; the threshold was not changed here.
+- **`claude/build-status` is not on origin.** Round 2's row 20 and task 2 wait for it; say if it will not merge.
+- **The project brief quotes CLAUDE.md wording that is gone** (3.3). Workers were told to grep quotes, which caught it.
+- **Outside this project, measured in section 2:** the browser smoke test is 30 of a build's 39 minutes; regular
+  crons start a median 4 h 46 late; `ci_gate.LAST_START_MIN` 13 and `board.yml`'s "4 to 7.5 minute job" rest on a
+  build that is now 34 to 44 minutes; `board.yml` says both "private repo: 2,000 a month" and "minutes are free".
+- **BACKLOG.md line to add** (not edited here), §3: "Template for any Sleeper league (owner, 29 Dec 2026: 'Work it
+  as a template. I want anyone to be able to use it next year'; 'Any Sleeper league'). Today: one league and one
+  owner in `config.json`. Off-season job, L. Blockers listed in `reports/board_parity.md` 3.5. Also: browser smoke
+  test takes 30 minutes a build (M; decides when every board is published)."
+- **"Any Sleeper league" template blockers** (met on the way, not worked on; sections 1.3 and 2 have the detail):
+  1. `config.json`: one `league_id`, one `roster_id` (11), one person's `goals` and `trade_targets` on every board.
+  2. `data/board.json` is the owner's and the page's default; `teams.json` has `owner_roster_id`.
+  3. `scripts/ci_gate.py` › `SITE_BOARD` and CLAUDE.md name this site's URL.
+  4. `board.yml`: crons with 2026 dates and UTC kickoff slots; the `ledger` and `blend-train` branches and the
+     Actions caches belong to this repository.
+  5. Times are written as SAST in board fields and page text.
+  6. League rules Sleeper does not publish (keepers, toilet bowl) are in code and CLAUDE.md.
+  7. `scripts/backtest.py` holds the team name as a literal (research only).
+  8. After `claude/build-status`: `build_due.OTHERS_CRONS` names this workflow's crons (row 20 removes it).
+
+## 4. Registry
+
+`python3 -c "import sys; sys.path.insert(0,'scripts'); import protocol; print(protocol.registry_table('reports/registry/board_parity.jsonl'))"`,
+29 Dec 2026. One primary, four diagnostics, five results (task 2 recorded them; task 3 measured no variant and
+added none).
+
+| Idea | Variant | Role | Spec | Registered | Result |
+|---|---|---|---|---|---|
+| board_parity_schedule | all_every_build_one_job | primary | Measurement project, no model arm (no MAE or pick-right applies: nothing that makes a number changes). PRIMARY all_every_build_one_job: every build of board.yml (regular full, team-news fast, final-whistle, new-ranks, push to main) builds all 11 other boards after the owner's, in the same job, one Pages deploy at the end (OTHER_TEAMS_BUDGET above 0 on every build, league_boards.FAST_BUDGET above 0). Measure A = added owner publish latency: seconds from 'owner's board written' to 'deploy finished' that the other boards add, per build type, median and p90, from completed Actions runs since 1 Dec 2026 (at least 10 runs per type where they exist; per-team seconds from the build log line 'other teams: N of M built in Xs' and status seconds; the fast-build per-team cost, never run in CI, from one local FAST_BUILD=1 timing, labelled local). Measure B = other-board lag: how long after the owner's board each other board is published. Measure C = Actions minutes a month (each job rounded up to a minute) for December 2026 and the worst month (November, EDT copies), today and under the variant, and whether they are billed. PASS only if all hold: (1) p90 of A is at most 60 s on fast builds and at most 60 s on full builds (60 s is a stated judgment tolerance for 'the owner's board is never later than today'; report A exactly so the owner can tighten it); (2) on the latest team-news cron of a window (kickoff - 22 min) the p90 cron-to-deploy time with all boards still ends before kickoff; (3) every other board is built on every build type (B = 0 builds skipped); (4) if GitHub bills this repository's Actions minutes, worst-month C is at most 2,000; if it does not bill them (public repository, standard runners), C is reported and the 2,000 budget is stated as not binding. If PASS, round 2 builds the primary. If FAIL, round 2 builds the first diagnostic in the registered order that meets (1)-(4) with B at most 10 minutes; every variant is reported. Nothing live changes in round 1. | 2026-12-29T07:39:31 | FAIL. The 11 other boards add 92 s median, 134 s p90 to the owner's publish on full builds (CI, n=132, all 11 built every time); bar 60 s. Fast path never run in CI and a local fast build did not finish in 13 min, so the fast figure is the full-build seconds as an upper bound (estimated). Condition 2 fails for today's build itself: start to deployed p90 2,743 s on team-news builds (n=16), so a kickoff - 22 min cron ends after kickoff with or without the other boards. |
+| board_parity_schedule | two_deploys | diagnostic | Same job: build and deploy the owner's board first (as today), then build the 11 others and deploy a second time. A = 0 by construction; report B, C and the deploy-concurrency risk. | 2026-12-29T07:39:31 | Estimated, not built. Owner's deploy unchanged (A = 0 by construction); others published about 2.5 min later (134 s p90 + deploy job 12 s p90). Meets (1), (3), (4) and B <= 10 min. Fails (2) exactly as today's build does (owner's path unchanged). First diagnostic in the registered order that meets every condition the variant can affect. |
+| board_parity_schedule | second_job | diagnostic | The owner's job is untouched and deploys as today; a second job (needs: build) restores the shared state (.cache) and builds the 11 others, then deploys. Report whether the shared Ctx can be reused across jobs or must be rebuilt, B and C. | 2026-12-29T07:39:31 | Estimated, not built. Owner's job unchanged; the second job restores the data cache and rebuilds the shared state (setup 48 s + data 29 s median) before the 11 boards: B about 3.8 min, about +370 min a month if billed. The shared Ctx is in memory, not reusable across jobs. Fails (2) as today's build does. |
+| board_parity_schedule | faster_others | diagnostic | Primary plus a speed-up of the per-team cost (what dominates a team's seconds: trades, waivers importance sims, wrap) so that A meets the 60 s bar; report which part, the seconds saved and what the other boards would lose (anything lost breaks 'same look'). | 2026-12-29T07:39:31 | Not measured: the CI logs carry no per-part timing for a team's seconds, so which part to speed up and what the boards would lose is unknown. Needs 2.2 times faster (12.2 s a team at p90 to 5.5 s). (1) is met only by assumption; fails (2) as today's build does. |
+| board_parity_schedule | full_only_fast_rescore | diagnostic | Others built on every full build; on fast builds each other board is only re-scored with today's statuses from the saved state. Report A, B, C and which sections would then differ from the owner's on fast builds (a partial parity: needs the owner's word). | 2026-12-29T07:39:31 | FAIL. Others in the job on full builds still add 92 / 134 s (fails 1); the fast re-score does not exist and was not measured; boards are not rebuilt on fast builds (fails 3, partial parity). |
+
+## 5. What was not done
+
+- Nothing was built: `two_deploys` and `second_job` are estimates from measured parts; no workflow, code, page,
+  data, switch or rule file changed in round 1.
+- The fast path with other boards has never run on a CI runner; its seconds are the full-build figure as an upper
+  bound. Round 2, task 1 measures it first.
+- No same-build set of 12 boards exists: the audit compared boards built 11.79 h apart, so rows 7 and 11–13 are
+  traced in code only. Round 2, task 3 re-runs both parity scripts on one build.
+- What a team's 8.4 s is spent on is not measured (one log line for all 11), so `faster_others` has no number.
+- GitHub's billing rule was not read today (`docs.github.com` is outside this session's network); the 0 billable
+  ms on 4 runs and the public visibility are this repository's own facts.
+- The tests of 3.2 are named, not written. `reports/owner_decisions.jsonl` and `BACKLOG.md` were not edited.
+- The template for any Sleeper league: a separate off-season job (owner, 29 Dec 2026: "Any Sleeper league").
+
+### Checks (task 3)
+
+`python3 scripts/dev/pr_ready.py --only tests.test_ci_gate tests.test_league_boards tests.test_protocol tests.test_dev_tools`:
+
+```text
+gate: PASS | numpy: Ran 167 tests in 11.026s OK | no numpy: Ran 167 tests in 10.195s OK (skipped=4)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
