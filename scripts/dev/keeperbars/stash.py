@@ -55,7 +55,7 @@ CP_GRID = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
 MIN_EXT = [8, 10, 15]                        # past the registered upper edge (0 is the floor: under it a row lowers my keepers)
 CP_EXT = [0.0, 0.60, 0.80, 1.01]             # 0 = every row a contender; 1.01 = nobody (only the cheap rule shows rows)
 SUG_GRID = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10]
-SUG_EXT = [0.0, 0.25, 15, 20, 1e9]           # 1e9 = never suggest
+SUG_EXT = [0.0, 0.25, 15, 20, 30, 40, 60, 1e9]   # past both edges; 1e9 = never suggest (the far end: no bar beyond it)
 CHEAP_PTS = 0.5                              # the replay's stand-in for "no cost to my playoff odds" (see APPROX)
 P_BINS = [(0, .02), (.02, .05), (.05, .10), (.10, .15), (.15, .20), (.20, .25), (.25, .30), (.30, .40), (.40, .50), (.50, 1.01)]
 APPROX = {
