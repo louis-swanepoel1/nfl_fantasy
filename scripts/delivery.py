@@ -28,7 +28,7 @@ reserve list: the return curve owns those, returns.py); measured to 15 weeks out
 (refit 29 Dec 2026): 0.940, 0.910, 0.883, 0.856, 0.848 for one to five weeks out, ... 0.715 fifteen weeks out.
 Served (reports/delivery_on.json, primary served_switch_on_walkforward): weekly miss size +1.06% (z 9.2), rest-of-season
 sums 1.49% worse (z -2.6), pick-right 0 (one factor per horizon never reorders a same-horizon pair); job 7's
-cell-table arm read +0.63% / -2.69%. 2022 season guard (data/season_guard.json later_delivery). Off (or a
+cell-table arm read +0.63% / -2.69%. Season guard on rest-of-season totals, 2023/2024 (data/season_guard.json later_delivery). Off (or a
 population name held), the settings read today's (level 3+, chance 0.5+, 5 horizons) and TABLE is TABLE_TODAY.
 
     python scripts/research_delivery.py params     # refits TABLE below on every season (DELIVERY_CACHE: the rows)

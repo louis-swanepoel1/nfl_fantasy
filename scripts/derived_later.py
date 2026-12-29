@@ -4,7 +4,7 @@ reports/derived_later.md, registry reports/registry/derive_later_clocks_20261229
 registered primary passed protocol.verdict (season rule season-guard-r3-2026-12-25) AND whose derived value differs
 from today's are here. Of the nine ideas only later_delivery (joint_nested_delivered) passed: "adopt with guard",
 2-SE path, weekly miss size +0.63% (z 5.97), starters +0.74% (z 4.27) for the cell-table arm (its +0.25 points of
-pick-right came from each arm choosing its own close pairs and is retired; on one shared pair set it is 0), one season clearly worse (2022, z -2.24: data/season_guard.json later_delivery). Every other
+pick-right came from each arm choosing its own close pairs and is retired; on one shared pair set it is 0), rest-of-season sums clearly worse in 2023 (z -3.35) and 2024 (z -2.31): data/season_guard.json later_delivery watches those totals. Every other
 constant of the job (QB clip, neutral game, coming cut, practice day, final-report lead, return horizon, range and
 odds settings) failed, was not run, is not adoptable yet or derived today's value: no entry and no code.
 
@@ -23,7 +23,7 @@ before it). What each name moves:
     the board serves (reports/delivery_on.json, primary served_switch_on_walkforward): weekly +1.06% (z 9.21), sum
     1.49% worse (24.584 -> 24.950, z -2.61), pick-right 0 on one shared pair set, scored / delivered 0.993 -> 1.088;
     the sums read the factor (value, drop cost, bids, trades). Off, delivery.TABLE is main's (TABLE_TODAY).
-  A season guard watches it (data/season_guard.json later_delivery, 2022 remembered at z -2.24).
+  A season guard watches it (data/season_guard.json later_delivery, rest-of-season totals; 2023 z -3.35 and 2024 z -2.31 remembered).
 No name here is a Base or Blend input: no FIELDS_VERSION bump, no data/training repack, no blend-train rebuild.
 """
 from __future__ import annotations
