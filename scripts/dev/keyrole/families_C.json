@@ -203,5 +203,24 @@
    "RB"
   ],
   "objective": "F4: no served model reads the field (own_model.FEATURES has none of them for any position; grep below). Scored as an added Base input: Base + the field re-made under each grid value, nested pick against today's value as control, and the added input at today's value against plain Base. Ends MOOT or MEASURED-STANDS; never in the switch."
+ },
+ "rows": {
+  "graded Base rows 2021-26": {
+   "RB": 7309,
+   "WR": 11976,
+   "TE": 5406
+  },
+  "by season": {
+   "2021": 4502,
+   "2022": 4479,
+   "2023": 4370,
+   "2024": 4236,
+   "2025": 4389,
+   "2026": 2715
+  },
+  "event rows": {
+   "a teammate out (vacated > 0)": 9712,
+   "a 45+ pass game in his window or his team's": 24493
+  }
  }
 }
