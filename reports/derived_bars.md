@@ -33,6 +33,15 @@ count 0 for both arms).
 | `waivers.STASH_MIN_PLAYOFF`, `RISING`, `block_value.MIN_NET` | 0.3, 1.15, 0.5 | none | needs free agents' weekly status and a walk-forward returns curve | not done |
 | `model.AUTO_SUB_SEARCH`, `bid_value.PTS_PER_START` | 20,000, 6.0 | none | no idea registered (a compute budget; a unit measured as FAAB_POINT) | not done |
 
+### Proof that nothing live changed (switch off)
+
+- The one reader edited is `waivers.BidModel.comparables` (`[:derived_bars.get("waivers.NEIGHBOURS", NEIGHBOURS)]`).
+  On 200 random claim pools (187 of them cut at 12), `comparables` and `suggest` (likely bid, range, p90) are
+  byte-identical before and after the edit.
+- 427 offline tests of the waiver, bid, stakes and add-bar modules (numpy hidden) give identical per-test outcomes
+  before and after. A saved-state board build was not run: the snapshot copy needs about 23 GB of scratch disk and
+  the machine had 16 GB free.
+
 ### Switch-on list for the owner
 
 - `waivers.NEIGHBOURS` 12 -> 36 (`scripts/derived_bars.py`, `ON = True`): bids read the 36 nearest past league
