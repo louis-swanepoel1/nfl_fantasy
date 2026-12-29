@@ -385,6 +385,32 @@ BT_FILES = {"wf/TE.json.gz": "wf_TE.json.gz", "models/blend_TE/export.json": "mo
 TE_REASON = "sound-path adoption (owner, 6 Dec 2026: blend on across the board; CLAUDE.md The blend > TE)"
 
 
+GAPS = [
+    "Rows 'from raw' are the training packs (data/training/rows_2020..25) and this season's matrix rows with every "
+    "own_model field recomputed now by own_model.add_fields; the packs' own matrix columns were not re-derived from "
+    "nflverse files in this check.",
+    "calibrate.LAST_WEEK still says 12 for 2026 on main; this check set 16 in its own process. Any other walk that "
+    "does not do the same stops at Week 12.",
+    "own_model as wired is not rank-free: own_model.NEEDS holds the expert-rank inputs and rows with a usable scrape "
+    "run on the model with them (CLAUDE.md's line that NEEDS is empty is out of date). Both arms of the primary carry "
+    "them, so the median-fit comparison is unaffected; the TE blend comparison is: see te_blend_vs_wired_own_model.",
+    "TE blend: the store's champion series is the rank-free own_model. Against it the served number is +1.47% (z 5.7); "
+    "against Part A's own_model walk as wired (rank inputs on) it is level (z 0.0), with QB-change rows z -1.7 and "
+    "new-team rows z -2.4. That second cut was registered after its two MAE levels had been seen (stated in its spec).",
+    "TE blend frame: triggered recency (weight 0.10) is not applied (its expected-points columns are in the feature "
+    "store, not on blend-train), q_swap is missing from the QB-change lean, and the shift counts graded Weeks 2-17 "
+    "only. The frame was rebuilt here from the store's series and the rebuilt rows, not by scripts/dev/stage6/cuts.py "
+    "(that needs the training matrices, which are not on this machine and would be a rebuild).",
+    "TE midweek, rolling origin: not computed (needs the rank member refitted on Wednesday scrapes; no refit here; "
+    ".cache/blend/midweek.json is absent). The 2026 ledger split is given instead: 1 frozen TE row was published 48+ "
+    "hours before kickoff, so the registered frozen split decides nothing; the first-publication split is shown beside it.",
+    "Pick-right has no standard error (pairs share players).",
+    "The 3 Dec ('fit absolute error') and 6 Dec ('blend on across the board') owner quotes are in CLAUDE.md, not in "
+    "reports/owner_decisions.jsonl.",
+    "RB and WR store reads (optional in the brief) were not run.",
+]
+
+
 def git(*a) -> bytes:
     import subprocess
     return subprocess.run(["git", "-C", str(ROOT), *a], check=True, capture_output=True).stdout
@@ -586,6 +612,43 @@ def part_b():
         other[name] = {"pooled": t["pooled"], "season_z": {Y: d["z"] for Y, d in t["seasons"].items()},
                        "pick_right": pick_right(D, a, b, te & F["ok"] & ~np.isnan(a))}
     full["other_arms"] = other
+    # Extra cut, registered before it is scored (primary=False). The store's champion is the rank-free own_model
+    # (its export names no rank input); Part A's walk is own_model as the research walks and OwnModels run it,
+    # with the weekly-rank inputs (own_model.NEEDS) on rows that have a usable scrape. Disclosure: the two MAE
+    # levels on these rows (store champion 3.7452, Part A's walk 3.6912) were printed by the agreement check
+    # before this registration; the paired result, seasons and views were not.
+    X = "te_blend_vs_wired_own_model"
+    if reg.entry(IDEA, X) is None:
+        reg.register(IDEA, X, "DIAGNOSTIC (never the verdict of the primary; added after te_blend_all showed the store's "
+                     "champion series is the rank-free own_model: mean abs difference 0.65 points from Part A's walk). The "
+                     "TE number as served (te_blend_all's arm b) against Part A's own_model walk as wired (median fit, with "
+                     "own_model.NEEDS rank inputs on rows with a usable scrape) on the same graded TE rows, rolling origin "
+                     "2021-26 through Week 16, paired, clustered by team-game, equal seasons; top 12/24 a week by the "
+                     "wired number; QB-change rows; sound-path words. The two MAE levels were seen before registering "
+                     "(3.7452 and 3.6912 against the blend's 3.6923); no paired figure was. No refit: no seeds.",
+                     primary=False)
+    wired = None
+    if base is not None:
+        wb = np.where(F["ok"], base, np.nan)
+        wired = full_score(D, wb, F["served"], te & F["ok"], ev, items(np.nan_to_num(wb), F["served"]), "TE", tops=(12, 24),
+                           sound_reason=TE_REASON, top_num=wb)
+        wt = {"top12": wired["top"]["top12"]["pooled"]["z"], "qb_change": wired["events"]["qb_change"].get("z")}
+        wired["registered_targeted_z"] = wt
+        wired["verdict_word"] = sound_word(wired["pooled"]["z"], wt, wired["season_check_clearly_worse"])
+        t = season_table(D, wb, F["champ"], te & F["ok"])
+        t.pop("_raw")
+        wired["store_champion_vs_wired_walk"] = {"pooled": t["pooled"], "season_z": {Y: d["z"] for Y, d in t["seasons"].items()},
+                                                 "note": "+ = the store's rank-free champion better than Part A's wired walk"}
+        res[X] = wired
+        log(line(X, wired, "verdict_word"), "| targeted", wt, "| top12", wired["top"]["top12"]["pooled"], "top24",
+            wired["top"]["top24"]["pooled"], "| store champ vs wired", t["pooled"])
+        reg.record(IDEA, X, E._clean({"file": "reports/full_check_2026_wk16_rolling.json", "pooled": wired["pooled"],
+                   "seasons": {Y: {"pct": d["pct"], "z": d["z"], "n": d["n"]} for Y, d in wired["seasons"].items()},
+                   "seasons_won": wired["seasons_won"], "season_check_clearly_worse": wired["season_check_clearly_worse"],
+                   "still_holds": wired["still_holds"], "verdict_word": wired["verdict_word"], "registered_targeted_z": wt,
+                   "top12": wired["top"]["top12"]["pooled"], "top24": wired["top"]["top24"]["pooled"],
+                   "pick_right": wired["pick_right"], "weeks_13_16": wired["weeks_13_16"],
+                   "store_champion_vs_wired_walk": wired["store_champion_vs_wired_walk"], "seeds": "none (no refit)"}))
     try:
         mid = ledger_midweek()
         mid_err = None
@@ -614,6 +677,7 @@ def part_b():
                                  "pooled_equal_seasons": tq["pooled"], "pick_right": pick_right(D, F["champ"], F["served"], qm),
                                  "lean_rows_in_frame": info["qb_change_lean_rows"]}
     res["te_blend_midweek"] = midweek
+    save("gaps", GAPS)
     save("setup_b", setup)
     save("part_b", res)
     log(line("te_blend_all", full, "verdict_word"), "| targeted", targeted)
