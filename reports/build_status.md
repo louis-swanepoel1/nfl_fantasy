@@ -142,3 +142,39 @@ gate: PASS | numpy: Ran 4514 tests in 500.908s OK (skipped=3) | no numpy: Ran 45
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Round 2: regular rule and grace (29 Dec 2026)
+
+Registered first: `reports/registry/build_status.jsonl`, primary `build_status_r2` (commit 25f6035e), parts G, R, W, F. This section covers R and G (task r2-t1); W and the registry result follow.
+
+### R: the regular-cron rule is read from board.yml
+
+`build_due.REGULAR_PREFIX = "10 "` repeated board.yml's gate condition. It is gone: `build_due.regular_prefix(text)` reads the prefix from `startsWith(github.event.schedule, '<prefix>')` in the workflow text `build_due` already loads, and `counts()` takes it as an argument (no module copy, no default). A workflow without that condition, or with two that disagree, is unreadable: `build_due` returns None and appends the plain "Build schedule unreadable ..." warning, never a guess.
+
+New tests (`tests/test_build_due.py`, class `RegularRule`): the real condition reads `'10 '` and all 5 minute-10 crons start with it; pointing the condition at `'23 '` while the crons stay moves Tuesday 15 Dec 07:00 SAST's due time from 18:10 to 10:23 SAST (the `23 8 ...` cron); removing the condition gives None plus the warning. The synthetic workflow gained the gate line. Identity: every pre-existing case passes unchanged, and a replay of 11,520 cases (14 days from 13 Dec, every 7 minutes, owner and other boards, with and without games) gives the same due time as at 0bad3cf2 in all of them.
+
+Mutations, each caught and restored: hard-coding `"10 "` in `counts()` fails `test_the_due_time_follows_the_file`; returning `'10 '` when no condition is found fails `test_no_condition_is_unreadable`.
+
+### G: delivery times measured; the guard holds the grace at 1 h
+
+`scripts/dev/build_lag.py` (gh api REST, responses cached; offline tests in `tests/test_dev_tools.py` class `BuildLag`). Scheduled board.yml runs created 15 Dec to 29 Dec 2026 whose deploy succeeded: run starts 15 Dec 14:35 SAST to 29 Dec 02:35 SAST. d = run start - regular cron firing, D = deploy finish - run start, lag = d + D. Minutes, nearest-rank percentiles:
+
+| group | n | p50 | p90 | max |
+|---|---|---|---|---|
+| all regular, d | 35 | 313 | 505 | 667 |
+| all regular, D | 35 | 43 | 62 | 66 |
+| all regular, lag | 35 | 379 | 535 | 707 |
+| of which rebuild other teams, lag | 22 | 427 | 535 | 707 |
+| on-time regular (d <= 60), d | 2 | 1 | 13 | 13 |
+| on-time regular, D | 2 | 37 | 42 | 42 |
+| on-time regular, lag | 2 | 39 | 55 | 55 |
+| of which rebuild other teams | 0 | - | - | - |
+| gated runs that built, D | 8 | 45 | 87 | 87 |
+
+Late regular runs left out of the rule: 33 of 35, d = 64, 115, 118, 159, 172, 177, 181, 189, 196, 210, 214, 257, 259, 304, 307, 313, 348, 351, 378, 404, 406, 411, 414, 431, 432, 432, 437, 452, 484, 505, 505, 527, 667 minutes. Regular runs with lag over 1 h: 33; over 6 h: 18.
+
+Rule (registered): the largest on-time lag rounded up to 0.25 h = **1.0 h**, with 0 on-time runs orange at it. **Guard: only 2 on-time regular runs (< 10), so BUILD_OK_H stays 1** and step 3 (page, smoke test, page rules, page tests) did not run. BUILD_FAR_H stays 6. Bar G's "0 on-time runs orange" holds at 1 h on the 2 runs measured, but the registered sample size does not, so the bar is not met as registered.
+
+Diagnostics (reported, never adoptable): `build_status_r2_p95` = 9.75 h (95th percentile of lag over all 35 regular runs); `build_status_r2_keep_1h` = 0 of 2 on-time runs read orange at 1 h.
+
+What it means: GitHub starts this repo's scheduled regular runs a median 5 h 13 after their cron time (the run's own `created_at`, so the delay is GitHub's scheduler, not the build). Once started, a board is live 43 minutes later (p50; p90 62). Under the owner's 29 Dec rule (a late regular build counts as behind), the line is orange after most regular cron times and red after about half of them (18 of 35 reached the page more than 6 h after their cron time). A larger grace cannot fix that without hiding real lateness; the numbers go to the PM. The comment's last sentence in index.html ("A missing or unreadable field reads red") already agrees with the code.
