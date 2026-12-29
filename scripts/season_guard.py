@@ -722,7 +722,8 @@ def wrap_line(entry, season) -> str | None:
 
 
 # ------------------------------------------------------------------ the ledger kinds (no second model)
-# Three switch kinds read their off and on numbers from the private ledger's graded rows (grade_ledger.entry_row),
+# Three switch kinds read their off and on numbers from the private ledger's graded rows (grade_ledger.entry_row)
+# (a fourth, the rest-of-season kind ROS_LEDGER_KINDS below, from the rows' frozen later weeks),
 # so they cost no training minutes: the weekly job's state holds only the arm kinds (share_split_pos). Their
 # seasons live in LEDGER_STATE, written where grade_ledger grades (write_ledger_state) and merged by load_merged.
 LEDGER_KINDS = ("hurt_served_week_pos", "own_switch_pos", "mate_mix_pos")
@@ -784,13 +785,93 @@ def ledger_pairs(entry: dict, rows) -> tuple[list[dict], dict]:
     return out, missing
 
 
-def ledger_update(entries_doc: dict, season, rows) -> dict:
+# The rest-of-season kind (owner, 29 Dec 2026: "Rest-of-season totals (Recommended)"; reports/season_guard.md
+# "Rest-of-season totals (29 Dec 2026)", "Live path"): later_delivery's off and on totals come from the ledger's
+# frozen origin entries (ledger.ros_fields: ros_weekly, ros_if_plays, ros_delivery), its actuals from Sleeper's
+# stat lines for each target week graded so far. Only an entry whose rule.measure is "ros_sum".
+ROS_LEDGER_KINDS = ("derived_later_value",)
+
+
+def is_ros_ledger(entry) -> bool:
+    """True for an entry the ledger's rest-of-season rows evaluate (a ROS_LEDGER_KINDS switch on ros_sum)."""
+    return isinstance(entry, dict) and (entry.get("switch") or {}).get("kind") in ROS_LEDGER_KINDS \
+        and is_ros_sum(entry)
+
+
+def _off_today(if_plays: float, horizon: int) -> float:
+    """What main served before the switch for a later week: the if-plays number x delivery.TABLE_TODAY's pooled
+    factor h weeks out (the last one beyond), rounded as delivery.deliver rounds."""
+    import delivery as DL
+    pooled = DL.TABLE_TODAY["pooled"]
+    return round(if_plays * float(pooled[min(int(horizon), max(pooled))]), 2)
+
+
+def ledger_ros_pairs(entry: dict, origin_rows, actual_of, graded_weeks=None) -> tuple[list[dict], dict]:
+    """(pairs, missing) for a ros_sum entry from the ledger (pure apart from actual_of):
+      origin_rows   graded ledger rows (grade_ledger.entry_row: frozen before his kickoff in their week w0) with
+                    ros_weekly, ros_if_plays and ros_delivery ({week: value}); rows without ros_delivery are
+                    skipped (an absence-priced card, a DEF: off = on there)
+      actual_of     (player id, week, pos) -> Sleeper's scored points under league scoring (0 when he did not
+                    play), or None when unreadable: counted in missing {week: rows} and left out, never filled in
+      graded_weeks  the target weeks graded so far (default: the weeks of origin_rows); later weeks are ignored
+    One row per (player, w0, delivered week t > w0 graded): on = ros_weekly[t] (the published delivered value),
+    off = ros_if_plays[t] x delivery.TABLE_TODAY pooled at t - w0 (_off_today), cluster = team_season(season,
+    team) of the origin row, key = the player id, origin = w0, week = t."""
+    from weekkeys import wk_get, wk_items
+    if not is_ros_ledger(entry):
+        raise ValueError(f"{(entry.get('switch') or {}).get('kind')!r} on {entry.get('rule')!r} is not a "
+                         "rest-of-season ledger entry")
+    pos = _positions(entry)
+    rows = [r for r in origin_rows or [] if isinstance(r, dict)]
+    graded = {int(w) for w in (graded_weeks if graded_weeks is not None else {r.get("week") for r in rows})
+              if w is not None}
+    out, missing, seen = [], {}, set()
+    for r in rows:
+        fac = r.get("ros_delivery")
+        if not isinstance(fac, dict) or not fac or r.get("week") is None or not r.get("team") \
+                or r.get("season") is None or ("all" not in pos and r.get("pos") not in pos):
+            continue
+        w0, pid = int(r["week"]), str(r.get("id"))
+        if (pid, w0) in seen:                 # one origin per player-week (the owner's row wins: it comes first)
+            continue
+        seen.add((pid, w0))
+        cluster = team_season(r["season"], r["team"])
+        for t, _f in wk_items(fac):
+            if t <= w0 or t not in graded:
+                continue
+            on, ip = wk_get(r.get("ros_weekly"), t), wk_get(r.get("ros_if_plays"), t)
+            if not (_num(on) and _num(ip)):
+                continue                      # no number published for that week (a bye listed as None)
+            y = actual_of(pid, t, r.get("pos"))
+            if not _num(y):
+                missing[t] = missing.get(t, 0) + 1
+                continue
+            out.append({"week": t, "origin": w0, "key": pid, "cluster": cluster,
+                        "off": _off_today(float(ip), t - w0), "on": float(on), "actual": float(y)})
+    return out, missing
+
+
+def ledger_update(entries_doc: dict, season, rows, actual_of=None, graded_weeks=None) -> dict:
     """Pure: {version, season, changes} with each ledger-kind entry's season re-evaluated from the graded rows
     (update: the one evaluator; a flag stays for the season), plus audit keys 'missing_off' ({week: rows}) and
-    'missing_weeks' (weeks with any row lacking the off number). Entries that are not ledger kinds are left out."""
+    'missing_weeks' (weeks with any row lacking the off number). Entries that are not ledger kinds are left out.
+    A rest-of-season entry (is_ros_ledger) is evaluated from ledger_ros_pairs(rows, actual_of, graded_weeks), its
+    audit keys 'missing_actual' and 'missing_weeks' (target weeks with an actual unread); without actual_of it is
+    carried over as held (no season re-evaluated)."""
     changes = []
     for e in (entries_doc or {}).get("changes") or []:
         if not isinstance(e, dict) or e.get("state") == NOT_EVALUATED:
+            continue
+        if is_ros_ledger(e):
+            if actual_of is None:
+                changes.append(copy.deepcopy(e))
+                continue
+            pairs, missing = ledger_ros_pairs(e, rows, actual_of, graded_weeks)
+            new = update(e, season, pairs)
+            st = new["seasons"][str(int(season))]
+            st["missing_actual"] = {str(w): n for w, n in sorted(missing.items())}
+            st["missing_weeks"] = sorted(missing)
+            changes.append(new)
             continue
         if (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
             continue
@@ -803,9 +884,11 @@ def ledger_update(entries_doc: dict, season, rows) -> dict:
     return {"version": 1, "season": int(season), "changes": changes}
 
 
-def write_ledger_state(season, rows, entries=DEFAULT, path=None) -> tuple[bool, list[str]]:
+def write_ledger_state(season, rows, entries=DEFAULT, path=None, actual_of=None,
+                       graded_weeks=None) -> tuple[bool, list[str]]:
     """(written, notes): the ledger kinds' seasons from grade_ledger's graded rows into LEDGER_STATE, atomically, a
-    flag of the same season already there kept (keep_flag). Never raises; changes no switch."""
+    flag of the same season already there kept (keep_flag). actual_of and graded_weeks feed the rest-of-season
+    entries (ledger_ros_pairs). Never raises; changes no switch."""
     notes = []
     try:
         path = Path(path or ledger_state_path())
@@ -821,15 +904,19 @@ def write_ledger_state(season, rows, entries=DEFAULT, path=None) -> tuple[bool, 
         for e in base["changes"]:      # the old seasons first, so update keeps what was told and the flag
             if e.get("id") in held:
                 e["seasons"] = copy.deepcopy(held[e["id"]].get("seasons") or {})
-        out = ledger_update(base, season, rows)
+        out = ledger_update(base, season, rows, actual_of, graded_weeks)
         _, w2 = _check(copy.deepcopy(out), path.name)
         if w2:
             return False, [f"season guard (ledger): not written ({w2[0]})"]
         _atomic(path, _dump(out))
         for e in out["changes"]:
-            st = e["seasons"][str(int(season))]
+            st = (e.get("seasons") or {}).get(str(int(season)))
+            if st is None:
+                notes.append(f"season guard (ledger): {e['id']} {season}: not evaluated (no actuals passed)")
+                continue
+            what = "actual missing" if is_ros_ledger(e) else "off number missing"
             notes.append(f"season guard (ledger): {e['id']} {season}: {st['state']}, {len(st['path'])} weeks"
-                         + (f", off number missing in weeks {st['missing_weeks']}" if st["missing_weeks"] else ""))
+                         + (f", {what} in weeks {st['missing_weeks']}" if st.get("missing_weeks") else ""))
         return True, notes
     except Exception as ex:  # noqa: BLE001  (never a failed grade)
         return False, notes + [f"season guard (ledger): failed softly ({type(ex).__name__}: {ex})"]
@@ -848,7 +935,8 @@ def _merge_ledger(doc: dict, ledger_path) -> tuple[dict, list[str]]:
     out = []
     for e in doc["changes"]:
         s = held.get(e.get("id")) if isinstance(e, dict) else None
-        if s is None or e.get("state") == NOT_EVALUATED or (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
+        if s is None or e.get("state") == NOT_EVALUATED or not \
+                ((e.get("switch") or {}).get("kind") in LEDGER_KINDS or is_ros_ledger(e)):
             out.append(e)
         else:
             out.append(with_answers(dict(e, seasons=copy.deepcopy(s.get("seasons") or {}))))
