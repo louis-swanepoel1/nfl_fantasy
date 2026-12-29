@@ -323,3 +323,86 @@ gate: PASS | numpy: Ran 4603 tests in 615.100s OK (skipped=3) | no numpy: Ran 46
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## What the served switch scores (29 Dec 2026)
+
+`scripts/research_delivery_on.py score --record` and `reproduce --record`; numbers in `reports/delivery_on.json`;
+registry `reports/registry/delivery_on_20261229.jsonl` (registered at f01efd93 before any score; primary
+`served_switch_on_walkforward`). It scores what the board serves now: `delivery.delivery()`'s pooled horizon factor
+(QB/RB/WR/TE/K; DEF 1.0; this week never scaled), the six values fixed at `derived_later.DERIVED` (flatten 15), the
+table refitted point-in-time on the seasons before each scored season, against today's served factor fitted the same
+way with today's values (PRIOR 3000, snap 0.5/0.65/0.6, 3 games, level 3, chance 0.5, flatten 5). Rows: research_delivery.py's
+rows, today's population for both arms (chance 0.5+, level 3+, not absence-priced), weeks w0+1 to 17, 167,439 later
+player-weeks (56,156 starter weeks), 23,347 rest-of-season sums; 2021–26 scored, 2020 trains only. **0 seeds**: no arm
+refits trees or boosted models (refits=False). Control (today against itself): 0 in every season on weekly MAE, the
+rest-of-season sum and pick-right. The owner switched this on anyway (29 Dec 2026, "Switch on anyway"), so the verdict
+is reported, not a gate. Ran on Opus (the Fable call hit its usage limit; owner 26 Dec 2026: "Carry on on Opus (Recommended)").
+
+**Miss size** (MAE of each later week's delivered value against points scored, zeros included; + = switched on better;
+team-game clusters) and **pick-right** (ONE close-pair set: pairs within 3.0 points under TODAY's served numbers,
+same position, origin week and later week; both arms scored on exactly those 2,126,937 pairs; all 4,557,609 pairs beside):
+
+| | Pooled | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| Weekly MAE, % (z) | **+1.06 (9.21)** 6.0644 → 6.0002 | +2.01 (8.23) | +0.82 (2.71) | +0.77 (2.54) | +0.38 (1.38) | +1.48 (5.41) | +0.85 (2.96) |
+| Starters weekly, % (z) | +0.79 (3.80) | +2.05 (4.38) | +0.46 (0.84) | +0.29 (0.53) | −0.06 (−0.11) | +1.76 (3.90) | +0.15 (0.28) |
+| Pick-right, close pairs (points) | **0.000** (54.647% both) | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Pick-right, all pairs (points) | 0.000 (62.383% both) | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| Rest-of-season sum MAE, % (z) | **−1.49 (−2.61)** 24.584 → 24.950 | +3.04 (2.61) | −2.66 (−1.53) | **−4.72 (−3.35)** | **−3.20 (−2.31)** | −1.01 (−0.79) | −0.36 (−0.30) |
+| Sum, starters, % (z) | −2.12 (−2.07) | +5.44 (2.51) | −4.69 (−1.53) | −7.70 (−3.04) | −3.84 (−1.49) | −0.93 (−0.45) | −1.79 (−0.73) |
+
+Pick-right is exactly 0 by construction, not by chance: within a pair (same position, origin week and horizon) both
+players get the same pooled factor, so the switch rescales both numbers by one positive constant and never reorders
+them. Job 7's +0.38 points (z 13.3) for the served arm came from each arm choosing its own close pairs (the rescaled
+numbers fall within 3 points more often); on one pair set it is 0.000. Scored / delivered (all later weeks): today
+0.993, switched on 1.088 (+1 week 1.021 → 1.081; +6 on 0.968 → 1.091): the switched-on factor sits under the mean,
+which helps the weekly MAE (missed weeks are zeros) and hurts the sums.
+
+**Verdict as protocol returned it** (protocol.verdict, season rule season-guard-r3-2026-12-25, weekly MAE, starters as
+the targeted rows): **adopt, 2-SE path**; seasons won or tied 6 of 6 (4 needed); no season below z −2 on the weekly
+measure (2026 one season among six, +0.85%, z 2.96); expected realised gain +0.73% of the weekly MAE (× 0.69). The
+rest-of-season sum, which value, drop cost, bids and trades read, is worse pooled (z −2.61) with two seasons clearly
+worse (2023 z −3.35, 2024 z −2.31): the objective conflict of job 7 stands for the served number. The fixed values were
+picked on 2021–26 (the nested picks for 2027), so the value choice looks ahead before 2027 (most visible in 2021,
++2.01%, where the nested choice scores 0); the table fit does not look ahead.
+
+**Diagnostics** (never adoptable; read only after the primary was scored and recorded):
+
+| Diagnostic | Weekly MAE % (z) | Sum MAE % (z) | Pick-right, one pair set | Note |
+|---|---|---|---|---|
+| `cell_joint_nested_reproduce` | +0.63 (5.97) 6.068 → 6.0297 | −2.69 (−5.64) 24.4846 → 25.1425 | (job 7's own pairs) | 0 differing leaves of 5,649 against `reports/derived_later_t1.json`: an export of f3fe86c7 (research_derived_later.py identical at HEAD), fresh bytecode cache; verdict "adopt with guard (2-SE)" |
+| `served_insample_refit_table` | +0.22 (7.21) 6.0151 → 6.0018 | −0.45 (−3.86) | 0.000 | the hard-coded tables as served (before 0.919…0.847, 5 horizons; after 0.940…0.715, 15), both fitted on every season (look-ahead); sum clearly worse 2023 (−4.04), 2024 (−2.29), 2025 (−2.13); rule alone: small win |
+| `served_nested_picks` | +0.71 (6.68) 6.0644 → 6.0212 | −2.02 (−3.85) | 0.000 | MIN_LEVEL / MIN_P_PLAY / flatten at job 7's nested picks per season (2021 today's; 2022 12/0/12; 2023–26 12/0/15): reproduces job 7's `served_pooled_factor` exactly; sum clearly worse 2023 (−3.35), 2024 (−2.31); rule alone: 2-SE |
+
+The primary's +1.06% against the nested +0.71% is the fixed-value look-ahead: 2021 scores +2.01% fixed against 0
+nested (no earlier season to pick on), 2022 +0.82% against +0.805% (flatten 15 against 12), 2023–26 identical.
+
+**Season guard cross-check.** `data/season_guard.json` later_delivery remembers 2022 at z −2.24, the CELL arm's weekly
+measure. The SERVED arm shows no season clearly worse on weekly MAE (2022: +0.82%, z 2.71) and two on the
+rest-of-season sum (2023 z −3.35, 2024 z −2.31). Proposed corrected entry (not edited; the chief of staff decides):
+`"remembers": null` on the weekly measure (served arm: none below z −2), plus `"also_watch": {"measure": "ros_sum",
+"clearly_worse": [{"season": 2023, "z": -3.35}, {"season": 2024, "z": -2.31}]}` and `"rule": {..., "measures":
+["weekly", "ros_sum"]}`, so the guard watches the sums the decisions read. Two seasons clearly worse would block under
+the season rule if the sum decided; the owner switched on knowing the conflict.
+
+**The owner's board before / after** (`scripts/dev/boards.py`, one snapshot of `.cache` taken 29 Dec 2026 19:30 UTC
+(21:30 SAST), clock frozen at 16:00 UTC (18:00 SAST) because the nflverse files are fresh for 3 hours; BEFORE origin/main d1ce9ef8 in a
+detached worktree, AFTER this branch; `--teams 11`). The board is Week 17, the league's last week, so no later week
+is left to scale: **rest-of-season numbers, delivered weeks, value, playoff_avg, drop costs and bids do not move**
+(no top five exists in those three classes this season; they move from 2027 Week 1). This week's numbers did not move
+and no text changed. The switch reaches the board only through the good-stash miss rate, 1 − delivery(p, 1) =
+0.081 → 0.060; order unchanged. The one other differing leaf, `build_due_utc`, is origin/main's PR 168 (not on this
+branch), not the switch.
+
+| Good stash (Waivers) | Behind | Miss before → after | Score before → after | Change |
+|---|---|---|---|---|
+| Heyward (RB, LV) | Jeanty | 0.081 → 0.060 | 1.896 → 1.405 | −0.491 |
+| Vaki (RB, DET) | Gibbs | 0.081 → 0.060 | 1.764 → 1.307 | −0.457 |
+| Hill (RB, BAL) | Henry | 0.081 → 0.060 | 1.264 → 0.937 | −0.327 |
+| Mixon (RB, SEA) | Wilson | 0.081 → 0.060 | 1.225 → 0.907 | −0.318 |
+| Singleton (RB, TEN) | Pollard | 0.081 → 0.060 | 1.169 → 0.866 | −0.303 |
+
+What an earlier-week board will read instead (the served factor, before → after): +1 week 0.919 → 0.940, +2 0.896 → 0.910,
++3 0.875 → 0.883, +4 0.854 → 0.856, +5 0.847 → 0.848, +6 0.847 → 0.829, +10 0.847 → 0.791, +15 0.847 → 0.715: later
+weeks one to five rise slightly, weeks six on fall, so a Week 1–10 board's rest of season, drop costs and bids fall
+for every QB/RB/WR/TE/K (DEF unchanged).
