@@ -183,25 +183,30 @@ def score(pad: Path, record):
           + ", ".join(f"{k} {floor[k][0]:.3f}" for k in kinds[1:]) + f"; bar = floor + 1 SE = {bar:.3f}")
     table = {}
     print("arm        (IR, QS, QR)      any    plan  shown  class  bid   rows swapped  seconds  within bar")
-    ref_sec = statistics.mean(r["ref11"]["seconds"] for _, _, r in units)
+    # ref11 is each worker's first build (warm caches inflate it): the reference's time is ref12 / ref13's
+    ref_sec = statistics.mean((r["ref12"]["seconds"] + r["ref13"]["seconds"]) / 2 for _, _, r in units)
+    ref_draws = statistics.mean(sum(int(k) * v for k, v in r["ref12"]["calls"].items()) for _, _, r in units)
+    print(f"reference draws a team-week {ref_draws:,.0f}")
     for name, b in ARMS:
         fl = [flips(r[name], r["ref11"]) for _, _, r in units]
         rt = {k: rate([f[k] for f in fl]) for k in kinds}
         sec = statistics.mean(r[name]["seconds"] for _, _, r in units)
+        draws = statistics.mean(sum(int(k) * v for k, v in r[name]["calls"].items()) for _, _, r in units)
         table[name] = {"budget": b, **{k: round(rt[k][0], 4) for k in kinds}, "any_se": round(rt["any"][1], 4),
                        "rows_swapped": sum(f["rows_swapped"] for f in fl), "seconds": round(sec, 2),
+                       "draws": round(draws),
                        "within_bar": rt["any"][0] <= bar + 1e-12}
         print(f"{name:<10} {str(b):<16} " + "  ".join(f"{rt[k][0]:.3f}" for k in kinds)
-              + f"   {table[name]['rows_swapped']:>4}        {sec:6.2f}   {table[name]['within_bar']}")
+              + f"   {table[name]['rows_swapped']:>4}        {sec:6.2f}   {table[name]['within_bar']}  draws {draws:,.0f}")
     print(f"reference (all rows, full simulation): {ref_sec:.2f} s a team-week")
     ok = [k for k, v in table.items() if v["within_bar"]]
-    cheapest = min(ok, key=lambda k: table[k]["seconds"]) if ok else None
+    cheapest = min(ok, key=lambda k: (table[k]["draws"], table[k]["seconds"])) if ok else None   # cost = simulation draws
     print("within the bar:", ok, "; cheapest of them:", cheapest)
     res = {"team_weeks": n, "weeks": weeks, "thin": n < 36, "reference_self_flips": 0, "seeds": 3,
            "floor": {k: round(v[0], 4) for k, v in floor.items()}, "floor_se": round(floor_se, 4), "bar": round(bar, 4),
            "rows": {"median": statistics.median(rows_all), "min": min(rows_all), "max": max(rows_all),
                     "over_20": sum(x > 20 for x in rows_all), "over_60": sum(x > 60 for x in rows_all)},
-           "arms": table, "reference_seconds": round(ref_sec, 2), "within_bar": ok, "cheapest_within_bar": cheapest}
+           "arms": table, "reference_seconds": round(ref_sec, 2), "reference_draws": round(ref_draws), "within_bar": ok, "cheapest_within_bar": cheapest}
     (pad / "out" / "sim_budget.json").write_text(json.dumps(res, indent=1))
     if record:
         import protocol

@@ -241,5 +241,39 @@
   "verdict": "NOT DONE (budget)",
   "season_guard": null,
   "evidence": "replay needs free agents' weekly report status and a walk-forward returns curve; not in this job's inputs; derivable with a build of its own (section 9)"
+ },
+ "waivers.IMPORTANCE_ROWS": {
+  "today": 20,
+  "derived": {
+   "cheapest_within_bar": "(10, 10, 30) grid corner"
+  },
+  "verdict": "not derived: no budget flips a decision",
+  "season_guard": null,
+  "evidence": "36 team-weeks (2026 Wk 11-13, 12 boards); reference self-flips 0; 3-seed noise floor 0; every arm 0 flips; draws 11,092 all-rows vs 10,967 today vs 10,432 corner; seeds 3 (simulation), 0 model"
+ },
+ "waivers.QUICK_SIMS": {
+  "today": 50,
+  "derived": {
+   "cheapest_within_bar": "(10, 10, 30) grid corner"
+  },
+  "verdict": "not derived: no budget flips a decision",
+  "season_guard": null,
+  "evidence": "36 team-weeks (2026 Wk 11-13, 12 boards); reference self-flips 0; 3-seed noise floor 0; every arm 0 flips; draws 11,092 all-rows vs 10,967 today vs 10,432 corner; seeds 3 (simulation), 0 model"
+ },
+ "waivers.QUICK_ROWS": {
+  "today": 60,
+  "derived": {
+   "cheapest_within_bar": "(10, 10, 30) grid corner"
+  },
+  "verdict": "not derived: no budget flips a decision",
+  "season_guard": null,
+  "evidence": "36 team-weeks (2026 Wk 11-13, 12 boards); reference self-flips 0; 3-seed noise floor 0; every arm 0 flips; draws 11,092 all-rows vs 10,967 today vs 10,432 corner; seeds 3 (simulation), 0 model"
+ },
+ "model.AUTO_SUB_SEARCH (task 1 uncovered)": {
+  "today": "compute budget",
+  "derived": null,
+  "verdict": "NOT DONE (budget)",
+  "season_guard": null,
+  "evidence": "no idea registered; would follow sim_budget's flip method"
  }
 }

@@ -301,3 +301,25 @@ replay hold rosters, numbers and points, not statuses; `scripts/dev/stash_bar` i
 join nflverse weekly reports to the league's free agents, refit `returns_fit`'s Out curve per season, then score the
 registered grid (P 0.1 to 0.8). Diagnostics not run: `RISING` (`.cache/research_later_weeks_rows.json.gz` holds
 week-varying later numbers, so it is replayable), `MIN_NET` (R6's 389 drops, `scripts/dev/r6/world.py`).
+
+## 10. `sim_budget`: `waivers.IMPORTANCE_ROWS` 20, `QUICK_SIMS` 50, `QUICK_ROWS` 60
+
+**Verdict: no budget flips a decision; not derived (the cheapest arm is the grid corner).** Script
+`scripts/dev/smallbars/sim_budget.py` (constants patched in-process; `waivers.py` never edited); registry
+`sim_budget / decision_flips`, 3 simulation seeds (`bid_value.SEED` 11, 12, 13), 0 model seeds.
+
+- **Units: 36 team-weeks** (2026 Weeks 11, 12, 13, each a pre-kickoff `build_board.gather(replay=N)`, all 12
+  boards; not thin). Rosters, free agents and FAAB are today's in every replayed week (the replay moves the week and
+  its numbers, not who is on a team). Week 16 was tried first: in the playoffs few rows exist, so it was set aside.
+- **Reference against itself: 0 flips.** Noise floor between the 3 seeds: 0 on every flip (plan's claim, the 10
+  shown, bid class, bid over $1); bar = floor + 1 SE = 0.
+- **Every arm flips 0 of 36:** IMPORTANCE_ROWS 10/15/20/30/40/60, QUICK_SIMS 10/25/50/100/150, QUICK_ROWS
+  30/60/90/120, and the corner (10, 10, 30). Rows swapped 0 everywhere.
+- **The cuts rarely bind.** Rows a team-week: median 38 (25 to 175); over 60 in 5 of 36. Cost: 11,092
+  simulation draws a team-week with every row on the full simulation, 10,967 at today's budget (-1%), 10,432 at
+  the corner (-6%); build seconds 5.68 against 5.97 (inside timing noise).
+- **Readings.** The cheapest budget within the bar is the grid corner (10, 10, 30): a grid edge, so not a derived
+  value; extending below it (IR 5, QS 5, QR 15) is NOT DONE (budget). Today's (20, 50, 60) is not derived either;
+  the measured fact is that on these states any registered budget gives the same decisions, and the full-sim
+  top-up of shown and claimed rows (waivers.py 3974-3986) is what guarantees it. No season verdict (one season of
+  states, as registered); nothing to wire.
