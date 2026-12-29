@@ -17,6 +17,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import bid_value
+import derived_bars
 import derived_r6
 import gameclock
 import lineup as LU
@@ -476,7 +477,7 @@ class BidModel:
         for r in pool:
             closeness = 1.0 / (1.0 + abs(r["value"] - value) / (0.25 * scale))
             r["_w"] = closeness * season_share(r["season"], cur) / season_share(cur, cur)
-        return sorted(pool, key=lambda r: -r["_w"])[:NEIGHBOURS]
+        return sorted(pool, key=lambda r: -r["_w"])[:derived_bars.get("waivers.NEIGHBOURS", NEIGHBOURS)]
 
     @staticmethod
     def _wquant(vals: list[tuple[float, float]], q: float) -> float:
