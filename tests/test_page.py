@@ -2048,7 +2048,7 @@ class Page(unittest.TestCase):
         for what, page, words in (
                 ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
                  '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest at FLEX this week</summary></details></div>', 1)
-                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 .replace('el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 1),
                  r"shows the free-agent check outside How this works"),
                 ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
                  r"the free-agent check has 0 of 3 rows"),
