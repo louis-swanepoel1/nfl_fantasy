@@ -159,10 +159,10 @@ Diagnostics (never gating): my `score.them` against the opponent's own `score.me
 8 of 12 equal; 1 sees 137.6 vs team 7's own 136.0, 7 sees 144.2 vs 142.5, 4 sees 115.7 vs 115.0, 12 sees 111.7 vs
 109.5, 8 sees 130.0 vs 127.1 (his own board shows his suggested lineup and its in-doubt pricing; the saved boards'
 opponent side is rebuilt from Wrap rows). The rebuilt Week 17 boards have no opponent. Free-agent rows still showing
-a delivered rest of season (no if-plays value exists for them): 121 on the 28 Dec boards. Shown-number changes:
+a delivered rest of season (no if-plays value exists for them): 121 on the 28 Dec boards. Closed by the follow-up below (free agents carry `ros_if_plays`). Shown-number changes:
 row 6 −2.6 and −5.4 (two players); row 7 +0.3 to +0.5 per line, Wallace +2.0 (from-week basis to his row's week).
 Left, not in the registered list: a drop candidate with a cost reads "1.2/wk from W16" (`cost_wk`, what my lineup
-loses a week), next to his row's "Rest of season 8.1/wk": a different quantity with a value-like label (not changed).
+loses a week), next to his row's "Rest of season 8.1/wk": a different quantity with a value-like label (not changed). Closed by the follow-up below: it reads "costs 1.2 a week from Week 16".
 
 ## Project manager's review, round 2 (29 Dec 2026): the fresh checker's three gaps
 
@@ -194,3 +194,89 @@ Item 6 fails on this branch as it stands and passes once origin/main is merged i
 Not re-run by this review: the 12-board build diff and the 13 renders (t3 deleted its snapshot); the full
 `tests.test_page` browser suite after e90f2d08 (it last ran before the odd-roster test and the surname fix; the 8
 team-score and one-source page cases were re-run after them).
+
+## Follow-up (29 Dec 2026): free agents' if-plays and the drop cost
+
+Registered primary `one_source_followup / fa_if_plays_and_cost_words` (`reports/registry/one_source_followup_20261229.jsonl`),
+display only. MAE and pick-right on close pairs: not applicable (no projection, chance, range, odds, bid, gain, plan
+step, drop or lineup decision moves).
+
+**What the owner sees.** A free agent's "Rest of season/wk" and "Playoff avg" now read the same if-plays basis as his
+own players' rows (Best adds tiles, the K/DEF tables and cards, "Yours", the second looks), from one field per row,
+`ros_if_plays` (`delivery.shown` on the card `priced_ros` / `delivered` returns; the page's `rosOf`). A drop
+candidate's cost reads as a cost: "costs 1.2 a week from Week 16" (no week clause when it starts this week), where it
+read "1.2/wk from W16" beside his "Rest of season 8.1/wk". Gains, bids, drops and the plan are unchanged.
+
+**Live boards (4).** The 12 boards and the owner's `data/board.json` built 29 Dec 06:42 UTC (08:42 SAST), Week 17,
+rendered with main's page and the branch's (`scripts/dev/onesource/audit.mjs`, clock at each board's build time):
+10 texts changed, all drop costs on teams 1, 4, 5 and 12 (their `cost_from` is this week, so no week clause), e.g.
+"WR · 1.2/wk from W17 · 7.0 this wk" → "WR · costs 1.2 a week · 7.0 this wk"; "TE · 1.9/wk from W17" → "TE · costs 1.9 a
+week". JS errors 0; "slot" or "if he plays" 0; costs printed "N/wk from WN" 0 (10 before); changed texts over 140
+characters or 2 sentences 0. The live boards were built by main and carry no `ros_if_plays`: 0 free-agent numbers
+changed on them (the fallback reads today's number).
+
+**Built boards (5): PASS 2 not passing yet.** One snapshot of the shared cache (29 Dec 09:00 UTC, 11:00 SAST; the
+research, seasonwt and futuremodel folders left out for disk, both sides alike), the owner's board only (`boards.py
+build --teams` takes all or the owner; 8.5 GB free after the snapshot, under the 16 GB bar), built at origin/main and
+at HEAD. Teams 1-10 and 12 are kept boards, identical. The owner's board differs beyond the new keys: 3,779 old-key
+values (start_sit 3,855 fields, waivers 154, players 68, e.g. Odunze `exp_pts` 12.8 at main, 13.7 at HEAD). Each side
+is deterministic (main built twice: identical; HEAD built twice and from a clean checkout: identical). The two sides
+take different blend paths: main's fast rebuild fails ("the registry changed since the previous result",
+`registry_changed` RB, TE, WR) and re-finishes members; HEAD reuses the fast rows (`registry_changed` RB) and its WR
+and TE drift guards fall back to own_model. The branch's code diff (`delivery.py`, `waivers.py`, `spikes.py` display
+fields, `index.html`, tests) does not reach `blend_live.py`; the cause (which export or registry stamp each tree
+loads) is not pinned, so "no decision moves" is not shown on a built board. Task 1's fixture boards (plain and
+`test_waivers_qb.board(full=True)`) are identical in every older key. New keys on the HEAD board: `ros_if_plays` on
+18 gamble rows, 5 + 5 K pivot/stream, 5 + 5 DEF pivot/stream, 3 drop candidates, 1 target (`playoff_avg_if_plays`
+beside the K/DEF and target ones). The HEAD board renders with no JS error and passes `tests/smoke.mjs` (cross-view
+free-agent check included).
+
+**Diagnostics.** Week 17 is the season's last week, so delivery does not apply (this week never) and every free-agent
+row's if-plays equals its delivered number on these boards: 45 rows with a twin, shown change 0.0 at every position,
+0 rows below or over 1.0 from the delivered number, 0 rows without a twin (no absence-priced free agent). Free-agent
+rows printing a delivered number that differs from their if-plays: 0 (121 on the 28 Dec boards, Week 16 and 17 builds
+before this branch). On the test fixture (Task 1): WR +0.68 to +1.91 (mean +1.29, 4 rows), K +1.52 (pivot, stream),
++1.58 ("Yours"), DEF 0.0 (3 rows); 6 of 11 rows change by over 1.0, 0 go down.
+
+**Label table (2): every gain or cost printed with a value-like label.** Line numbers are the branch's `index.html`.
+
+| Where (view) | Quantity | Before | After / why clear |
+|---|---|---|---|
+| `index.html:2808` Waivers › Drop candidates (`dropCost`, :2414) | cost: what my best lineup loses a week without him (`cost_wk` from `cost_from`) | "1.2/wk from W16" | **"costs 1.2 a week from Week 16"** (changed) |
+| :2808 same row, no `cost_wk` | his rest of season (a value) | "8.1/wk" | clear: it is a value |
+| :2536 Best adds › tap › drop line (`dropWk`) | the drop's rest of season (a value) | "Drop Smith 8.1/wk" | clear: a value |
+| :2589 Best adds row | gain over his drop | "+1.2/wk", "+0.8 this wk" | clear: sign, green |
+| :2637 week strip | gain that week | "Week 15: …, +1.2" | clear: sign |
+| :2743 plan step | gain this week, gain a week | "+4.2 this week · +4.6/wk rest of season" | clear: sign |
+| :2776 targets / second looks | gain a week | "+1.2/wk rest of season" | clear: sign |
+| :2796 Pushed down by returns | rest of season (a value) | "8.1/wk, 9.0 before returns" | clear: a value |
+| :2859 / :2860 RB usage second look | values; gain over the drop | "Usage model 6.1/wk · blended 5.8/wk"; "On usage: +1.2/wk over Smith" | clear: values; sign and "over" |
+| :1232-1233 hero quips | top gain | "Smith adds 0.8 a week", "+5.1 a week sitting on the wire" | clear: "adds", sign |
+| :2993 Wrap lineup calls | gain over our pick | chip "+2.1" / "−1.4" | clear: sign |
+| :3200 Keepers | keeper loss (a cost) | "Dropping or trading him gives up 3.2" | clear: "gives up" |
+| :3238, :3639, :3692, :3808, :4265-4285 Trades | my / their gain | "you +2.1, them +0.4", "You lose 1.3" | clear: sign, "you/them", "lose" |
+| :2004, :2008, :2207, :2838 card, Future, K/DEF tables | rest of season (values) | "Rest of season 8.1/wk", ROS column | clear: values (Task 1: if-plays) |
+| `scripts/suggestions.py:1010`, `:1086`, `:1094`, `:1103` | gain a week over the drop | "+1.0 a week over Smith from Week 14" | clear: sign, "over" |
+| `scripts/waivers.py:117`, `:120` weak stream note | stream gain over the defense replaced | "(+0.12/wk)" | clear: sign, "beat the defense replaced" |
+| `scripts/waivers.py:2616`, `:2635`, `:2644`, `:2790` | gain over the drop | "+1.2/wk over Smith", "(+1.2 a week over Smith …)" | clear: sign, "over" |
+| `scripts/waivers.py:2898` | gain over him | "Smith adds 1.2 a week over him" | clear: "adds … over" |
+| `scripts/waivers.py:2157`, `:2159`, `:2241`, `:2329`, `:3861`, `:4083` K/DEF and usage whys | values (his and mine) | "Rest of season 10.2 a week vs 9.8 for Bass", "Switch to X: 10.2 vs 9.8 a week" | label clear (values); **left**: they print the delivered number where the tile beside them now prints if-plays; rewording moves an existing key, which the registered PASS 2 forbids |
+| `scripts/trades.py:1083` | trade card points a week (a value) | "8.1 pts a week" | clear: a value |
+| `scripts/stakes.py` marks | none print a per-week gain or cost | – | nothing to change |
+
+**Registered PASS list.**
+1. Tests failing on main, passing here. Offline: `tests.test_delivery.FreeAgentRows` (Task 1; main: `AttributeError:
+   module 'waivers' has no attribute 'shown_ros'`). Page: `test_free_agent_rest_of_season_reads_if_plays` (Task 1) and
+   `tests.test_page.Page.test_drop_cost_reads_as_a_cost` (main's page: "reads "WR · 1.2/wk from W6 · 5.4 this wk …", the
+   one field says "costs 1.2 a week from Week 6""). Breaks: helper returns the delivered value (Task 1), the page reads
+   `x.ros` (Task 1, `…_break`), the old cost label (`test_drop_cost_reads_as_a_cost_break`: "prints his cost as a
+   value"). `tests/smoke_timing.mjs`'s one-week-label check now also counts "Week N".
+2. No decision moves: **not passing yet** on the built owner's board (see Built boards); fixture boards pass.
+3. Smoke cross-view check on free-agent rows (Task 1, `tests/smoke.mjs`) plus a drop-row check failing on
+   `/\d\/wk from W\d/`; on the built board see above.
+4. Live boards: above (10 changed texts, all drop costs; 0 over the caps, 0 "slot", 0 "if he plays", 0 old cost labels,
+   0 JS errors).
+5. This table.
+6. `scripts/dev/pr_ready.py`: see the run record `reports/runs/one-source-3/r1-onesource3-t2-cost-words-proof.json`;
+   `git diff origin/main --stat` touches no switch, params, `data/models`, `own_model.py`, `derived_*`, `blend_*` file
+   or the build-status code.
