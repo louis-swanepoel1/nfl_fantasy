@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Proprietary assets to the private repo (owner, 29 Dec 2026)
+- **Owner:** "move what we want to keep private/proprietary to the private repository as long as it does not hinder the board builds or go's over action minutes".
+- **Owner** (option card): "Models, settings, ranks (Recommended)": data/models and the blend-train branch, fitted settings files (data/*params*.json), expert/dynasty rank history; code, page and workflows stay public (minutes and Pages free). Old copies stay in public git history (not rewritten). blend-train copied to the private repo 29 Dec (3776b85a). Build job running (branch claude/private-assets, on top of on-time builds); it also closes the Actions-artifact leak (.cache/.blend uploads are downloadable on a public repo).
+- **Owner** (option card): "Delete the 176 merged (Recommended)" (fully merged claude/ branches). GitHub refuses branch deletes from this session; the owner deletes them, or turns on Settings > General > "Automatically delete head branches" for future merges.
+- Open for the off-season template: other leagues' copies will need their own trained models (train from public data, ~35 min cold) since ours are private.
+
 ### Fable re-checks owed (owner, 29 Dec 2026)
 - **Owner:** "For the work completed on opus, if a fable check can ensure accuracy on what opus did, I want it to run when the limit resets".
 - **Rule from now on:** any PM-round step that ran on Opus only because Fable was limited (its result's `ran_on_opus`) gets a fresh Fable checker after the reset: re-run its scorer or tests from committed code, confirm or correct the report's numbers and verdict. Overturned live work comes back to the owner as a card. Scheduled: Sat 2 Jan 13:05 SAST (trigger trig_01F1ERfSEr1cMqVraZsS7z7v), before the held research.
