@@ -1,0 +1,13 @@
+{
+ "id": "key-role-r3-1-switch",
+ "status": "done",
+ "summary": "PASS. derived_keyrole.ON = True serving only returns.LEAD (RB 0.10, WR 0.10, TE 0.04) and returns.INFLATED (RB 0.0125, WR 0.00625, TE 0.0125). lam refit (returns_params.json differs from origin/main in lam only; write_lam.py --check passes on two runs; exactly the registered table): RB carry 0.148->0.147, RB share 0.062->0.058 (n 153->220), WR 0.19->0.257 (n 312->596), TE 0.136->0.137 (n 41->155). Adopted primary re-recorded unchanged: miss size +4.64% z 6.89, every season ahead; pick-right 57.69%->59.36% z 4.00; r1 +4.01% z 6.54. final_gates_shipped_lam (in-sample, never a gain; 0 refit arms, 1 deterministic run): ALL miss +4.70% z 7.06, pick-right 57.90%->59.54% z 3.84, seasons z 2021 1.99, 2022 3.34, 2023 3.09, 2024 2.78, 2025 2.94, 2026 3.36; RB +4.33% z 2.78 (lowest 2026 z -0.43, 2021 z 0.47), WR +3.64% z 4.94 (lowest 2025 1.64), TE +12.38% z 4.00 (lowest 2021 1.36); no cell season below z -2. shipped_state_gate recorded PASS (reproducible, as served, only the two). Deliberate breaks fail tests.test_derived_keyrole (ON False 1, SERVED one name 2, lam edit 1). r2_score.py fixed to score with the switch off (with ON in the tree the control read the derived gates: first --record run 08:33 SAST logged r1 0.0%, kept in registry) and to compare served names sorted. No season guard written (conflict with the 29 Dec line's 'an RB 2021 season guard': both gates on, no season below z -2, RB 2021 z -1.31; 24-25 Dec rule guards only below -2); data/season_guard.json untouched. CLAUDE.md had no 'not yet on' line: nothing added. origin/main merged (it moved mid-task: conflicts in constants_status.md and owner_decisions.jsonl resolved, key-role rows ours). pr_ready: gate PASS (numpy 4564 OK, no numpy 4564 OK); docs PASS (0 missing); merge PASS. Left for task 2: the 12-board replay (placeholder heading in reports/research_key_role.md), the two traces.",
+ "commits": [
+  "a8c2a28a",
+  "7ae962b9",
+  "e2069724",
+  "ace428fd",
+  "060a9b4d",
+  "747da0b5"
+ ]
+}

@@ -1324,5 +1324,35 @@ class SwapNotAdoptedIsNotNamed(unittest.TestCase):
         self.assertIn("is your late swap", SG.week_late_swap({"players": ps, "late_swap": [{**old, "apply": True}]})[0]["text"])
 
 
+class WeekMovesLockedDrop(unittest.TestCase):
+    """A drop whose game has kicked off keeps his banked points and his spot this week (waivers.WeekMoves.gone),
+    as DropCost counts him: the pickup's this-week gain never comes from replacing him (key-role r3 replay, team 10:
+    "+3.5 over" a kicked-off starter)."""
+
+    @staticmethod
+    def plan(players, also_set=()):
+        # one WR spot; a kicked-off player keeps it, else the best number takes it
+        locked = [p for p in players if p.get("locked")]
+        best = locked[0] if locked else max(players, key=lambda p: p.get("exp_pts") or 0.0)
+        return {"worth": best["exp_pts"], "lineup": [("WR", best["id"])], "subs": {}, "slots": {}}
+
+    def test_kicked_off_drop_frees_no_spot(self):
+        mine = [{"id": "a", "name": "Al Locked", "pos": "WR", "exp_pts": 7.7, "locked": True},
+                {"id": "b", "name": "Bo Bench", "pos": "WR", "exp_pts": 5.0}]
+        cand = {"id": "g", "name": "Gil Pickup", "pos": "WR", "exp_pts": 11.2}
+        m = waivers.WeekMoves(self.plan, mine).move(cand, "a")
+        self.assertEqual(m["gain"], 0.0)
+        self.assertFalse(m["starts"])
+        self.assertEqual(m["replaces"], [])
+
+    def test_unlocked_drop_still_frees_his_spot(self):
+        mine = [{"id": "a", "name": "Al Open", "pos": "WR", "exp_pts": 7.7},
+                {"id": "b", "name": "Bo Bench", "pos": "WR", "exp_pts": 5.0}]
+        cand = {"id": "g", "name": "Gil Pickup", "pos": "WR", "exp_pts": 11.2}
+        m = waivers.WeekMoves(self.plan, mine).move(cand, "a")
+        self.assertAlmostEqual(m["gain"], 3.5)
+        self.assertTrue(m["starts"])
+
+
 if __name__ == "__main__":
     unittest.main()
