@@ -899,3 +899,65 @@ gate: PASS | numpy: Ran 4550 tests in 653.392s OK (skipped=3) | no numpy: Ran 45
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Round 4, PM review (29 Dec 2026, about 02:00 SAST): inconclusive until two deliverables land
+
+**Miss size and pick-right first.** Primary `served_qb_joint_nested_on_branch` (`protocol.verdict` + `season_check`):
+**adopt, sound path, no season block.** QB miss size (MAE) 8.2422 -> 8.2454 (-0.04%, z -0.44; targeted z -0.45);
+close-pair pick-right 54.35% -> 54.33% (z -0.16); 2021-26 z +0.44, +0.57, +0.22, +0.34, -0.18, +0.03 (2026 one season
+among six); control exactly 0; one deterministic run, no seeds. The fresh checker reproduced every figure from a
+checkout of the scoring commit e80cc9f4. WR shrink 3 against 1 (3 seeds a side, diagnostic with a STOP bar, shipped on
+the owner's 27 Dec line): MAE 4.4590 -> 4.4590 (z -0.15), pick-right 54.86% -> 54.87%, STOP bar not met; RB and TE
+exactly 0. Task 3 changed page words only (108 text fields, no number or plan moved).
+
+**Every variant** is in the three task sections above and in `reports/registry/calib_season_r4_20261228.jsonl`
+(primary plus 13 non-primary; none adoptable).
+
+**The fresh checker's three gaps.**
+1. **Range and odds tables not refitted: open.** The QB buckets move with the switch (all six in both files; bucket 0
+   centre 1.039 -> 1.084 in `range_params.json`, 1.350 -> 1.461 in `sim_params.json`, the rest by under 0.08), so the
+   brief asks for the refit. It was stopped at the registered bar (non-QB buckets must not move): a refit on today's
+   shared cache moves RB/WR tails and the RB-DEF correlation with the switch off as well. The same table
+   (`/tmp/claude-0/s/411218860976/scratchpad/r4t1/step6_cmp.json`) shows the cache drift is the bigger move at QB too:
+   committed against a switch-off refit today, QB bucket 0 is 1.679 -> 1.039 (range) and 1.831 -> 1.350 (sim), against
+   +0.045 and +0.111 for the switch. So the served QB range and the odds sit on tables fitted to the switch-off QB
+   number, off by the switch by at most 0.05 points of bucket centre on the card and 0.11 in the odds; a splice of the
+   QB leaves alone would import the unexplained drift, so nothing was spliced. To close: find what changed in the
+   shared `.cache` since 487e68bf (the `wirecheck six` 2020-25 failure with the switch off is the same drift), then
+   `range_r3.py files|ranges|league|score` as written under task 1.
+2. **Week 16 replay with the Blend serving: open.** Offline both arms fall back to own_model (`blend build failed:
+   OSError: network blocked: .../stats/nfl/2026/17` in the full build's log; `copy_changed` on fast builds). The loader
+   accepts all three exports with numpy hidden (RB a7808ac297b444b9, WR 05a54afed5d3f3a1, TE 4c981f5df3ec0d4d; the
+   checker re-ran it). No build has served the version-22 exports end to end; the first networked build (CI on merge)
+   will, and a failure there falls back to own_model with the page warning. A 23-minute networked full build was
+   outside this review's budget.
+3. **Switch off would read mixed QB numbers: closed.** The repacked `data/training/rows_2020-25` hold the switched-on
+   `qb_own` with no stamp. Now `derived_qbstat.PACKS_ON` names the packs' state and `check_packs()` refuses the packs
+   under the other state (`matrix.training_rows`, `calibrate.load_rows`): a RuntimeError naming the re-pack, never a
+   mix. `tests/test_derived_qbstat.py` `test_packs_are_read_only_under_their_state` (removing the call in `matrix.py`
+   fails it). The registered scorer `r4_qbstat.py primary` therefore re-runs only from a checkout of e80cc9f4 (said
+   in the script); the checker ran it that way.
+
+**Also left open.** `bid_value` still labels a K/DEF switch "Starts now" when he starts only because mine is dropped
+and he projects below mine (bid logic, not words; task 3 left it). `wirecheck.py six` 2020-25 cannot be re-checked
+until the cache drift is explained (the job-4 run passed on all 5,819 rows). The blend-train push
+(`reports/calib_season_blend_train_push.txt`, 29 files changed and 1 added against head ca55a27d) waits for the
+owner's OK. Task 2 re-made `data/training/player_effect.json.gz` (WR at ridge 3; player effect is off everywhere).
+Steps on Opus: all of task 2 (as its section says); no Fable step was moved to Opus.
+
+**Switches at this commit.** `derived_qbstat.ON` True, six values (owner, 28 Dec 2026: "Switch on all six"), with the
+`qb_rush_k_scr_db` 2026 entry in `data/season_guard.json`; `derived_calib.ON["own_model.RIDGE"]` ("QB", "WR", "DEF")
+(owner, 27 Dec 2026: "... QB shrink 1 → 1000, WR shrink 1 → 3"); `sim.RANGE_SEASON_SHARE` on for the card range only
+(owner, 28 Dec 2026: "Ranges only (Recommended)"); `derived_kdef.ON` True, 10 priors, `team_state.SIGMA` and
+`kdef.RECENT_WEEKS` as today (owner, 28 Dec 2026: "On, minus the two shaky ones (Recommended)");
+`own_model.DERIVED_QB` False (no owner line); `own_model.FIELDS_VERSION` 22 (main 21);
+`data/blend_switch.json`, `data/own_switch.json`, `data/range_params.json` and `data/sim_params.json` untouched in
+round 4.
+
+
+pr_ready (PM review tree, 29 Dec 2026):
+```
+gate: PASS | numpy: Ran 4551 tests in 657.714s OK (skipped=3) | no numpy: Ran 4551 tests in 579.908s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```

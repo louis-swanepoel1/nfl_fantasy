@@ -79,6 +79,26 @@ class Switch(unittest.TestCase):
             mod, attr = name.split(".")
             self.assertEqual(DQ.get(name, getattr(importlib.import_module(mod), attr)), v, name)
 
+    def test_packs_are_read_only_under_their_state(self):
+        # data/training/rows_2020-25 hold the switched-on qb_own with no stamp: off must refuse them, never mix
+        import matrix as M
+        try:
+            import calibrate                                    # offline fitting (numpy): not in the build gate
+        except ImportError:
+            calibrate = None
+        self.assertIs(DQ.PACKS_ON, DQ.ON)
+        DQ.check_packs()
+        with mock.patch.object(DQ, "ON", not DQ.PACKS_ON):
+            with self.assertRaises(RuntimeError):
+                DQ.check_packs()
+            if calibrate:
+                with self.assertRaises(RuntimeError):
+                    calibrate.load_rows()
+            with self.assertRaises(RuntimeError):
+                M.training_rows(None, 2026, 2)
+            with mock.patch.object(DQ, "PACKS_ON", not DQ.PACKS_ON):
+                DQ.check_packs()                                # packs re-made under that state: read
+
     def test_off_returns_the_very_object(self):
         with mock.patch.object(DQ, "ON", False):
             self.assertEqual((DQ.state(), DQ.stamp()), ("", ""))

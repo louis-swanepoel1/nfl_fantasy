@@ -55,6 +55,20 @@ DERIVED = {
 }
 
 
+# The state the committed packs were made under: data/training/rows_2020-25 hold qb_own with the six values on
+# (scripts/dev/calibseason/r4_repack.py packs) and carry no stamp, so the other state would read mixed QB numbers.
+PACKS_ON = True
+
+
+def check_packs() -> None:
+    """Refuse to read data/training under the other switch state (the packs are not stamped). Flipping ON needs the
+    packs re-made (matrix.py pack under that state, or r4_repack.py packs) and PACKS_ON set with them."""
+    if ON != PACKS_ON:
+        raise RuntimeError(
+            f"data/training/rows_2020-25 hold qb_own made with derived_qbstat {'on' if PACKS_ON else 'off'}, the "
+            f"switch is {'on' if ON else 'off'}: re-make the packs under this state and set derived_qbstat.PACKS_ON")
+
+
 def get(name: str, today):
     """Today's value (the very object passed) while the switch is off; else the derived value.
     A name with no derived value keeps today's."""

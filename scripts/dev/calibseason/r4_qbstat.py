@@ -54,6 +54,8 @@ def primary():
     import protocol as P
     import derived_qbstat as DQ
     import own_model as OM
+    # Re-run it from a checkout of the scoring commit e80cc9f4: from the switch-on commit the packs hold the
+    # switched-on qb_own (derived_qbstat.PACKS_ON), so today's arm no longer exists at HEAD.
     assert not DQ.ON, "the primary is scored before the switch flips"
     reg = P.Registry(REG4)
     F = W.Frame()

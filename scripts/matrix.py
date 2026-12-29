@@ -1459,6 +1459,8 @@ def training_rows(U: Universe, season: int, week: int) -> list[dict]:
         packed = PACKED / f"rows_{y}.json.gz"
         if packed.exists():
             import gzip
+            import derived_qbstat
+            derived_qbstat.check_packs()        # the packs' qb_own is made under one switch state, unstamped
             rows.extend(json.loads(gzip.decompress(packed.read_bytes())))
         else:
             for w in range(2, 19):
