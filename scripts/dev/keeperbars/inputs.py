@@ -887,8 +887,20 @@ def slim(r):
     return out
 
 
+
+def _prepared(scratch: Path, name: str):
+    """<scratch>/<name> when it is there, else the committed copy (reports/runs/derive-keeper-bars/inputs)."""
+    import gzip
+    f = scratch / name
+    if f.exists():
+        return pickle.loads(f.read_bytes())
+    kept = Path(__file__).resolve().parents[3] / "reports" / "runs" / "derive-keeper-bars" / "inputs" / (name + ".gz")
+    return pickle.loads(gzip.decompress(kept.read_bytes()))
+
+
 def score(scratch: Path, record: bool):
-    D = pickle.loads((scratch / "inputs_prep.pkl").read_bytes())
+    scratch.mkdir(parents=True, exist_ok=True)
+    D = _prepared(scratch, "inputs_prep.pkl")
     reg = P.Registry(REG)
     out = {"today": {k: (list(v) if isinstance(v, tuple) else v) for k, v in TODAY.items()}, "seeds": 1,
            "registry": str(REG.relative_to(ROOT))}

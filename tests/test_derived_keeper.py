@@ -31,9 +31,9 @@ except ImportError:          # CI's runtime gate has no numpy: keepers_fit (an o
 
 REGISTRY = ROOT / "reports" / "registry" / "derive_keeper_bars_20261229.jsonl"
 # constant -> its registered idea (one primary each)
-IDEA = {"keepers.DYN_MAX_AGE": "dyn_max_age", "keepers.STASH_SUGGEST_ADD": "stash_suggest",
+IDEA = {"keepers.STASH_SUGGEST_ADD": "stash_suggest",
         "keepers.RELEVANT_PPG": "relevant_ppg"}
-TODAY = {"keepers.DYN_MAX_AGE": 45, "keepers.STASH_SUGGEST_ADD": 3.0,
+TODAY = {"keepers.STASH_SUGGEST_ADD": 3.0,
          "keepers.RELEVANT_PPG": {"QB": 10.0, "RB": 6.0, "WR": 6.0, "TE": 5.0, "K": 5.0, "DEF": 4.0}}
 
 
@@ -93,8 +93,17 @@ class Committed(unittest.TestCase):
 
     def test_todays_values_are_as_listed(self):
         self.assertEqual((K.DYN_MAX_AGE, K.STASH_SUGGEST_ADD, K.RELEVANT_PPG),
-                         (TODAY["keepers.DYN_MAX_AGE"], TODAY["keepers.STASH_SUGGEST_ADD"],
-                          TODAY["keepers.RELEVANT_PPG"]))
+                         (45, TODAY["keepers.STASH_SUGGEST_ADD"], TODAY["keepers.RELEVANT_PPG"]))
+
+    def test_the_season_guard_is_proposed_not_live(self):
+        # RELEVANT_PPG fixed at 0.875 has one clearly worse season (2023, z -2.48): a guard entry goes with a
+        # switch-on (owner, 25 Dec 2026); while off, data/season_guard.json must not carry it
+        self.assertEqual(set(DKP.SEASON_GUARD), {"keepers.RELEVANT_PPG"})
+        self.assertLessEqual(set(DKP.SEASON_GUARD), set(DKP.DERIVED))
+        g = DKP.SEASON_GUARD["keepers.RELEVANT_PPG"]
+        self.assertEqual((g["season"], g["z"]), (2023, -2.48))
+        self.assertLess(g["z"], -2)
+        self.assertNotIn("RELEVANT_PPG", (ROOT / "data" / "season_guard.json").read_text())
 
     def test_every_derived_value_differs_from_todays(self):
         for name, v in DKP.DERIVED.items():
@@ -125,11 +134,23 @@ class Registry(unittest.TestCase):
             else:
                 self.assertEqual(want, prop, name)
 
+    def test_no_entry_sits_on_a_grid_edge(self):
+        # the registered rule: "a grid edge is never the answer". DYN_MAX_AGE's pick (365, then 730 extended) is one,
+        # so it has no entry although its primary passed.
+        res = registry_primaries()
+        for name, idea in IDEA.items():
+            r = res[idea]
+            grid = [g for g in r["grid"] + r["extended"] if isinstance(g, (int, float))]   # as scored and recorded
+            self.assertTrue(min(grid) < r["proposed"] < max(grid), name)
+        r = res["dyn_max_age"]
+        self.assertEqual(r["proposed"], max(r["grid"] + r["extended"]))
+        self.assertNotIn("keepers.DYN_MAX_AGE", DKP.DERIVED)
+
     def test_failed_or_equal_primaries_have_no_entry(self):
         res = registry_primaries()
         for idea in ("rookie_comp_pick", "undrafted_pick", "dyn_cap"):
             self.assertFalse((verdict_of(res[idea]) or {}).get("adopt"), idea)
-        for name in ("keepers.ROOKIE_COMP_PICK", "keepers.UNDRAFTED_PICK", "keepers.DYN_CAP", "keepers.STASH_MIN_ADD",
+        for name in ("keepers.DYN_MAX_AGE", "keepers.ROOKIE_COMP_PICK", "keepers.UNDRAFTED_PICK", "keepers.DYN_CAP", "keepers.STASH_MIN_ADD",
                      "keepers.CONTENDER_P", "keepers.MARKET_MIN_TRADES", "keepers.MARKET_BOUNDS", "keepers.FA_ROUND",
                      "keepers.POSSIBLE_P", "waivers.STASH_GAIN_1", "waivers.STASH_GAIN_2"):
             self.assertNotIn(name, DKP.DERIVED)
@@ -155,8 +176,6 @@ class Readers(unittest.TestCase):
     def test_every_key_has_a_reader_and_every_reader_a_key(self):
         c = self.calls()
         self.assertEqual(set(c), set(DKP.DERIVED))
-        self.assertIn("keepers.py", c["keepers.DYN_MAX_AGE"])
-        self.assertIn("keepers_fit.py", c["keepers.DYN_MAX_AGE"])
         self.assertEqual(c["keepers.STASH_SUGGEST_ADD"], ["waivers.py"])
         self.assertEqual(c["keepers.RELEVANT_PPG"], ["keepers_fit.py"])
 
@@ -169,8 +188,6 @@ class Readers(unittest.TestCase):
 
     def test_the_bare_constants_are_read_nowhere_else_in_the_live_readers(self):
         # the served readers: no comparison against the bare constant left beside the switch
-        src = (ROOT / "scripts" / "keepers.py").read_text()
-        self.assertEqual(len(re.findall(r"<= DYN_MAX_AGE\b", src)), 0)
         self.assertEqual(len(re.findall(r">= keepers\.STASH_SUGGEST_ADD\b", (ROOT / "scripts" / "waivers.py").read_text())), 0)
 
 
@@ -188,7 +205,7 @@ class Switch(unittest.TestCase):
             for name, v in DKP.DERIVED.items():
                 self.assertEqual(DKP.get(name, today), v)
             self.assertIs(DKP.get("not.a.constant", today), today)
-            self.assertIn("DYN_MAX_AGE", DKP.state())
+            self.assertIn("STASH_SUGGEST_ADD", DKP.state())
 
 
 def write_dynasty(tdp: Path, scrape: str):
@@ -198,50 +215,19 @@ def write_dynasty(tdp: Path, scrape: str):
 
 
 class Dynasty(OffByDefault):
-    """keepers.load_dynasty (the live WR prospect input): a page 60 days old reads the fill off, the rank on."""
+    """keepers.DYN_MAX_AGE has no entry (its pick is a grid edge): load_dynasty reads 45 days, switch on or off."""
 
-    def test_off_a_stale_page_is_unknown_on_it_is_read(self):
+    def test_a_stale_page_reads_the_fill_whatever_the_switch(self):
         with tempfile.TemporaryDirectory() as td:
             tdp = Path(td)
             write_dynasty(tdp, "2026-09-01")
-            day60, day400 = date(2026, 10, 31), date(2027, 10, 6)
-            self.assertIsNone(K.load_dynasty(tdp, day60))                      # today: over 45 days, the fill
-            with mock.patch.object(DKP, "get", lambda name, today: today):     # no switch at all
-                self.assertIsNone(K.load_dynasty(tdp, day60))
-            with on({"keepers.DYN_MAX_AGE": DKP.DERIVED["keepers.DYN_MAX_AGE"]}):
-                self.assertEqual(K.load_dynasty(tdp, day60)["ranks"]["WR"], {"a": 1})   # a missing reader: None
-                self.assertIsNone(K.load_dynasty(tdp, day400))                 # past 365: the fill
+            day60 = date(2026, 10, 31)
+            self.assertIsNone(K.load_dynasty(tdp, day60))                      # over 45 days: the fill
             fresh = K.load_dynasty(tdp, date(2026, 9, 20))
+            self.assertEqual(fresh["ranks"]["WR"], {"a": 1})
             with on():
-                self.assertEqual(K.load_dynasty(tdp, date(2026, 9, 20)), fresh)  # a fresh page: the same either way
-
-    def test_prospect_input_moves_with_the_switch(self):
-        """The WR prospect projection (keepers.player_value) off is the fill's, on the stale rank's."""
-        from test_keepers import PARAMS
-        coef = {"intercept": 80.0, "ppg": 2.0, "games": 1.0, "capital": -3.0, "rookie": -3.0, "team_off": 1.0,
-                "trend": 0.0, "osh_s": 150.0, "osh_l4": 170.0, "dyn_l": -12.0, "dyn_na": -5.0, "vac": 38.0,
-                "comp": -18.0, "moved": -17.0}
-        fill = {"dyn_l": 4.0, "dyn_na": 0.3, "vac": 0.25, "comp": 0.25, "moved": 0.1}
-        P = {**PARAMS, "prospect": {"WR": {"coef": coef, "sd": 39.0, "n": 400, "fill": fill}}}
-        sp, pts = {"team": "SF", "birth_date": "2002-12-18"}, {"ppg": 8.0, "games": 8, "last4": 9.0}
-        H = type("H", (), {"games": {}, "team_week": {}})()
-        day60 = date(2026, 10, 31)
-        try:
-            K.set_prospect_inputs({"a": (2026, 177)}, {"SF": 0.0})
-            with tempfile.TemporaryDirectory() as td:
-                tdp = Path(td)
-                write_dynasty(tdp, "2026-09-01")
-                K.set_prospect_usage(H, {}, 2026, dynasty=K.load_dynasty(tdp, day60))
-                off = K.player_value("a", "WR", sp, pts, 8, 2026, 12, P)["proj_pts"]
-                K.set_prospect_usage(H, {}, 2026, dynasty=None)
-                self.assertEqual(off, K.player_value("a", "WR", sp, pts, 8, 2026, 12, P)["proj_pts"])   # the fill
-                with on():
-                    K.set_prospect_usage(H, {}, 2026, dynasty=K.load_dynasty(tdp, day60))
-                    on_pts = K.player_value("a", "WR", sp, pts, 8, 2026, 12, P)["proj_pts"]
-                self.assertGreater(on_pts, off + 20)                            # WR1 read instead of the fill
-        finally:
-            K._PROSPECT.pop("dynasty", None)
-            K.set_prospect_inputs(None, None)
+                self.assertIsNone(K.load_dynasty(tdp, day60))
+                self.assertEqual(K.load_dynasty(tdp, date(2026, 9, 20)), fresh)
 
 
 def stash_board(rows, open_spots=1):
@@ -297,7 +283,7 @@ class Stash(OffByDefault):
 
 @unittest.skipIf(KF is None, "keepers_fit needs numpy (an offline fit)")
 class Fit(OffByDefault):
-    """keepers_fit.pairs (the carryover training filter, HELD) and pack_dynasty (the training pack)."""
+    """keepers_fit.pairs (the carryover training filter, HELD); pack_dynasty (no entry) is unmoved."""
 
     def tables(self):
         mk = lambda pos, ppg: {"pos": pos, "ppg": ppg, "games": 10, "pts14": 50.0}   # noqa: E731
@@ -330,12 +316,11 @@ class Fit(OffByDefault):
         with mock.patch.object(KF, "CACHE", td):
             return KF.pack_dynasty(arc, None, td / "out.json.gz")
 
-    def test_pack_reads_the_switch(self):
+    def test_pack_does_not_read_the_switch(self):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(self.pack(Path(td)), {})                          # 76 days before the season's end
-            with on({"keepers.DYN_MAX_AGE": DKP.DERIVED["keepers.DYN_MAX_AGE"]}):
-                self.assertEqual(list(self.pack(Path(td))), ["2025"])
-
+            with on():
+                self.assertEqual(self.pack(Path(td)), {})                      # DYN_MAX_AGE has no entry
 
 if __name__ == "__main__":
     unittest.main()

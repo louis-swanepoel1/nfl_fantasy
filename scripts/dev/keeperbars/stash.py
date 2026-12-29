@@ -450,8 +450,20 @@ SOUND = {"stash_list": "the keeper-stash list should show a free agent only when
          "stash_suggest": "the one suggested stash should be worth more than its claim and the drop's cost to this season"}
 
 
+
+def _prepared(scratch: Path, name: str):
+    """<scratch>/<name> when it is there, else the committed copy (reports/runs/derive-keeper-bars/inputs)."""
+    import gzip
+    f = scratch / name
+    if f.exists():
+        return pickle.loads(f.read_bytes())
+    kept = Path(__file__).resolve().parents[3] / "reports" / "runs" / "derive-keeper-bars" / "inputs" / (name + ".gz")
+    return pickle.loads(gzip.decompress(kept.read_bytes()))
+
+
 def score(scratch: Path, record: bool):
-    T = pickle.load(open(scratch / "stash_rows.pkl", "rb"))
+    scratch.mkdir(parents=True, exist_ok=True)
+    T = _prepared(scratch, "stash_rows.pkl")
     RP = Replay(T)
     reg = P.Registry(REG)
     out = {"registry": str(REG.relative_to(ROOT)), "seeds": 1, "approximations": APPROX,

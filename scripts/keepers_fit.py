@@ -622,9 +622,8 @@ def pack_dynasty(archive: Path, versions: Path | None = None, dest: Path = DYN_P
                 last[int(r["season"])] = max(last.get(int(r["season"]), ""), r["gameday"])
     out = {}
     dates = sorted(by_date)
-    max_age = derived_keeper.get("keepers.DYN_MAX_AGE", K.DYN_MAX_AGE)
     for s, end in sorted(last.items()):
-        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= max_age]
+        ok = [d for d in dates if d <= end and (date.fromisoformat(end) - date.fromisoformat(d)).days <= K.DYN_MAX_AGE]
         if ok:
             d = K.dynasty_ranks(by_date[ok[-1]], fp2sl)
             out[str(s)] = {"date": ok[-1], "end": end, "ranks": d["ranks"]}
