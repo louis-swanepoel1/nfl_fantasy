@@ -1,0 +1,9 @@
+{
+ "id": "key-role-r3-2-replay",
+ "status": "done",
+ "commits": [
+  "f9a59359",
+  "2c6112cd"
+ ],
+ "summary": "12-board replay of HEAD against origin/main c9c39aa9: 12 of 12 boards on both sides, Week 16, clock 2026-12-26T14:00:00Z (16:00 SAST). Both are the degraded offline kind, the same on both sides. 2,170 fields moved (waivers 2,080, players 76, future 10, suggestions 4); 0 of 12 boards identical; same set as the round 2 preview. Must-not-move holds: 0 this-week projections, chances or ranges moved; gamble-on signs, rates and order unchanged on all 12 boards; 0 volume-risk flags moved; warnings identical. Trace A, correct consequence (offline only): W16 ros.weekly Downs 9.4->9.0, Mumpfield 6.8->6.9 (kicked off), Johnston 7.1->7.3, Wallace 13.1->12.4. On a live build waivers.absence_ros sets this week's entry to the frozen pre-kickoff mean x chance; DropCost reads this_vals. Trace B, bug fixed generally (f9a59359, tests.test_sub_slot_value.WeekMovesLockedDrop): WeekMoves erased a kicked-off drop's banked points (team 10: '+3.5 over Mumpfield'). The drop flipped to Herbert on a DropCost tie (-1.10 each, tie-break rest of season 6.75/6.94 vs 6.8). origin/main with only the fix also has 0 targets. board_replay_12 recorded (0 refit arms, 1 deterministic run). No season guard written (29 Dec conflict, as decided). pr_ready: gate PASS (numpy 4566 OK, no numpy 4566 OK); docs PASS; merge PASS."
+}
