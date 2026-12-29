@@ -439,7 +439,8 @@ class Train(unittest.TestCase):
         self.assertEqual(month, "9-12")                 # the last fit (as of Week 17) is in December
         self.assertTrue(10 <= int(hour) <= 15, hour)   # after nflverse's overnight release, before 16:10's build
         self.assertNotEqual(minute, "0")
-        self.assertEqual(set(self.wf["on"]["workflow_dispatch"]["inputs"]), {"season", "week", "force"})
+        # + slot (on-time runs, owner 29 Dec 2026; tests.test_on_time_builds holds what it does)
+        self.assertEqual(set(self.wf["on"]["workflow_dispatch"]["inputs"]), {"season", "week", "force", "slot"})
 
     def test_timeout_python_threads_and_pinned_libraries(self):
         self.assertTrue(30 <= int(self.job["timeout-minutes"]) <= 180)
