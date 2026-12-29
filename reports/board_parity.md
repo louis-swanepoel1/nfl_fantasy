@@ -18,11 +18,13 @@ Pre-registration: `reports/registry/board_parity.jsonl`, idea `board_parity_sche
   19 times plus game days; on Tue 29 Dec, 09:40 SAST, all 11 were **11.79 hours behind yours**.
 - **Cost of parity:** the 11 boards take **92 s median, 134 s at the worst tenth** (132 builds; 8.4 s a team).
 - **Minutes are not billed** (public repository, 0 billable ms on 4 runs): the 2,000 budget does not bind. Run
-  time is about 20,000 minutes a month today (18,262 from 1 to 29 Dec); parity adds about 112 to 124.
+  time is about 20,000 minutes a month today (18,262 from 1 to 29 Dec); parity adds about 132 to 145.
 - **Your board** is published about 39 minutes after its build starts (30 are the browser test). The chosen
   variant moves it **0 s** later; the registered primary would move it 92 s median, 134 s at the worst tenth.
-- **Verdict:** the primary (all boards before one deploy) **fails**, 134 s against a 60 s bar. Round 2 builds
-  **`two_deploys`** (yours as today, the others about 2.5 minutes later), once you answer Q1 and Q2.
+- **Verdict:** the primary (all boards before one deploy) **fails**, 134 s against a 60 s bar. **By the registered
+  rule no fallback qualifies either** (the kickoff test fails for today's build with no other board added), so
+  round 2 has no variant to build until you answer Q1 and Q2. The recommendation is **`two_deploys`** (yours as
+  today, the others about 2.5 minutes later; 2.6 on the one fast build timed, locally, section 6).
 - **Round 2:** 3 build tasks, 17 named tests that fail on today's main, 9 rule lines to change (section 3).
 
 ## 1. Differences (round 1, task 1: audit)
@@ -133,9 +135,10 @@ and grading: no visible effect.
 
 Every number below is printed by `scripts/dev/parity/minutes.py` from saved `gh api` REST output (runs, jobs, the
 kept lines of 325 gate and build logs, 4 timing calls) for `board.yml`, 1 Dec 2026 02:00 SAST to 29 Dec 2026
-08:56 SAST: 506 completed runs, ids 46556543386 to 52468506354. The raw files are outside the repo
-(`/tmp/claude-0/s/411218860976/scratchpad/parity/runs/`); re-fetch with the calls in the script's docstring. Cells
-are median / p90 in seconds unless they say otherwise. Nothing live changed.
+08:56 SAST: 506 completed runs, ids 46556543386 to 52468506354. The raw files are committed as
+`scripts/dev/parity/inputs/actions_runs_2026-12-01_29.tar.xz` (352 KB; unpack it and pass its `runs/` directory to
+the script; section 6 has the commands). Cells are median / p90 in seconds unless they say otherwise. Nothing
+live changed.
 
 ### 2.1 Verdict
 
@@ -148,7 +151,8 @@ are median / p90 in seconds unless they say otherwise. Nothing live changed.
   letter **no variant passes**, the diagnostics included, although two of them leave the owner's path exactly as
   it is. The threshold was not changed; this needs the chief of staff's or the owner's word.
 - **`two_deploys` is the first diagnostic in the registered order that meets every condition a variant can
-  affect**: (1) A = 0 by construction, (3) every board on every build, (4) not billed, B about 2.5 minutes (bar 10).
+  affect**: (1) A = 0 by construction, (3) every board on every build, (4) not billed, B about 2.5 minutes on full builds
+  and 2.6 on the one local fast build (bar 10).
   It is estimated, not built.
 - **How much 60 s matters:** the owner's board is published a median 39 minutes after its run starts, and the run
   itself starts a median 4 h 46 after its cron (regular builds, n = 74; 68 over an hour late, 44 over four hours).
@@ -197,9 +201,9 @@ Billing: timing endpoint, 4 runs, billable ms total 0 (run ids [46960364669, 470
 
 | Variant | A full med / p90 s | A fast med / p90 s | B max min | kickoff margin s | C Dec | C worst | C Dec, measured rate | (1) | (2) | (3) | (4) | PASS |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| all_every_build_one_job (est.) | 92 / 134 | 92 / 134 | 0.0 | -1,557 | 1,938 | 2,096 (Nov) | 20,124 | no | no | yes | yes | no |
-| two_deploys (est.) | 0 / 0 | 0 / 0 | 2.5 | -1,423 | 1,950 | 2,110 (Nov) | 20,136 | yes | no | yes | yes | no |
-| second_job (est.) | 0 / 0 | 0 / 0 | 3.8 | -1,423 | 2,196 | 2,376 (Nov) | 20,382 | yes | no | yes | yes | no |
+| all_every_build_one_job | 92 / 134 | 140 / 140 | 0.0 | -1,563 | 1,958 | 2,125 (Nov) | 20,144 | no | no | yes | yes | no |
+| two_deploys (est.) | 0 / 0 | 0 / 0 | 2.6 | -1,423 | 1,971 | 2,139 (Nov) | 20,157 | yes | no | yes | yes | no |
+| second_job (est.) | 0 / 0 | 0 / 0 | 3.8 | -1,423 | 2,216 | 2,405 (Nov) | 20,402 | yes | no | yes | yes | no |
 | faster_others (est.) | - / 60 | - / 60 | 0.0 | -1,483 | 1,899 | 2,052 (Nov) | 20,085 | yes | no | yes | yes | no* |
 | full_only_fast_rescore (est.) | 92 / 134 | - / - | 0.0 | - | 1,900 | 2,041 (Nov) | 20,086 | no | no | no | yes | no |
 
@@ -224,10 +228,14 @@ Reading the tables:
   (`league_boards.OTHER_TRADE_BUDGET`; the owner's search has 25 s, `trade_tools.TIME_BUDGET`). Section 1 lists
   that cap as a difference to remove: at 25 s the other boards could take up to 17 s x 11 = 187 s more while
   trades are open (from the constants, not measured).
-- **Fast path: not measured.** Fast builds have never built the other boards in CI. A local `FAST_BUILD=1` build
-  with `--others-budget 600` (4 shared CPUs, output to the scratchpad) was stopped after 13 minutes before it
-  wrote the owner's board, so the fast figure in the variant table is the full-build seconds as an upper bound.
-  Timing it on a CI runner is the first job of round 2.
+- **Fast path: one local timing (n = 1), labelled local as registered.** Fast builds have never built the other
+  boards in CI. Task 2's local `FAST_BUILD=1` build with `--others-budget 600` was stopped after 13 minutes; the
+  project manager's review ran it to the end (29 Dec, 10:23 to 10:46 SAST, 4 shared CPUs, output to the
+  scratchpad, nothing live written): data 998 s, the owner's board 228 s, then **11 of 11 other boards in 139.9 s**
+  (3.9 to 18.9 s a team, median 16.4). So the fast path is **not cheaper** for the other boards: the variant table
+  reads fast A as 140 s (the larger of the local run and the CI full-build p90). Limits: one run, a shared machine,
+  and none of CI's saved state (the blend fell back at RB, WR and TE with "no_copy", no cached median fit), so a
+  CI runner's seconds are still to be measured. That stays the first job of round 2.
 
 ### 2.3 Billing
 
@@ -265,9 +273,9 @@ simulated figures every variant's worst month (November) is over 2,000, as today
 
 | Variant | What it is | Result |
 |---|---|---|
-| `all_every_build_one_job` (primary) | others in the board step on every build, one deploy | FAIL: A 92 / 134 s on full builds; fast estimated at the same; +112 minutes in December |
-| `two_deploys` | owner deployed as today, then the others and a second deploy | A 0; B about 2.5 min (134 s p90 + the deploy job's 12 s p90, upload not counted); +124 minutes; estimated |
-| `second_job` | a job after the build restores the cache, rebuilds the shared state, builds the others, deploys | A 0; B about 3.8 min (setup 48 s + data 29 s + others + deploy); +370 minutes; the shared `Ctx` is in memory and must be rebuilt; estimated |
+| `all_every_build_one_job` (primary) | others in the board step on every build, one deploy | FAIL: A 92 / 134 s on full builds; fast 140 s on one local build; +132 minutes in December |
+| `two_deploys` | owner deployed as today, then the others and a second deploy | A 0; B about 2.5 min on full builds (134 s p90 + the deploy job's 12 s p90, upload not counted), 2.6 on the local fast build (140 s + 12 s); +145 minutes; estimated |
+| `second_job` | a job after the build restores the cache, rebuilds the shared state, builds the others, deploys | A 0; B about 3.8 min (setup 48 s + data 29 s + others + deploy); +390 minutes; the shared `Ctx` is in memory and must be rebuilt; estimated |
 | `faster_others` | the primary with the 11 boards inside 60 s | needs 2.2 times faster (12.2 s a team at p90 to 5.5 s); which part and what the boards would lose: not measured |
 | `full_only_fast_rescore` | others on full builds, a re-score on fast builds | FAIL: A 92 / 134 s on full builds; no board rebuilt on fast builds; the re-score does not exist |
 
@@ -437,7 +445,7 @@ Existing tests that assert today's behaviour and **change**:
 - `tests/test_league_boards.py` › `test_fast_build_gives_others_no_time` (reverses), `test_owner_only_build_skips_others`
   (stays for a replay or budget 0), `test_wrap_for_roster` (extended to the owner).
 - `tests/test_ci_gate.py` › `test_new_crons_fit_the_minutes`: `BOARD_YML_MINUTES` and its 1,975 bar; with the
-  others on every build the simulated November is 2,096 to 2,110, so the bar is restated (minutes are free).
+  others on every build the simulated November is 2,125 to 2,139, so the bar is restated (minutes are free).
 - `tests/test_page.py` › `test_league_other_team` ("This board is 3 days old", "didn't finish", "Check Sleeper
   before you lock"; no "update may have failed"), `test_stale_board`; `test_a_board_without_schedule_fields_still_draws`
   (its docstring says "rebuilt once a day at most").
@@ -662,25 +670,27 @@ note "private repo: 2,000 a month", and the module notes of `scripts/league_boar
 ## 4. Registry
 
 `python3 -c "import sys; sys.path.insert(0,'scripts'); import protocol; print(protocol.registry_table('reports/registry/board_parity.jsonl'))"`,
-29 Dec 2026. One primary, four diagnostics, five results (task 2 recorded them; task 3 measured no variant and
-added none).
+29 Dec 2026. One primary, four diagnostics. Task 2 recorded five results; the project manager's review recorded five more
+(a re-score once the registered local fast timing existed, section 6). The table shows the latest of each; the
+file keeps both.
 
 | Idea | Variant | Role | Spec | Registered | Result |
 |---|---|---|---|---|---|
-| board_parity_schedule | all_every_build_one_job | primary | Measurement project, no model arm (no MAE or pick-right applies: nothing that makes a number changes). PRIMARY all_every_build_one_job: every build of board.yml (regular full, team-news fast, final-whistle, new-ranks, push to main) builds all 11 other boards after the owner's, in the same job, one Pages deploy at the end (OTHER_TEAMS_BUDGET above 0 on every build, league_boards.FAST_BUDGET above 0). Measure A = added owner publish latency: seconds from 'owner's board written' to 'deploy finished' that the other boards add, per build type, median and p90, from completed Actions runs since 1 Dec 2026 (at least 10 runs per type where they exist; per-team seconds from the build log line 'other teams: N of M built in Xs' and status seconds; the fast-build per-team cost, never run in CI, from one local FAST_BUILD=1 timing, labelled local). Measure B = other-board lag: how long after the owner's board each other board is published. Measure C = Actions minutes a month (each job rounded up to a minute) for December 2026 and the worst month (November, EDT copies), today and under the variant, and whether they are billed. PASS only if all hold: (1) p90 of A is at most 60 s on fast builds and at most 60 s on full builds (60 s is a stated judgment tolerance for 'the owner's board is never later than today'; report A exactly so the owner can tighten it); (2) on the latest team-news cron of a window (kickoff - 22 min) the p90 cron-to-deploy time with all boards still ends before kickoff; (3) every other board is built on every build type (B = 0 builds skipped); (4) if GitHub bills this repository's Actions minutes, worst-month C is at most 2,000; if it does not bill them (public repository, standard runners), C is reported and the 2,000 budget is stated as not binding. If PASS, round 2 builds the primary. If FAIL, round 2 builds the first diagnostic in the registered order that meets (1)-(4) with B at most 10 minutes; every variant is reported. Nothing live changes in round 1. | 2026-12-29T07:39:31 | FAIL. The 11 other boards add 92 s median, 134 s p90 to the owner's publish on full builds (CI, n=132, all 11 built every time); bar 60 s. Fast path never run in CI and a local fast build did not finish in 13 min, so the fast figure is the full-build seconds as an upper bound (estimated). Condition 2 fails for today's build itself: start to deployed p90 2,743 s on team-news builds (n=16), so a kickoff - 22 min cron ends after kickoff with or without the other boards. |
-| board_parity_schedule | two_deploys | diagnostic | Same job: build and deploy the owner's board first (as today), then build the 11 others and deploy a second time. A = 0 by construction; report B, C and the deploy-concurrency risk. | 2026-12-29T07:39:31 | Estimated, not built. Owner's deploy unchanged (A = 0 by construction); others published about 2.5 min later (134 s p90 + deploy job 12 s p90). Meets (1), (3), (4) and B <= 10 min. Fails (2) exactly as today's build does (owner's path unchanged). First diagnostic in the registered order that meets every condition the variant can affect. |
-| board_parity_schedule | second_job | diagnostic | The owner's job is untouched and deploys as today; a second job (needs: build) restores the shared state (.cache) and builds the 11 others, then deploys. Report whether the shared Ctx can be reused across jobs or must be rebuilt, B and C. | 2026-12-29T07:39:31 | Estimated, not built. Owner's job unchanged; the second job restores the data cache and rebuilds the shared state (setup 48 s + data 29 s median) before the 11 boards: B about 3.8 min, about +370 min a month if billed. The shared Ctx is in memory, not reusable across jobs. Fails (2) as today's build does. |
-| board_parity_schedule | faster_others | diagnostic | Primary plus a speed-up of the per-team cost (what dominates a team's seconds: trades, waivers importance sims, wrap) so that A meets the 60 s bar; report which part, the seconds saved and what the other boards would lose (anything lost breaks 'same look'). | 2026-12-29T07:39:31 | Not measured: the CI logs carry no per-part timing for a team's seconds, so which part to speed up and what the boards would lose is unknown. Needs 2.2 times faster (12.2 s a team at p90 to 5.5 s). (1) is met only by assumption; fails (2) as today's build does. |
-| board_parity_schedule | full_only_fast_rescore | diagnostic | Others built on every full build; on fast builds each other board is only re-scored with today's statuses from the saved state. Report A, B, C and which sections would then differ from the owner's on fast builds (a partial parity: needs the owner's word). | 2026-12-29T07:39:31 | FAIL. Others in the job on full builds still add 92 / 134 s (fails 1); the fast re-score does not exist and was not measured; boards are not rebuilt on fast builds (fails 3, partial parity). |
+| board_parity_schedule | all_every_build_one_job | primary | Measurement project, no model arm (no MAE or pick-right applies: nothing that makes a number changes). PRIMARY all_every_build_one_job: every build of board.yml (regular full, team-news fast, final-whistle, new-ranks, push to main) builds all 11 other boards after the owner's, in the same job, one Pages deploy at the end (OTHER_TEAMS_BUDGET above 0 on every build, league_boards.FAST_BUDGET above 0). Measure A = added owner publish latency: seconds from 'owner's board written' to 'deploy finished' that the other boards add, per build type, median and p90, from completed Actions runs since 1 Dec 2026 (at least 10 runs per type where they exist; per-team seconds from the build log line 'other teams: N of M built in Xs' and status seconds; the fast-build per-team cost, never run in CI, from one local FAST_BUILD=1 timing, labelled local). Measure B = other-board lag: how long after the owner's board each other board is published. Measure C = Actions minutes a month (each job rounded up to a minute) for December 2026 and the worst month (November, EDT copies), today and under the variant, and whether they are billed. PASS only if all hold: (1) p90 of A is at most 60 s on fast builds and at most 60 s on full builds (60 s is a stated judgment tolerance for 'the owner's board is never later than today'; report A exactly so the owner can tighten it); (2) on the latest team-news cron of a window (kickoff - 22 min) the p90 cron-to-deploy time with all boards still ends before kickoff; (3) every other board is built on every build type (B = 0 builds skipped); (4) if GitHub bills this repository's Actions minutes, worst-month C is at most 2,000; if it does not bill them (public repository, standard runners), C is reported and the 2,000 budget is stated as not binding. If PASS, round 2 builds the primary. If FAIL, round 2 builds the first diagnostic in the registered order that meets (1)-(4) with B at most 10 minutes; every variant is reported. Nothing live changes in round 1. | 2026-12-29T07:39:31 | FAIL (re-score with the registered local fast timing). Full builds: 92 s median, 134 s p90 (CI, n=132). Fast: one local FAST_BUILD=1 build, 11 of 11 in 139.9 s (16.4 s a team median, 4 shared CPUs, no CI saved state), so the fast path is not cheaper; p90 read as max(local, CI p90) = 140 s; bar 60 s. Condition 2 fails for today's build itself (p90 2,743 s start to deployed). |
+| board_parity_schedule | two_deploys | diagnostic | Same job: build and deploy the owner's board first (as today), then build the 11 others and deploy a second time. A = 0 by construction; report B, C and the deploy-concurrency risk. | 2026-12-29T07:39:31 | Estimated, not built. A = 0 by construction. B about 2.6 min on fast builds from the local timing (140 s + deploy job 12 s p90), 2.5 on full: under the 10 min bar on every build type measured. Meets (1), (3), (4); fails (2) exactly as today's build does. Under the registered rule it does not qualify; building it needs the owner's word. |
+| board_parity_schedule | second_job | diagnostic | The owner's job is untouched and deploys as today; a second job (needs: build) restores the shared state (.cache) and builds the 11 others, then deploys. Report whether the shared Ctx can be reused across jobs or must be rebuilt, B and C. | 2026-12-29T07:39:31 | Estimated, not built. B about 3.8 min; fails (2) as today's build does. Shared Ctx is in memory, not reusable across jobs. |
+| board_parity_schedule | faster_others | diagnostic | Primary plus a speed-up of the per-team cost (what dominates a team's seconds: trades, waivers importance sims, wrap) so that A meets the 60 s bar; report which part, the seconds saved and what the other boards would lose (anything lost breaks 'same look'). | 2026-12-29T07:39:31 | Not measured (no per-part timing). Locally a team took 3.9 to 18.9 s on the fast path; the bar needs 5.5 s a team. Fails (2) as today's build does. |
+| board_parity_schedule | full_only_fast_rescore | diagnostic | Others built on every full build; on fast builds each other board is only re-scored with today's statuses from the saved state. Report A, B, C and which sections would then differ from the owner's on fast builds (a partial parity: needs the owner's word). | 2026-12-29T07:39:31 | FAIL. Fails (1) on full builds and (3); the re-score does not exist. |
 
 ## 5. What was not done
 
 - Nothing was built: `two_deploys` and `second_job` are estimates from measured parts; no workflow, code, page,
   data, switch or rule file changed in round 1.
-- The fast path with other boards has never run on a CI runner; its seconds are the full-build figure as an upper
-  bound. Round 2, task 1 measures it first.
-- No same-build set of 12 boards exists: the audit compared boards built 11.79 h apart, so rows 7 and 11–13 are
-  traced in code only. Round 2, task 3 re-runs both parity scripts on one build.
+- The fast path with other boards has never run on a CI runner; its seconds are one local build's (139.9 s,
+  section 6). Round 2, task 1 measures it on CI first.
+- No same-build set of 12 boards from CI exists: the audit compared live boards built 11.79 h apart, so rows 7
+  and 11–13 are traced in code only. One local fast build gave a same-build set (section 6, row 24). Round 2,
+  task 3 re-runs both parity scripts on one CI build.
 - What a team's 8.4 s is spent on is not measured (one log line for all 11), so `faster_others` has no number.
 - GitHub's billing rule was not read today (`docs.github.com` is outside this session's network); the 0 billable
   ms on 4 runs and the public visibility are this repository's own facts.
@@ -696,3 +706,76 @@ gate: PASS | numpy: Ran 167 tests in 11.026s OK | no numpy: Ran 167 tests in 10.
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## 6. Project manager's review (round 1, 29 Dec 2026)
+
+**Verdict: the registered primary `all_every_build_one_job` FAILS**, and by the registered rule no diagnostic
+qualifies for round 2. `protocol.verdict` was not called: it scores error against fantasy points, and this
+project has no model arm (registered so: "no MAE or pick-right applies: nothing that makes a number changes").
+Miss size and pick-right: not applicable, unchanged by construction. The pass rule is the four registered
+conditions, scored by `scripts/dev/parity/minutes.py`:
+
+| Condition | Primary | Measured |
+|---|---|---|
+| (1) A at most 60 s at p90, full and fast | no | full 92 / 134 s (CI, n = 132); fast 140 s (local, n = 1) |
+| (2) kickoff - 22 min cron deploys before kickoff at p90 | no | 26 min after kickoff; today's build alone 24 min after |
+| (3) every other board on every build type | yes | 11 of 11 on 132 CI builds and on the local fast build |
+| (4) minutes | yes | not billed (0 billable ms on 4 runs, public repository); worst month 2,125 if they were |
+
+Checked against the files: `audit.py` and `minutes.py` re-run and match sections 1 and 2; the pre-registration
+commit (782ab1f4) is before the first measurement commit; the branch holds only this report, the registry file,
+the run records and `scripts/dev/parity/`. No step ran on Opus.
+
+**The fresh checker's three gaps:**
+
+1. *The scorer could not be re-run from committed inputs.* **Closed.** The saved API output is now in the branch:
+   `scripts/dev/parity/inputs/actions_runs_2026-12-01_29.tar.xz` (351 KB: 506 runs, the jobs files, the log
+   extracts, 4 timing calls, the fetch script, `local_fast.log`) and, for the audit,
+   `scripts/dev/parity/inputs/live_site_2026-12-29_0940sast.tar.xz` (252 KB: the 12 live boards and `teams.json`).
+   Unpacked into a fresh directory, `minutes.py` printed the same 48 lines as on the scratchpad copy (`cmp`:
+   identical, before `local_fast.log` was added) and `audit.py` gave a byte-identical `audit.md` (`audit.json`
+   differs only in its `data_dir` line). To re-run:
+   `mkdir X && tar xJf scripts/dev/parity/inputs/actions_runs_2026-12-01_29.tar.xz -C X && python3 scripts/dev/parity/minutes.py X/runs`;
+   `mkdir Y && tar xJf scripts/dev/parity/inputs/live_site_2026-12-29_0940sast.tar.xz -C Y && python3 -I scripts/dev/parity/audit.py Y/live/data --out Y/out`.
+2. *The registered fast-build measure was never taken.* **Closed for the registered measure, open for CI.** The
+   one local `FAST_BUILD=1` timing now exists (section 2.2): 11 of 11 other boards in 139.9 s. It shows the fast
+   path is not cheaper than the full one, so "upper bound" was wrong as a label; the numbers moved a little: fast
+   A 140 s (was 134), `two_deploys` B 2.6 min on fast builds (was 2.5), added minutes 132 / 145 / 390 a month
+   for the primary / `two_deploys` / `second_job` (were 112 / 124 / 370). `two_deploys` stays under the 10 min bar
+   on full and fast builds. Five re-score lines are in the registry. Still open: the same seconds on a CI
+   runner, with CI's saved state (round 2, task 1).
+3. *No variant qualifies under the registered rule, and no decision is recorded.* **Open: it is the owner's.**
+   Every variant has condition (2) false and `pass` false, because today's build misses it with no other board
+   added. The rule and its thresholds were not changed. This report recommends `two_deploys`; it does not select
+   it. Round 2 builds nothing until the owner answers 3.4 Q1 and Q2 and the answer is a line in
+   `reports/owner_decisions.jsonl`. The two 29 Dec answers ("Same look, same schedule (Recommended)", "Any
+   Sleeper league") are still not in that file: this branch's copy has 93 lines and origin/main's 95 (27f92b9b,
+   after PR 165 added two 28 Dec lines), neither with a 29 Dec line; they bind through the project brief only. The file is outside this project's
+   commit list; the chief of staff adds the three lines proposed in 3.5.
+
+**New from the local fast build: the first same-build set of 12 boards** (`audit.py` on it; local, not CI). All 12
+carry the same build time and the same three warnings, and `teams.json` marks none stale. On all 11 other boards
+`wrap.players` and `wrap.scenarios` are empty lists and `wrap.lineup` is null, where the owner's has 14 players
+and 6 scenarios: on this fast build the Wrap's player list reached only the owner's board. Not traced to code
+and seen on one local build without CI's cache, so it is **row 24, to confirm on a CI fast build in round 2,
+task 1**: if it holds, it must go (same sections on every build type), and `two_deploys` on fast builds would
+publish boards with an empty Wrap until it is fixed.
+
+**Switches:** none touched. The branch changes no code, data, workflow or switch file; `league_boards.FAST_BUDGET`
+(0.0), `board.yml`'s `OTHER_TEAMS_BUDGET` expression, `data/blend_switch.json` and `data/own_switch.json` are as
+on origin/main. After the local build `data/trade_values_history.json` and `reports/challenger_log.json` were
+reverted.
+
+**Checks (review).** `python3 scripts/dev/pr_ready.py --only tests.test_ci_gate tests.test_league_boards tests.test_protocol tests.test_dev_tools`:
+
+```text
+gate: PASS | numpy: Ran 167 tests in 12.123s OK | no numpy: Ran 167 tests in 10.655s OK (skipped=4)
+docs: FAIL | missing lines and tokens: 41
+merge: PASS | no conflicts with origin/main
+```
+
+The docs line fails because origin/main moved during the review (c9c39aa9 to 27f92b9b, PR 165
+`claude/one-source-totals`): the 41 are rule lines and tokens that PR added, which this branch does not have yet.
+Against the branch's own base (`docs_check.py --base c9c39aa9`) it is 0 missing, and this branch edits no rule
+file. The chief of staff merges main into the branch before the PR (agents do not merge); round 2 builds on main
+after PR 165 in any case.
