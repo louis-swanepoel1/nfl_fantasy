@@ -925,6 +925,7 @@ exactly 0. Task 3 changed page words only (108 text fields, no number or plan mo
    QB leaves alone would import the unexplained drift, so nothing was spliced. To close: find what changed in the
    shared `.cache` since 487e68bf (the `wirecheck six` 2020-25 failure with the switch off is the same drift), then
    `range_r3.py files|ranges|league|score` as written under task 1.
+   *Note added 29 Dec 2026 (round 5): closed in round 5. The drift was a stale row cache in round 4's off walk, not the tables ("Round 5, task 1"); the QB-bucket refit on switch-on rows was run and scored worse, so round 3's committed tables stay ("Round 5, task 2 and summary").*
 2. **Week 16 replay with the Blend serving: open.** Offline both arms fall back to own_model (`blend build failed:
    OSError: network blocked: .../stats/nfl/2026/17` in the full build's log; `copy_changed` on fast builds). The loader
    accepts all three exports with numpy hidden (RB a7808ac297b444b9, WR 05a54afed5d3f3a1, TE 4c981f5df3ec0d4d; the
@@ -1072,4 +1073,104 @@ PR-ready (`scripts/dev/pr_ready.py --only tests.test_protocol tests.test_dev_too
 gate: PASS | numpy: Ran 105 tests in 3.323s OK | no numpy: Ran 105 tests in 2.553s OK (skipped=4)
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
+```
+
+## Round 5, task 2 and summary (29 Dec 2026, SAST)
+
+**Round 5 changes nothing that serves a number.** Round 3's committed `data/range_params.json` and
+`data/sim_params.json` stay. The QB-bucket refit on switch-on rows was run, on the chief of staff's word after task 1,
+and failed its stop: walk-forward card pinball got worse (QB rows z −1.82, 2024 z −2.91). The player-effect pack stays
+at HEAD's copy (db4fc5e9), because a gate test refuses main's copy. Miss size (MAE) and close-pair pick-right do not
+move: no served projection changed in round 5.
+
+### Point 1: the QB switch's table move against fit noise
+- **The registered primary** (`qb_switch_shift_inside_fit_noise`) passes by its letter: worst centre 1.58 bootstrap SD,
+  against a bar of 2 (200 cluster-bootstrap refits a file, RNG seed 20261229, 1 run, 0 seed arms). But its input was not
+  valid. Round 4's "off" rows held the switched-on QB rows of 2021-25, so +0.045 (range) and +0.111 (odds) at bucket 0
+  measure only 2026's 518 QB rows. The switch's whole move is outside noise at bucket 0: range 1.679 -> 1.084 (9.1 SD),
+  odds 1.831 -> 1.461 (4.8 SD). The other ten centres are 0.14-1.42 SD. Task 1 has the table.
+- **So the refit was run** (`qb_buckets_refit_r3_state`), with task 1's correction to the recipe. Round 3's own rows
+  (pmr3 rowsB, pgB) with every QB row taken from round 4's switch-on walk (r4t1/w_on), asserted row for row: 44,236
+  own rows (4,697 QB, 4,647 moved) and 51,846 pregame rows (5,458 QB, 5,400 moved). The registered r3 + (on − off) would
+  have added 0 in 2021-25. Refit with the code that made the committed files (`range_r3.py`'s recipe: `research_ranges
+  write_params` with the range weights on; `sim_fit.py params` at today's shares). Then `marginals.QB.buckets` alone was
+  spliced into the committed files, with every other leaf asserted equal to the committed one. The odds refit's own
+  correlations moved and were not taken. Spliced QB centres: range 1.084, 10.826, 13.726, 16.498, 19.383, 22.880; odds
+  1.461, 10.767, 13.714, 16.552, 19.390, 22.869 (round 4's on table, reproduced).
+- **Scored against the committed tables** (`scripts/dev/calibseason/r5_refit.py`, work dir
+  `/tmp/claude-0/s/411218860976/scratchpad/r5/t2/w`; deterministic, no tree or boosted refit, so 1 run and 0 seed arms;
+  the no-change control scores exactly 0). All scoring is on the switch-on rows, 2022-26, 31,754 card rows (3,493 QB).
+  Each card pair is p10/p90 pinball, lower is better, and z > 0 means the refit is better:
+
+| Comparison | Pooled (committed -> refit) | z | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Card, walk-forward, all rows | 0.9629 -> 0.9634 (−0.05%) | **−1.91** | +0.12 | −1.24 | **−2.84** | −0.98 | −0.43 |
+| Card, walk-forward, QB rows | 1.3992 -> 1.4031 (−0.28%) | **−1.82** | +0.12 | −1.23 | **−2.91** | −0.98 | −0.43 |
+| Card, fixed tables, all rows (refit in sample) | 0.9555 -> 0.9556 (−0.02%) | −0.80 | +0.70 | −1.34 | −1.12 | −0.04 | −0.23 |
+| Card, fixed tables, QB rows (refit in sample) | 1.3718 -> 1.3731 (−0.09%) | −0.76 | +0.70 | −1.35 | −1.13 | −0.04 | −0.23 |
+| Win odds, matchup + median-game Brier (2023-26, 300 games) | 0.4601 -> 0.4601 | +0.08 | | +2.35 | −1.04 | −1.69 | +0.54 |
+
+  Walk-forward means the tables are refitted before each week, on round 3's rows against the switch-on rows, with round
+  3's card spread. Fixed tables means the committed file against the splice. Matchup Brier z is +0.47 and median-game
+  z −0.41. **Stop: fail.** The stop needs pooled z >= −1 on every line and no season below z −2. The walk-forward card
+  fails it at pooled z −1.91 and −1.82, and in 2024 at z −2.84 and −2.91. 2026 is one season among the others
+  (z −0.43). **Nothing was spliced. Round 3's tables stay**: they were scored in round 3 (card pinball +0.21%, win-odds
+  Brier 0.4613 -> 0.4602). The switch-on QB rows do not make a better QB table. The bucket-0 centre move is real, but
+  fitting to it widens the backups' tails, and the actual points do not reward that. Task 1 saw this as the wide p90
+  for a QB projected 5.
+
+### Point 2: the cache drift
+Round 4's switch-off walk read the one-file row cache `.cache/own_model_rows.json.gz` under the switch-off key. At that
+point the 2020-25 packs were already repacked with the switch on, so its "off" rows carried switched-on QB rows in
+2021-25. It was not Week 16 rows, not the merged code, and not a raw-cache change at QB (task 1, "The drift"). Round 3's
+committed tables reproduce byte for byte from a known state, pmr3's row files (sha1 3f5cd463... and d1d4de97...). They
+are right for switch-off rows. Today's switch-off refit in the round 4 review was not; the PM's dd0e0166 guard (packs
+refuse the other switch state) closes the path.
+
+### Point 3: the player-effect pack
+**Kept: HEAD's copy (db4fc5e9; `git diff origin/main --stat -- data/training/player_effect.json.gz` is not empty).**
+Main's copy was checked out and the pack's tests run. `tests.test_own_model.PlayerEffect.test_the_shipped_pack` fails
+with numpy and with numpy hidden: `AssertionError: False is not true : WR: run scripts/research_player_effect.py pack`.
+The other suites (test_challengers, test_derived_calib, test_bakeoff, test_matrix) pass. `own_model.Residuals.load`
+accepts every copy. The refusing reader is `own_model.Residuals.usable`, at the line `return pos in self.resid and
+(self.cfg is None or self.cfg.get(pos) == pe_cfg(pos))`:
+- main's copy (cfg FIELDS_VERSION 21, WR ridge 1.0) is usable at no position;
+- 45ca26e9's copy (re-stamped 22, WR still ridge 1.0) is usable at RB and TE only;
+- db4fc5e9's copy is usable at all four.
+
+The test pins WR as "the cell under test, ready to switch". `challengers.shadow_residuals` reads last season's WR
+residuals from the pack for the shadow challengers `pe30` and `pe30_lt8` only when the pack was made under today's
+model (WR ridge 3 since the 27 Dec line). So the least-changed copy that passes is round 4's. Nothing was weakened, and
+no points are involved: player effect is off at every position.
+
+### Registry: `calib_r5_tables` (`reports/registry/calib_season_r5_20261229.jsonl`)
+| Variant | Role | Result |
+|---|---|---|
+| qb_switch_shift_inside_fit_noise | primary | PASS by its letter (worst 1.58 SD, bar 2); input not valid (task 1) |
+| committed_tables_reproduce_from_r3_rows | diagnostic | True and True (byte for byte) |
+| cache_drift_attribution | diagnostic | stale one-file row cache in round 4's off walk; committed tables right for switch-off rows |
+| qb_bucket_season_spread | diagnostic | leave-one-season-out SDs beside the bootstrap SDs (task 1's table) |
+| qb_range_points_moved | diagnostic | round 4 off vs on: at most 0.4 points; committed vs on (not registered): p90 +7.5 at a projection of 5 |
+| qb_buckets_refit_r3_state | diagnostic (run on the chief of staff's word, with task 1's row correction) | stop FAILED: card walk-forward z −1.91 all / −1.82 QB, 2024 z −2.84 / −2.91; Brier z +0.08; not spliced |
+| tables_refit_at_head | diagnostic | not run: committed tables are not wrong (task 1) |
+| player_effect_pack_revert | diagnostic | main's and 45ca26e9's copies refused by test_the_shipped_pack (Residuals.usable, WR); db4fc5e9's kept |
+
+### Open items for a later job
+- `bid_value` labels a K/DEF switch "Starts now" when he starts only because mine is dropped and he projects below
+  mine. This is bid logic in `scripts/bid_value.py` `LABELS`, not page words; no code change here.
+- `wirecheck.py six` (2020-25, switch off): task 1 traced its "off not identical" to the same stale row cache read over
+  switch-on packs. It has not been re-run since; the dd0e0166 pack guard now refuses that state.
+- The blend-train push (`reports/calib_season_blend_train_push.txt`) waits for the owner's OK (unchanged).
+- The Week 16 replay with the Blend serving is first exercised by the networked CI build (unchanged).
+- Not looked into: the wide p90 (34 points) for a QB projected 5 in the committed range table.
+
+**Switches and data at the end of round 5:** unchanged from the round 4 PM review. `data/range_params.json`,
+`data/sim_params.json` and `data/training/player_effect.json.gz` are not changed in round 5, and no switch state
+moved. CLAUDE.md is unchanged because no rule changed. The workflow lists a 28 Dec "Keep it simple stupid" line as
+binding. Neither copy of `reports/owner_decisions.jsonl` has that line, so it was followed as the chief of staff's
+instruction.
+
+PR-ready (round 5 task 2 tree, 29 Dec 2026):
+```
+PR_READY_LINES
 ```
