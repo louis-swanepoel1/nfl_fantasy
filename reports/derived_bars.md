@@ -228,3 +228,29 @@ starts to pay; 0 would name one always.
 
 **Skipped as registered: measured in R2** (`reports/redo_r2_bars_rungs.md`; `reports/constants_status.md` row 10,
 MEASURED-STANDS; `SOON_*` thin, 2 to 6 bids change). Nothing scored; recorded in the registry.
+
+## 7. `trade_bars`: `trades.SELL_KEEP_MAX` 0.5, `MIN_CAL_TRADES` 10, `trade_tools.PLAYOFF_NOTE` 3.0, `KEEPER_NOTE` 3.0
+
+**Verdict: not derivable (every outcome bar); `MIN_CAL_TRADES` scored as registered and not derived (today's 10
+stays as the control).** Script `scripts/dev/smallbars/trade_bars.py`; registry `trade_bars / trade_count_gate`.
+
+- **The count first.** Complete league trades 2023-26 (`sleeper_league_*_transactions_*`, type `trade`): 31
+  (2023 7, 2024 6, 2025 10, 2026 8); team-seasons that made one: 33 of 48 (6 / 9 / 9 / 9). The 30-team-season gate
+  is passed in name only: every bar here acts on **our offers** (which offers show as fair, which are picked, which
+  of my players a sell offer may give), and no offer we made is logged, so 0 team-seasons carry the decision.
+- **The note bars are not display.** `trade_tools.tags` (lines 427-435) turns `PLAYOFF_NOTE` / `KEEPER_NOTE` into
+  the `playoffs` / `keeper` categories, and `trade_tools.suggest` (lines 565-570) takes the best offer of each
+  category first, so the bars choose which trades show. Not skipped under the owner's 27 Dec display decision;
+  not derivable for the same reason as the rest (no logged offers, no outcome).
+- **`MIN_CAL_TRADES`, as registered** (30 valued trades from `reports/trades.json`, time order; the implied rate
+  refitted on the trades before each one, scored on that trade's imbalance |ros + d x next| / gross against
+  `DEFAULT_DELTA` 0.25). Control (n = 10) scores exactly 0. At no n does the walk-forward implied rate beat the
+  default: implied vs default over the 29 trades with history, imbalance worse by 0.015 (z -1.37; 27 with a
+  next-season side, z -1.37). Readings: nested picks 20 / 6 / 6 / 20 (2023-26), walk-forward -0.001 (z -0.63);
+  pooled optimum 20 (+0.0029 imbalance, z 1.37, 9 trades change); bootstrap 95% 3 to never; plateau 3 to never,
+  centre 22. Per season, optimum vs today: 2023 0 (n 7), 2024 +0.003 (z 0.73), 2025 +0.007 (z 1.17), 2026 0 (n 7).
+  30 trades cannot place it. No protocol.verdict run (no derived value differs from the control with a stable
+  reading). Seeds 0; no pick-right (no value ranks two candidates; pair count 0 for both arms).
+- **Logging that would derive them (proposed job):** `reports/redo_r6_sweep.md` section 9, Trades row: every offer
+  shown as fair with our value on both sides and its tags, every league trade with our value on both sides, and
+  each build's calibration (`usable`, `implied_delta`, the simulation rate it falls back to). A season of it.

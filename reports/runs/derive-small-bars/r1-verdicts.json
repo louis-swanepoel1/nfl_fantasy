@@ -131,5 +131,48 @@
   "verdict": "not done",
   "season_guard": null,
   "evidence": "uncovered: a unit ($ a point), the quantity FAAB_POINT 0.39 measures; reported to the chief of staff"
+ },
+ "trades.SELL_KEEP_MAX": {
+  "today": 0.5,
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "31 complete league trades 2023-26, 33 of 48 team-seasons made one, but the bar acts on our offers and none is logged (0 team-seasons of the decision). Logging: redo_r6_sweep.md section 9 Trades row. Seeds 0."
+ },
+ "trade_tools.PLAYOFF_NOTE": {
+  "today": 3.0,
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "31 complete league trades 2023-26, 33 of 48 team-seasons made one, but the bar acts on our offers and none is logged (0 team-seasons of the decision). Logging: redo_r6_sweep.md section 9 Trades row. Seeds 0. The note bars choose which trades show (trade_tools.suggest takes the best of each tag first), so not display."
+ },
+ "trade_tools.KEEPER_NOTE": {
+  "today": 3.0,
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "31 complete league trades 2023-26, 33 of 48 team-seasons made one, but the bar acts on our offers and none is logged (0 team-seasons of the decision). Logging: redo_r6_sweep.md section 9 Trades row. Seeds 0. The note bars choose which trades show (trade_tools.suggest takes the best of each tag first), so not display."
+ },
+ "trades row 30 fairness bars": {
+  "today": "CHOSEN",
+  "derived": null,
+  "verdict": "not derivable",
+  "season_guard": null,
+  "evidence": "31 complete league trades 2023-26, 33 of 48 team-seasons made one, but the bar acts on our offers and none is logged (0 team-seasons of the decision). Logging: redo_r6_sweep.md section 9 Trades row. Seeds 0."
+ },
+ "trades.MIN_CAL_TRADES": {
+  "today": 10,
+  "derived": {
+   "nested": "20/6/6/20",
+   "pooled_optimum": 20,
+   "plateau_centre": 22,
+   "boot95": [
+    3,
+    "never"
+   ]
+  },
+  "verdict": "not derived (control stays)",
+  "season_guard": null,
+  "evidence": "as registered on 30 valued trades: walk-forward implied rate never beats DEFAULT_DELTA 0.25 (imbalance worse 0.015, z -1.37); nested -0.001 (z -0.63); pooled optimum 20 +0.0029 (z 1.37, 9 trades change); bootstrap 3 to never. Seeds 0."
  }
 }
