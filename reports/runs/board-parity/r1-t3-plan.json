@@ -5,7 +5,7 @@
           "Checked which files and functions claude/build-status (local only) and claude/one-source-totals (origin) touch"],
  "files": ["reports/board_parity.md", "reports/runs/board-parity/r1-t3-plan.json"],
  "numbers": {"differences": 23, "must_go": 11, "legitimate": 10, "ask": 2, "owner_questions": 6,
-             "round2_tasks": 3, "failing_tests_named": 17, "existing_tests_that_change": 16, "rule_lines_quoted": 9,
+             "round2_tasks": 3, "failing_tests_named": 17, "existing_tests_that_change": 13, "smoke_steps_that_change": 2, "rule_lines_quoted": 9,
              "rule_quotes_found_in_file": 9, "must_go_rows_with_task_and_test": 11,
              "others_seconds_median": 92, "others_seconds_p90": 134, "owner_added_seconds_two_deploys": 0,
              "others_lag_minutes_two_deploys": 2.5, "billable_ms": 0, "december_run_minutes_per_31_days": 20012,
