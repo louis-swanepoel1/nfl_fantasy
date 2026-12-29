@@ -221,21 +221,34 @@ class On(unittest.TestCase):
                 else:
                     self.assertEqual(off[other], on[other], f"{name} moved {other}")
 
-    def test_held_names_keep_todays_value_when_on(self):
-        """key_role.joint_all failed with group B in: ON alone must never serve group B's three values."""
-        self.assertEqual(sorted(DK.HELD), ["model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP"])
+    def test_on_serves_only_the_two_returns_gates(self):
+        """Owner, 29 Dec 2026 (job 5): "Just these two (Recommended)". ON alone must serve returns.LEAD and
+        returns.INFLATED and nothing else: group B (key_role.joint_all failed with it in), the spike cuts, the depth
+        flag, group C and the unwired own_model values all keep today's value."""
+        self.assertEqual(DK.SERVED, ("returns.LEAD", "returns.INFLATED"))
+        self.assertEqual(sorted(DK.HELD), sorted(n for n in DK.DERIVED if n not in DK.SERVED))
+        for name in ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "model.BIG_FAVOURITE", "model.SHARE_WEIGHTS",
+                     "model.TEAM_WINDOW", "rule1.MATCHUP_CAP", "model.RB_CORE_SHARE", "model.RANK_RATIO",
+                     "model.RB_INFLATED_JUMP", "model.CORE_MIN_GAMES", "own_model.KAL_RATIOS", "own_model.USAGE_HL"):
+            self.assertIn(name, DK.HELD)
         off = _read()
         with mock.patch.object(DK, "ON", True):
             on = _read()
-            for name in DK.HELD:
-                self.assertIn(name, DK.WIRED)
+            state = DK.state()
+            for name in DK.DERIVED:
                 today = object()
-                self.assertIs(DK.get(name, today), today)
-                self.assertEqual(off[name], on[name], f"{name} is held but moved with the switch on")
-                self.assertNotIn(repr(name), DK.state())
+                if name in DK.SERVED:
+                    self.assertEqual(DK.get(name, today), DK.DERIVED[name], f"{name}: the gate is off with the switch on")
+                    self.assertIn(repr(name), state)
+                else:
+                    self.assertIs(DK.get(name, today), today, f"{name} is held but served with the switch on")
+                    self.assertNotIn(repr(name), state)
             for name in DK.WIRED:
-                if name not in DK.HELD:
-                    self.assertNotEqual(off[name], on[name], name)
+                if name in DK.SERVED:
+                    self.assertNotEqual(off[name], on[name], f"{name}: the gate does not reach its reader")
+                else:
+                    self.assertEqual(off[name], on[name], f"{name} is held but moved with the switch on")
+            self.assertEqual(R.is_first_choice("RB", {"games": 3, R.opp("RB"): 0.20}, {f"with_{R.opp('RB')}": None}), True)
 
     def test_on_values(self):
         with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "HELD", ()):

@@ -89,9 +89,14 @@ WIRED = ("spikes.SNAP_STEP", "spikes.SHARE_STEP", "returns.LEAD", "returns.INFLA
          "model.RB_CORE_SHARE", "model.RANK_RATIO", "model.RB_INFLATED_JUMP", "model.CORE_MIN_GAMES")
 
 
-# held back even when ON: key_role.joint_all (the whole switch) failed with group B in, and leaving group B out is the
-# registered leave-one-out run that recovers most (reports/research_key_role.md, "The whole switch")
-HELD = ("model.SHARE_WEIGHTS", "model.TEAM_WINDOW", "rule1.MATCHUP_CAP")
+# the only names a switch-on serves (owner, option card 29 Dec 2026, job 5: "Just these two (Recommended)"): the two
+# returns gates, the only values here with a measured gain (key_role.joint_A; round 2 key_role.switch_on_returns)
+SERVED = ("returns.LEAD", "returns.INFLATED")
+
+# held back even when ON: every other derived name. Group B because key_role.joint_all (the whole switch) failed with
+# it in; the spike cuts, model.BIG_FAVOURITE, group C and the unwired own_model values because the owner's switch-on
+# names only the two gates (reports/research_key_role.md, "The whole switch" and "Round 2")
+HELD = tuple(n for n in DERIVED if n not in SERVED)
 
 
 def get(name: str, today):
