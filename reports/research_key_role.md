@@ -1655,16 +1655,30 @@ Also `tree_state` compared the served names sorted against an unsorted tuple; it
 5. origin/main merged (already up to date); the 28-29 Dec owner lines from `claude/derive-constants` appended to this
    branch's `reports/owner_decisions.jsonl` (7 lines, ending with "Just these two (Recommended)").
 
-### No season guard (a conflict for the chief of staff to record)
+### RB 2021 season guard: written (project manager's review, after the fresh checker)
 
 The 29 Dec owner line reads: `{"date": "2026-12-29", "quote": "Just these two (Recommended)", "decision": "Job 5:
 returns.LEAD and returns.INFLATED on with lam refit and an RB 2021 season guard; every other job 5 value held off",
-"binds": "scripts/returns.py, data/returns_params.json, data/season_guard.json", "source": "option card"}`. No guard
-entry is written: the adopted registered test (`key_role.switch_on_returns` / `final_gates_walk_lam`, both gates on as
-served) has no season below z −2 in any cell (RB 2021 z −1.31; round 1's z −2.12 was `returns.LEAD` alone, which is
-not what is served), and the owner's own 24-25 Dec rule ("Adopt as written (Recommended)": one season clearly worse is
-remembered with a guard) remembers only a season below z −2. The shipped-lam diagnostic agrees (RB 2021 z 0.47).
-`data/season_guard.json` and `scripts/season_guard.py` are untouched.
+"binds": "scripts/returns.py, data/returns_params.json, data/season_guard.json", "source": "option card"}`.
+
+Task 1 wrote no guard, on the chief of staff's round 2 review (point 2: with both gates on, as served, no season is
+below z −2; RB 2021 z −1.31, shipped-lam diagnostic z 0.47; round 1's z −2.12 was `returns.LEAD` alone). The fresh
+checker flagged that as against the decision in force: an owner decision binds over the brief, the 29 Dec line is later
+and more specific than the 24-25 Dec rule, it binds `data/season_guard.json`, and no later line supersedes it. The
+checker is right, so the guard is written as the owner chose it:
+
+- `data/season_guard.json` entry `returns_lead_rb`: RB, adopted 2026-12-29, remembers 2021, z −2.12 (`returns.LEAD` RB
+  0.30 → 0.10 alone, the figure on the owner's option card), with `as_served_z` −1.31 beside it so the record says both;
+  rule `monitor`, 6 graded weeks, `protocol.SEASON_BLOCK_Z`; switch kind `derived_keyrole_value`, remove
+  `returns.LEAD`.
+- `scripts/season_guard.py`: `_derived_keyrole_applied` in `APPLIED` (off = `derived_keyrole.ON` False or
+  `returns.LEAD` no longer in `SERVED`; an unknown name stays pending).
+- `tests/test_season_guard.py` `ReturnsLeadGuard`, and the live-entry count and id set (7 entries).
+
+A guard is watch and tell (owner, 25 Dec 2026: "Watch and tell (Recommended)"): it switches nothing and changes no
+number. The weekly job has no pair feed for this kind yet (as for `qb_rush_k_scr_db`), so the entry shows no season
+state until one is built; that feed is open work for 2027, before its 6th graded week. If the owner would rather
+drop the guard because the served pair never fell below z −2, that is his word (one question, below), not ours.
 
 ### Registry rows (both ideas)
 

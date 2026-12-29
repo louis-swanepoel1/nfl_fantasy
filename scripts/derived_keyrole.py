@@ -9,9 +9,9 @@ ON is one bare switch for all three groups, and it serves only SERVED. It is ON 
 gates only (returns.LEAD, returns.INFLATED; owner, option card, job 5: "Just these two (Recommended)"; round 2
 re-score key_role.switch_on_returns: miss size +4.64%, z 6.89, every season ahead; close-pair pick-right 57.69% ->
 59.36%, z 4.00). data/returns_params.json "lam" was refitted with the two gates on, on all the data we have, by
-scripts/dev/keyrole/write_lam.py from its committed event pack (round 3, key_role.switch_on_returns_r3). No season
-guard is written: with both gates on as served no season is below z -2 in any cell (RB 2021 z -1.31; round 1's
-z -2.12 was returns.LEAD alone), and the 24-25 Dec rule remembers only a season below z -2. Every other name is HELD
+scripts/dev/keyrole/write_lam.py from its committed event pack (round 3, key_role.switch_on_returns_r3). RB is under
+season guard on 2021 as the owner's 29 Dec line says (data/season_guard.json returns_lead_rb, kind
+derived_keyrole_value: z -2.12 for returns.LEAD alone, z -1.31 with both gates on as served; watch and tell). Every other name is HELD
 (today's value). Off, get() hands every reader today's value, the very object passed, so every number and sign is
 identical to before. Releasing anything else is the owner's word (reports/owner_decisions.jsonl). What a switch-on
 needs, per constant:
