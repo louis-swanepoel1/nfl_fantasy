@@ -274,4 +274,12 @@ Every registered variant was recorded; no variant was run that is not in the reg
 
 ## Checks
 
-PR_READY_LINES
+- `PYTHONPATH=<numpy-hidden> python3 -m unittest tests.test_derived_later`: Ran 11 tests OK. With `ON = True` set by hand: 4 failures (switch off, owner's line, today's exact values, today's table); flipped back.
+- No board build: the only wired reader (`scripts/delivery.py`) reads literals that the off-state test pins to today's exact values and types, so the board's numbers cannot change.
+- `python3 scripts/dev/pr_ready.py` (full gate list, `tests.test_derived_later` included):
+
+```
+gate: PASS | numpy: Ran 4603 tests in 615.100s OK (skipped=3) | no numpy: Ran 4603 tests in 592.808s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
