@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Keepers vs the experts' ADP (owner, 29 Dec 2026)
+- **Owner** (29 Dec, verbatim): "For our keepers, I want them compared to the pro's adp projection. I.e. bryant adp according to experts is 56 so keeping him for a 7th could be worth it as an example".
+- **Option cards** (29 Dec): "Show it, and test it (Recommended)" (every keeper row shows the ADP round beside his cost; Fable tests whether ADP improves keeper calls on 2021-25 next-season outcomes; it joins the verdict only if it wins by the adoption rules); "Redraft PPR ADP (Recommended)" (FantasyPros consensus PPR ADP for next season once published, about February; until then the row says when it's coming).
+- **What we do today:** keeper value is projection over replacement minus pick value, with the option on the calibrated SD (`keepers.option_value`); no expert rank or ADP anywhere in keepers (owner 5 Dec: "no dynasty or expert rank"; CLAUDE.md "Expert ranks: one use only"). This changes that rule for keepers: display now, verdict only on a passed test.
+- **Test that would incorporate it:** history of redraft PPR ADP (point-in-time, scraped as of each preseason) for 2021-26; pre-registered primary: our keeper value + ADP round vs our value alone, scored on next-season points over replacement and on the keep/no-keep call; walk-forward; pooled, every season, pick-right.
+
 ### Every board the same; a template for any league (owner, 29 Dec 2026)
 - **Owner** (29 Dec, verbatim): "Other teams' boars should look the same as mine. Work it as a template. I want anyone to be able to use it next year".
 - **Option cards** (29 Dec): "Any Sleeper league" (anyone = any league copying the app with its own league id); "Same look, same schedule (Recommended)" (every board in our league: same sections, same build status, same schedule; measure the minutes first).
