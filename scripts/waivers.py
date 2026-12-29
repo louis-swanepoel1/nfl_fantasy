@@ -2198,9 +2198,23 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
     if st and not (pivot and pivot["player_id"] == st["player_id"]):
         who = next((c["name"] for c in kd.get("stream", []) if c["player_id"] == st["player_id"]), "the stream")
         reason = None
-        if best_gain < stream_gain():
-            reason = (f"only {best_gain:+.1f} this week over {pivot['name']}, the switch claimed above it" if pivot
-                      else f"only {best_gain:+.1f} this week over yours")
+        # The words name the plan's own reason, never a negative or zero "over" (owner, 28 Nov 2026: fixes
+        # are general). The card's stream left out of the claims because it is worth under $1 to my lineup
+        # (importance_stream) says so: best_gain then reads the other rows, not his (Week 16 of 2026:
+        # "only -7.6 this week over yours" for a stream 3.6 over mine). base_week is the switch's number
+        # only when it beats mine this week; else mine.
+        st_row = by_id.get(st["player_id"]) or {}
+        st_cut = (st_row.get("importance_stream") is not None and st_row["importance_stream"]["value_dollars"] < 1
+                  and all(c["player_id"] != st["player_id"] for c in streams)
+                  and (fa or {}).get("player_id") != st["player_id"])
+        ref = (f"{pivot['name']}, the switch claimed above it"
+               if pivot and pivot.get("this_week") is not None
+               and (pivot.get("this_week") or 0) >= (mine.get("this_week") or 0) else "yours")
+        if best_gain < stream_gain() and st_cut:
+            reason = "worth under $1 to your lineup"
+        elif best_gain < stream_gain():
+            reason = (f"only {best_gain:+.1f} this week over {ref}" if best_gain > 0
+                      else f"no claim projects more this week than {ref}")
         elif not stream_drop and eligible:
             d0 = eligible[0]
             reason = (f"no bench player to drop (the cheapest, {d0['name']}, costs {d0.get('cost', 0.0):.0f} rest of season; "
@@ -2734,7 +2748,10 @@ def kdef_advice_from_plan(out: dict) -> None:
             else:
                 new.append(a)
         if kd.get("advice") is not None:
-            kd["advice"] = new
+            # One line once: two advices that end in the same words (two refused moves for one reason)
+            # print one line on the card.
+            seen = set()
+            kd["advice"] = [a for a in new if not a.get("text") or not (a["text"] in seen or seen.add(a["text"]))]
 
 
 def later_runs(out: dict, steps: list[dict], skill_rows: list[dict], n: int = 3) -> list[dict]:
@@ -2877,7 +2894,8 @@ def spare_kdef(ctx: Ctx, players: list[dict], wk: int) -> list[dict]:
                         "flags": list(sp_.get("flags") or []) + [{
                             "code": "spare", "level": "info",
                             "text": f"spare {pos}: {kept['name']} is better; "
-                                    f"{sp_['name']} adds {r['value']:.1f} a week over him"
+                                    + (f"{sp_['name']} adds {r['value']:.1f} a week over him" if round(r["value"], 1) > 0
+                                       else f"{sp_['name']} adds nothing over him")   # never "0.0 ... over"
                                     + (f" (W{', W'.join(map(str, add_w))})" if add_w else "")}]})
     return out
 
@@ -3691,7 +3709,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             team = nflverse_team(sp.get("team") if pos == "K" else pid)
             if pos == "K":
                 gsis = km._gsis(sp)
-                recent = gsis and any(w_ >= wk - kdef.RECENT_WEEKS for w_ in ctx.cur.rows.get(gsis, {}))
+                recent = gsis and any(w_ >= wk - kdef.DK.get("kdef.RECENT_WEEKS", kdef.RECENT_WEEKS) for w_ in ctx.cur.rows.get(gsis, {}))
                 if not recent and str(pid) not in team_k:
                     continue
                 this = km.project(pid, sp, team, wk)

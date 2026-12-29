@@ -51,6 +51,8 @@ DRAFT_URL = "https://github.com/nflverse/nflverse-data/releases/download/draft_p
 # Data
 # ---------------------------------------------------------------------------
 def load_rows(current: int = CURRENT) -> list[dict]:
+    import derived_qbstat
+    derived_qbstat.check_packs()        # the packs' qb_own is made under one switch state, unstamped
     rows = []
     for y in range(2020, current):
         rows.extend(json.loads(gzip.decompress((ROOT / "data" / "training" / f"rows_{y}.json.gz").read_bytes())))

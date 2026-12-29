@@ -16,6 +16,20 @@ import def_absences as DA  # noqa: E402
 import qb_proj as QP  # noqa: E402
 import test_qb_proj as TQ  # noqa: E402
 
+
+# derived_kdef ships on (owner, 28 Dec 2026): this module tests its logic at today's constants; the derived values
+# and their readers are tested in tests/test_derived_kdef.py.
+import derived_kdef as _DK  # noqa: E402
+_DK_ON = _DK.ON
+
+
+def setUpModule():
+    _DK.ON = False
+
+
+def tearDownModule():
+    _DK.ON = _DK_ON
+
 TEAMS = TQ.TEAMS
 ROSTER = [("Star Rusher", "DE", 0.9, 5), ("Other Edge", "DE", 0.8, 2), ("Tackle One", "DT", 0.7, 1),
           ("Corner One", "CB", 0.95, 0), ("Corner Two", "CB", 0.9, 0), ("Safety One", "S", 1.0, 0)]

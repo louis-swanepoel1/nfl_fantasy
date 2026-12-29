@@ -1,0 +1,24 @@
+{
+ "id": "t2-def-priors",
+ "status": "done",
+ "summary": "Measured: 18 DEF-side constants, each registered with its grid before its first score (registry now 831 lines). SERVED DEF NUMBER (wide window 2013-26, 6,495 graded DEF rows, MAE 5.159; 2021-26 in the season check, 2013-20 pooled only): own_model.NQ_VET_STARTS 16 -> 1, nested miss size +0.039% (z +0.91), close-pair pick-right +0.036pp (z +1.02), no season below z -2, DERIVED-OFF; with the calib PR's DEF ridge 100 +0.085% (z +2.02), pick 1, interval 1-2; thin (47 scored rows face a 'late' starter, 28 flip), plateau centre 0, interval 0-16. MODULE OUTCOMES (no served K/DEF number reads them; 2,982 team-games 2021-26, no pooled-only season; pick-right does not apply): def_absences CLIP (0.75,1.25) -> (0.925,1.075) +0.050% (z +0.91) DERIVED-OFF; K_SHRINK att 340 -> 680 +0.037% (z +0.61) DERIVED-OFF (db 400 stands); DEF_GAMES 8 stands (targeted z -2.18); P_OFF_DEFAULT 0.85 NOT-DONE (walk picks the grid edge 0.4 twice; curve spans 0.002%; not wired). def_components: TEAM_GAMES 8 -> 20 (-0.010%, z -0.30, passes only as not clearly worse), OL_WINDOW 4 -> 10 (+0.014%, z +0.77), OL_MIN_PCT 0.5 -> 0.9 (+0.006%, z +0.95), pseudo-count table x 5.657 (+0.051%, z +0.80), RIDGE 2 -> 22.63 (+0.028%, z +0.42): DERIVED-OFF; TEAM_SEASON_W, QB_SEASON_W, OL_MIN_GAMES, P_OFF_DEFAULT, PA_BANDWIDTH stand. def_rates (2,558 games 2021-25; 2026 aggregate not cached so protocol.verdict says 'no 2026 rows'): season weight 0.5 stands (flat); shrink 3 stands by rule but the data reads 32 (+1.24%, z +12.1, curve turns at 16/32/64); nothing wired. READER MAP corrections: def_components is display only; def_absences feeds cards only (qb_proj.ABS_EXP = 0), K_SHRINK reaches no build; def_rates constants reach no build and NOT the Blend store (fs_facts_game reads only raw counts via aggregate), so no FIELDS_VERSION bump or blend-train rebuild follows from def_rates; def_rates.SEASON_WEIGHT is read by no code. WIRED OFF (ON = False unchanged): scripts/derived_kdef.py DERIVED += NQ_VET_STARTS 1, def_absences CLIP and K_SHRINK, def_components TEAM_GAMES, OL_WINDOW, OL_MIN_PCT, RIDGE, K; readers in own_model.qb_tier, def_absences (_window_rate, multipliers), def_components (team_window, ol_starters, _k, the ridge passed to poisson_fit). tests/test_derived_kdef.py 24 tests, numpy hidden, 12 of 12 reader mutations caught; gate.py --no-numpy 4472 tests OK; controls re-walked after the wiring equal the saved ones to the bit. Switch-on of NQ_VET_STARTS would need the owner's word, a FIELDS_VERSION bump and data/training repack (def_nq_late, def_nq_r1), no blend-train rebuild. NOT DONE: def_absences P_OFF_DEFAULT (extend grid to 0), SEASON_WEIGHT, MIN_BACK_GAMES, KEY_RUSH/KEY_COV; the def_components K table entry by entry (one common factor only); predict_only for def_components; the job's joint primary (task 3; the DEF half is NQ_VET_STARTS alone, picks in json def.joint_def_part). Disclosed: one harness timing probe printed the score of NQ's field-off arm before registration. History is squashed, so git log -S dates nothing (provenance from reports). Commit trailer: the session's (Claude Fable 5.2), not the Opus line in the task text. No owner decision overrode the brief; derivation protocol 3 (an edge is never the answer) overrode one mechanical pass. Files (worktree /home/user/nfl_fantasy/.claude/worktrees/kdefpriors): reports/research_kdef_priors.md (section 'DEF priors and absences'), reports/research_kdef_priors.json (key def), reports/registry/kdef_priors_20261228.jsonl, scripts/derived_kdef.py, scripts/own_model.py, scripts/def_absences.py, scripts/def_components.py, tests/test_derived_kdef.py, scripts/dev/kdefpriors/{def_priors,da_priors,dc_priors,dr_priors,mod_score,def_report}.py, {def_refine,mod_refine,def_notes}.json. Reproduce: def_priors.py register|refine|score; da_priors.py register|refine|score; dc_priors.py register|run|refine|run|score; dr_priors.py register|refine|score; def_report.py.",
+ "commits": [
+  "5ddef76ea1cb6709dd525458d87bc2f29366a255",
+  "07a892d677205d83dc6ae852d635e1e6b60fd680",
+  "6d335dcf84496120b04dde33ea3be180aa2d9725",
+  "835d66275c710140cfe491e6b5ef257c16b301c7",
+  "e35b97748d466978e32509c4c07e7ca3a954de74",
+  "0a61e23b17307a151e7901a601fc020ee230b439",
+  "369efa5e4df2a68e3c7b98a340b0b45157e84ff6",
+  "2a5b55d163298c95b3b337bc926fb01ad9b6fbc0",
+  "b4dadbde7a447e4d428b0de08b9f22e0d6ab9896",
+  "fab70ffc6611abaa408cc75b4dfe442b18d807a0",
+  "6fae3665c7ec2eccca49257330b4e963e5609dd4",
+  "25b33c524a7feb73e08baebd43829c4e5e939e1f",
+  "218cf4f6d2d7f2a96fcf41b3afad2910ae25a791",
+  "8b894103f593c073f592dd826572de61874a70b4",
+  "18840fac855b7336f8dd63bab0938ecde06b0a72",
+  "3a8c14cd786bf7a2299c4b68bfb6297000d99f42",
+  "37005c33bdc33c2d5c5e0cb82f468e20d12d0112"
+ ]
+}

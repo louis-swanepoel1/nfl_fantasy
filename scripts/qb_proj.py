@@ -40,6 +40,7 @@ import statistics
 import time
 from collections import defaultdict
 
+import derived_qbstat as _DQ
 import status as AV
 from sources import NFLVERSE, _get, num
 
@@ -186,7 +187,8 @@ def _wmedian(pairs) -> float:
 
 def _w(gs: int, s: int) -> float:
     back = s - gs
-    return SEASON_WEIGHT[back] if 0 <= back < len(SEASON_WEIGHT) else 0.0
+    sw = _DQ.get("qb_proj.SEASON_WEIGHT", SEASON_WEIGHT)
+    return sw[back] if 0 <= back < len(sw) else 0.0
 
 
 class QBProjector:
@@ -372,7 +374,8 @@ class QBProjector:
 
         def per_game(vec, prior_vec, i):
             prior = prior_vec[i] / lo_n
-            return (vec[i] + K_GAMES * prior) / (n + K_GAMES)
+            kg = _DQ.get("qb_proj.K_GAMES", K_GAMES)
+            return (vec[i] + kg * prior) / (n + kg)
 
         # Opponent: rates allowed over his last DEF_GAMES games, shrunk toward league.
         dg = sorted(((gs, gw, v) for gs, gw, v in self.defense.get(opp, [])
@@ -390,7 +393,7 @@ class QBProjector:
             lg_rate = de[di[num_k]] / de[di[den_k]] if de[di[den_k]] else 0.0
             if not lg_rate:
                 return 1.0
-            k = K_DEF * (de[di[den_k]] / de[di["db"]])   # same strength in this denominator's units
+            k = _DQ.get("qb_proj.K_DEF", K_DEF) * (de[di[den_k]] / de[di["db"]])   # same strength in this denominator's units
             mine = (dv[di[num_k]] + k * lg_rate) / (dv[di[den_k]] + k)
             f = (mine / lg_rate) ** (DEF_EXP if exp is None else exp)
             if adj:   # who is out of this defense now, against its recent games
@@ -449,9 +452,10 @@ class QBProjector:
                 k = _w(gs, s)
                 fl += k * e[0]; p2 += k * e[1]; r2 += k * e[2]; kk += k
         ex = pr["ex"]
-        fum = (fl + K_GAMES * ex[0]) / (kk + K_GAMES)
-        pass2 = (p2 + 2 * K_GAMES * ex[1]) / (kk + 2 * K_GAMES)
-        rush2 = (r2 + 2 * K_GAMES * ex[2]) / (kk + 2 * K_GAMES)
+        kg = _DQ.get("qb_proj.K_GAMES", K_GAMES)
+        fum = (fl + kg * ex[0]) / (kk + kg)
+        pass2 = (p2 + 2 * kg * ex[1]) / (kk + 2 * kg)
+        rush2 = (r2 + 2 * kg * ex[2]) / (kk + 2 * kg)
         rush_yds = scr * scr_ypc + runs * run_ypc
         stat = {"pass_att": att, "pass_yd": yds, "pass_td": tds, "pass_int": ints, "pass_int_td": pick6,
                 "pass_sack": sacks, "pass_cmp_40p": att * c40, "pass_td_40p": td40, "pass_td_50p": td50,
@@ -511,7 +515,8 @@ class QBProjector:
         lg = self._prior[key]
         if not lg:
             return 1.0
-        return (((n + K_DEF * lg) / (d + K_DEF)) / lg) ** e
+        kd = _DQ.get("qb_proj.K_DEF", K_DEF)
+        return (((n + kd * lg) / (d + kd)) / lg) ** e
 
     def _status_group(self, q, s, w) -> str:
         st = self.status(q, s, w) if self.status and q else None
@@ -539,9 +544,11 @@ class QBProjector:
         backup-level prior) without touching this season."""
         if s in self._cal:
             return self._cal[s]
+        cs = _DQ.get("qb_proj.CAL_SEASONS", CAL_SEASONS)
+        sw = _DQ.get("qb_proj.SEASON_WEIGHT", SEASON_WEIGHT)
         pairs = defaultdict(list)
-        for gs in range(s - CAL_SEASONS, s):
-            wt = SEASON_WEIGHT[min(s - gs - 1, len(SEASON_WEIGHT) - 1)]
+        for gs in range(s - cs, s):
+            wt = sw[min(s - gs - 1, len(sw) - 1)]
             for (ys, yw, team) in [k for k in self.games if k[0] == gs and k[1] >= 2]:
                 q = self.starter(team, ys, yw) if self.starter else None
                 act = self.actual_line(q, ys, yw, team) if q else None
@@ -557,8 +564,8 @@ class QBProjector:
         # Backups who got into the game: what share of a full-game projection they scored,
         # by the expected starter's injury status (a questionable starter sits more often).
         num_, den, ratios = defaultdict(float), defaultdict(float), defaultdict(list)
-        for gs in range(s - CAL_SEASONS, s):
-            wt = SEASON_WEIGHT[min(s - gs - 1, len(SEASON_WEIGHT) - 1)]
+        for gs in range(s - cs, s):
+            wt = sw[min(s - gs - 1, len(sw) - 1)]
             for (ys, yw, team) in [k for k in self.games if k[0] == gs and k[1] >= 2]:
                 st = self.starter(team, ys, yw) if self.starter else None
                 for q, db in self.qb_at(ys, yw, team):

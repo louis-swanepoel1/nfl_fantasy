@@ -84,6 +84,8 @@ def rows_private(log=print):
                                   for f in ("own_model.py", "news.py", "status.py"))).hexdigest()[:16]
     sig = (f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
            f"|{src}")
+    import derived_kdef
+    sig += derived_kdef.state() and f"|kdef:{derived_kdef.state()}"   # as own_model_eval.augmented_rows
     for path in (E.CACHE / "own_model_rows.json.gz", OUT / "own_model_rows.json.gz"):
         if path.exists():
             got = json.loads(gzip.decompress(path.read_bytes()))

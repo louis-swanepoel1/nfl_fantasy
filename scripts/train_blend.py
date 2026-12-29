@@ -696,7 +696,7 @@ def fit_champ(I, s, w):
     sd = np.sqrt((wt[:, None] * (X - mu) ** 2).sum(0) / tw)
     sd[sd == 0] = 1.0
     Z = np.hstack([np.ones((n, 1)), (X - mu) / sd])
-    lam = OM.RIDGE.get(pos, 1.0) * tw / n
+    lam = OM.ridge(pos) * tw / n
     Pm = np.eye(Z.shape[1]) * lam
     Pm[0, 0] = 0.0
     beta = np.linalg.solve(Z.T @ (wt[:, None] * Z) + Pm, Z.T @ (wt * y))
