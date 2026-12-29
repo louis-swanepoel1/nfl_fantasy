@@ -1749,3 +1749,16 @@ Waivers, suggestions and Future lineups move as in the preview table above:
 - Proof: origin/main with only the fix also has 0 targets for team 10 (724 waiver fields and 1 suggestion change; every other board identical). The 5 rows came from the bug, not the switch.
 - New warnings: none on either side.
 
+
+## Round 3: project manager's review (29 Dec 2026)
+
+- **Verdict: passes.** The registered primary `key_role.switch_on_returns_r3` / `shipped_state_gate` is a blocking gate, not an adoption test, and it passed all three parts. The adoption evidence stays round 2's `final_gates_walk_lam` (`protocol.verdict` with `protocol.season_check`: adopt, 2-SE path): miss size +4.64% (z 6.89), every season ahead; close-pair pick-right 57.69% → 59.36% (z 4.00). Seeds: 0 refit arms, 1 deterministic run.
+- **Re-checked here:** `write_lam.py --check` ("lam matches the pack"); `data/returns_params.json` differs from origin/main in `lam` only, same key order; `ON` True, `SERVED` the two names, all 13 `HELD` names hand back today's object.
+- **The checker's one gap, closed (commit f41edaf0):** the RB 2021 season guard the owner's 29 Dec line asks for is now written (section "RB 2021 season guard: written" above). This departs from the round 3 pre-registration's "no season-guard entry" clause and from the chief of staff's point 2; the owner's line binds over both. The guard changes no number.
+- **The checker's provenance note:** the scorer's row pack (`.cache/research/keyrole/a_return_rows.json.gz`) is not committed; rebuilt from today's raw data it has one more TE 2026 row (3,095 against 3,094), so `r2_score.py`'s frozen assert stops. With the checks bypassed the numbers are the same to 0.01 (primary +4.64%, z 6.90). Not fixed here.
+- **origin/main moved again (PR 165, one-source totals) and was merged in** (conflicts in `.claude/rules/injuries.md` and `reports/owner_decisions.jsonl`, resolved by hand: main's lines, plus this branch's key-role line and the 4 decision lines main lacks). The 12-board replay above was against origin/main c9c39aa9 and was not re-run on the new main.
+- **pr_ready on the merged HEAD (full gate):**
+  - gate: PASS | numpy: Ran 4592 tests in 544.818s OK (skipped=3) | no numpy: Ran 4592 tests in 504.865s OK (skipped=104)
+  - docs: PASS | missing lines and tokens: 0
+  - merge: PASS | no conflicts with origin/main
+- **Still open for the chief of staff:** an independent review of the `WeekMoves.gone` waiver fix (decision logic); the guard's weekly pair feed for kind `derived_keyrole_value`; the fallback-build gap task 2 named (a kicked-off fill-in's current-week `ros.weekly` when the decision matrix fails).
