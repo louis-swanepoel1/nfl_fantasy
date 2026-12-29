@@ -59,6 +59,15 @@ Runs `gate.py` with numpy and with `--no-numpy`, `docs_check.py --base origin/ma
 `merge: PASS | no conflicts with origin/main` (FAIL with the failing mode, the missing count or the conflicted
 files). Exit 1 if any fails; `--verbose` adds each tool's tail on stderr. Paste the three lines in the PR body.
 
+## Build delivery times: `build_lag.py`
+```
+python3 scripts/dev/build_lag.py --days 14 --cache SCRATCH/build_lag_cache   # add --json for the raw numbers
+```
+The one tool here that uses the network: `gh api` REST (runs and their jobs of the scheduled board.yml
+runs), every response cached under `--cache`. Per regular run, cron firing to run start (d), run start to
+deploy finish (D) and their sum (lag); the registered green-grace rule for the build status (largest on-time
+lag, rounded up to 0.25 h; reports/registry/build_status.jsonl, build_status_r2) with its guards.
+
 ## One-source audit: `onesource/audit.mjs`
 ```
 node scripts/dev/onesource/audit.mjs SITE OUT.json [owner,1,5]   # SITE holds index.html and data/ (board.json, boards/N.json)

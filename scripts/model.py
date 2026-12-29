@@ -2618,6 +2618,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                   getattr(inp, "game_status", None) is not None)
     if fb_note and fb_note not in warnings:
         warnings.append(fb_note)
+    # When the schedule makes the next build (scripts/build_due.py; the page's build status). Another member's
+    # board gets the crons that rebuild other teams instead (league_boards.build_others). Left out on failure.
+    try:
+        import build_due
+        build_due.stamp(board, inp.schedule, warnings=warnings)
+    except Exception as e:  # noqa: BLE001
+        board.pop("build_due_utc", None)
+        warnings.append(f"Build-due time unavailable ({type(e).__name__}: {e})")
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:
