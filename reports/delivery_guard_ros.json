@@ -1,0 +1,1861 @@
+{
+ "about": "The delivery switch-on's season guard on rest-of-season totals (owner 29 Dec 2026: 'Rest-of-season totals (Recommended)'), back-tested with the live season_guard.evaluate on scripts/research_delivery_on.py's frame. scripts/dev/deliveryguard/backtest.py; registry reports/registry/delivery_guard_ros_20261229.jsonl (primary ros_sum_monitor_N6, committed 8fb603a3 before any score). 0 seeds (no arm refits trees or boosted models); no tuning (min_weeks 6 and the cut fixed by protocol). Expected and reported, not a gate. Nothing live changed.",
+ "frame": {
+  "origin_rows": 47739,
+  "player_weeks_scored": 167439,
+  "arms": {
+   "off": "today's served pooled factor (TODAY's values, flatten 5)",
+   "on": "the served pooled factor with the six derived values (flatten 15)"
+  },
+  "population": "TODAY's (chance 0.5+, level 3+, not absence-priced), weeks w0+1 .. 17, zeros included, 2021-26 scored, 2020 trains only"
+ },
+ "miss_size": {
+  "2021": {
+   "sum_mae_off": 26.768,
+   "weekly_mae_off": 6.2396,
+   "sum_mae_on": 25.955,
+   "weekly_mae_on": 6.1143,
+   "sum_rows": 4237,
+   "weekly_rows": 31916,
+   "sum_pct": 3.037,
+   "weekly_pct": 2.008
+  },
+  "2022": {
+   "sum_mae_off": 25.5757,
+   "weekly_mae_off": 5.9816,
+   "sum_mae_on": 26.2568,
+   "weekly_mae_on": 5.9325,
+   "sum_rows": 4051,
+   "weekly_rows": 29956,
+   "sum_pct": -2.663,
+   "weekly_pct": 0.821
+  },
+  "2023": {
+   "sum_mae_off": 23.9091,
+   "weekly_mae_off": 5.9315,
+   "sum_mae_on": 25.0378,
+   "weekly_mae_on": 5.8856,
+   "sum_rows": 4037,
+   "weekly_rows": 30271,
+   "sum_pct": -4.721,
+   "weekly_pct": 0.774
+  },
+  "2024": {
+   "sum_mae_off": 27.2557,
+   "weekly_mae_off": 6.1621,
+   "sum_mae_on": 28.1281,
+   "weekly_mae_on": 6.1387,
+   "sum_rows": 4049,
+   "weekly_rows": 30147,
+   "sum_pct": -3.201,
+   "weekly_pct": 0.38
+  },
+  "2025": {
+   "sum_mae_off": 25.7933,
+   "weekly_mae_off": 6.0924,
+   "sum_mae_on": 26.0545,
+   "weekly_mae_on": 6.002,
+   "sum_rows": 4178,
+   "weekly_rows": 31025,
+   "sum_pct": -1.013,
+   "weekly_pct": 1.484
+  },
+  "2026": {
+   "sum_mae_off": 18.2021,
+   "weekly_mae_off": 5.9791,
+   "sum_mae_on": 18.267,
+   "weekly_mae_on": 5.9281,
+   "sum_rows": 2795,
+   "weekly_rows": 14124,
+   "sum_pct": -0.357,
+   "weekly_pct": 0.853
+  },
+  "pooled": {
+   "sum_mae_off": 24.9515,
+   "weekly_mae_off": 6.0745,
+   "sum_mae_on": 25.3231,
+   "weekly_mae_on": 6.0083,
+   "sum_rows": 23347,
+   "weekly_rows": 167439,
+   "sum_pct": -1.489,
+   "weekly_pct": 1.09,
+   "note": "rows pooled (every row counts once); pooled_seasons_equal is the protocol's pooling"
+  },
+  "pooled_seasons_equal": {
+   "sum_mae_off": 24.584,
+   "sum_mae_on": 24.9499,
+   "weekly_mae_off": 6.0644,
+   "weekly_mae_on": 6.0002,
+   "sum_pct": -1.488,
+   "weekly_pct": 1.059
+  }
+ },
+ "pick_right": "0 by construction (one pooled factor per position/origin/horizon rescales both players of a pair; reports/delivery_on.json: 0.000 points pooled and every season)",
+ "ros_sum_monitor_N6": {
+  "rule": {
+   "kind": "monitor",
+   "measure": "ros_sum",
+   "min_weeks": 6,
+   "z": "protocol.SEASON_BLOCK_Z",
+   "rows": "all"
+  },
+  "cluster": "team-season",
+  "seasons": {
+   "2021": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 2.6054,
+    "path": [
+     {
+      "week": 3,
+      "rows": 318,
+      "points": 13.267,
+      "z": 1.805
+     },
+     {
+      "week": 4,
+      "rows": 608,
+      "points": 40.372,
+      "z": 1.8466
+     },
+     {
+      "week": 5,
+      "rows": 905,
+      "points": -44.702,
+      "z": -0.8723
+     },
+     {
+      "week": 6,
+      "rows": 1169,
+      "points": -157.21,
+      "z": -1.5991
+     },
+     {
+      "week": 7,
+      "rows": 1416,
+      "points": -156.508,
+      "z": -1.0716
+     },
+     {
+      "week": 8,
+      "rows": 1710,
+      "points": -174.603,
+      "z": -0.9026
+     },
+     {
+      "week": 9,
+      "rows": 1974,
+      "points": -35.445,
+      "z": -0.1338
+     },
+     {
+      "week": 10,
+      "rows": 2247,
+      "points": 318.437,
+      "z": 0.946
+     },
+     {
+      "week": 11,
+      "rows": 2532,
+      "points": 512.273,
+      "z": 1.1495
+     },
+     {
+      "week": 12,
+      "rows": 2824,
+      "points": 857.796,
+      "z": 1.607
+     },
+     {
+      "week": 13,
+      "rows": 3094,
+      "points": 1202.473,
+      "z": 1.7943
+     },
+     {
+      "week": 14,
+      "rows": 3350,
+      "points": 1320.381,
+      "z": 1.552
+     },
+     {
+      "week": 15,
+      "rows": 3650,
+      "points": 1955.777,
+      "z": 2.1645
+     },
+     {
+      "week": 16,
+      "rows": 3949,
+      "points": 2660.91,
+      "z": 2.4986
+     },
+     {
+      "week": 17,
+      "rows": 4237,
+      "points": 3444.606,
+      "z": 2.6054
+     }
+    ],
+    "delivery_on_ros_sum_z": 2.6054,
+    "tie": true,
+    "final_rows": 4237,
+    "delivery_on_rows": 4237
+   },
+   "2022": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": -1.532,
+    "path": [
+     {
+      "week": 3,
+      "rows": 291,
+      "points": 9.578,
+      "z": 0.9474
+     },
+     {
+      "week": 4,
+      "rows": 569,
+      "points": -5.843,
+      "z": -0.1763
+     },
+     {
+      "week": 5,
+      "rows": 856,
+      "points": -18.726,
+      "z": -0.2725
+     },
+     {
+      "week": 6,
+      "rows": 1097,
+      "points": -91.823,
+      "z": -0.7586
+     },
+     {
+      "week": 7,
+      "rows": 1350,
+      "points": -170.124,
+      "z": -0.9345
+     },
+     {
+      "week": 8,
+      "rows": 1620,
+      "points": -419.247,
+      "z": -1.9227
+     },
+     {
+      "week": 9,
+      "rows": 1859,
+      "points": -474.145,
+      "z": -1.5283
+     },
+     {
+      "week": 10,
+      "rows": 2114,
+      "points": -716.229,
+      "z": -1.6327
+     },
+     {
+      "week": 11,
+      "rows": 2371,
+      "points": -691.974,
+      "z": -1.2629
+     },
+     {
+      "week": 12,
+      "rows": 2662,
+      "points": -1013.686,
+      "z": -1.3008
+     },
+     {
+      "week": 13,
+      "rows": 2927,
+      "points": -1345.773,
+      "z": -1.3875
+     },
+     {
+      "week": 14,
+      "rows": 3172,
+      "points": -1628.41,
+      "z": -1.4736
+     },
+     {
+      "week": 15,
+      "rows": 3474,
+      "points": -2211.172,
+      "z": -1.5452
+     },
+     {
+      "week": 16,
+      "rows": 3772,
+      "points": -2522.813,
+      "z": -1.5761
+     },
+     {
+      "week": 17,
+      "rows": 4051,
+      "points": -2759.133,
+      "z": -1.532
+     }
+    ],
+    "delivery_on_ros_sum_z": -1.532,
+    "tie": true,
+    "final_rows": 4051,
+    "delivery_on_rows": 4051
+   },
+   "2023": {
+    "fire_week": 8,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -3.3475,
+    "path": [
+     {
+      "week": 3,
+      "rows": 278,
+      "points": -7.102,
+      "z": -0.6245
+     },
+     {
+      "week": 4,
+      "rows": 562,
+      "points": 0.802,
+      "z": 0.0265
+     },
+     {
+      "week": 5,
+      "rows": 811,
+      "points": -14.04,
+      "z": -0.2756
+     },
+     {
+      "week": 6,
+      "rows": 1090,
+      "points": -91.853,
+      "z": -1.1363
+     },
+     {
+      "week": 7,
+      "rows": 1329,
+      "points": -250.402,
+      "z": -2.2313
+     },
+     {
+      "week": 8,
+      "rows": 1624,
+      "points": -537.37,
+      "z": -2.7618
+     },
+     {
+      "week": 9,
+      "rows": 1874,
+      "points": -555.098,
+      "z": -2.037
+     },
+     {
+      "week": 10,
+      "rows": 2124,
+      "points": -875.707,
+      "z": -2.4134
+     },
+     {
+      "week": 11,
+      "rows": 2384,
+      "points": -1308.714,
+      "z": -2.8265
+     },
+     {
+      "week": 12,
+      "rows": 2682,
+      "points": -1846.228,
+      "z": -3.1955
+     },
+     {
+      "week": 13,
+      "rows": 2910,
+      "points": -2515.779,
+      "z": -3.6715
+     },
+     {
+      "week": 14,
+      "rows": 3186,
+      "points": -2894.151,
+      "z": -3.4929
+     },
+     {
+      "week": 15,
+      "rows": 3470,
+      "points": -3008.508,
+      "z": -3.0448
+     },
+     {
+      "week": 16,
+      "rows": 3754,
+      "points": -3841.2,
+      "z": -3.2308
+     },
+     {
+      "week": 17,
+      "rows": 4037,
+      "points": -4556.42,
+      "z": -3.3475
+     }
+    ],
+    "delivery_on_ros_sum_z": -3.3475,
+    "tie": true,
+    "final_rows": 4037,
+    "delivery_on_rows": 4037
+   },
+   "2024": {
+    "fire_week": 15,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -2.3057,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 11.561,
+      "z": 0.8812
+     },
+     {
+      "week": 4,
+      "rows": 561,
+      "points": -3.467,
+      "z": -0.1039
+     },
+     {
+      "week": 5,
+      "rows": 807,
+      "points": -62.579,
+      "z": -1.051
+     },
+     {
+      "week": 6,
+      "rows": 1059,
+      "points": -126.592,
+      "z": -1.1069
+     },
+     {
+      "week": 7,
+      "rows": 1332,
+      "points": -68.301,
+      "z": -0.3722
+     },
+     {
+      "week": 8,
+      "rows": 1624,
+      "points": -327.041,
+      "z": -1.2972
+     },
+     {
+      "week": 9,
+      "rows": 1893,
+      "points": -622.295,
+      "z": -1.9765
+     },
+     {
+      "week": 10,
+      "rows": 2135,
+      "points": -531.618,
+      "z": -1.4104
+     },
+     {
+      "week": 11,
+      "rows": 2392,
+      "points": -780.927,
+      "z": -1.6275
+     },
+     {
+      "week": 12,
+      "rows": 2636,
+      "points": -918.8,
+      "z": -1.5561
+     },
+     {
+      "week": 13,
+      "rows": 2938,
+      "points": -1355.9,
+      "z": -1.7744
+     },
+     {
+      "week": 14,
+      "rows": 3169,
+      "points": -1615.022,
+      "z": -1.8931
+     },
+     {
+      "week": 15,
+      "rows": 3471,
+      "points": -2149.733,
+      "z": -2.039
+     },
+     {
+      "week": 16,
+      "rows": 3767,
+      "points": -2940.694,
+      "z": -2.3444
+     },
+     {
+      "week": 17,
+      "rows": 4049,
+      "points": -3532.063,
+      "z": -2.3057
+     }
+    ],
+    "delivery_on_ros_sum_z": -2.3057,
+    "tie": true,
+    "final_rows": 4049,
+    "delivery_on_rows": 4049
+   },
+   "2025": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": -0.7938,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 28.513,
+      "z": 2.2346
+     },
+     {
+      "week": 4,
+      "rows": 573,
+      "points": -4.875,
+      "z": -0.1228
+     },
+     {
+      "week": 5,
+      "rows": 825,
+      "points": -71.437,
+      "z": -0.9706
+     },
+     {
+      "week": 6,
+      "rows": 1099,
+      "points": 1.14,
+      "z": 0.0105
+     },
+     {
+      "week": 7,
+      "rows": 1376,
+      "points": -105.161,
+      "z": -0.7065
+     },
+     {
+      "week": 8,
+      "rows": 1613,
+      "points": -253.478,
+      "z": -1.2323
+     },
+     {
+      "week": 9,
+      "rows": 1880,
+      "points": -384.814,
+      "z": -1.5521
+     },
+     {
+      "week": 10,
+      "rows": 2145,
+      "points": -443.097,
+      "z": -1.3293
+     },
+     {
+      "week": 11,
+      "rows": 2435,
+      "points": -317.634,
+      "z": -0.8773
+     },
+     {
+      "week": 12,
+      "rows": 2698,
+      "points": -161.741,
+      "z": -0.3457
+     },
+     {
+      "week": 13,
+      "rows": 3008,
+      "points": -142.105,
+      "z": -0.2582
+     },
+     {
+      "week": 14,
+      "rows": 3271,
+      "points": -376.091,
+      "z": -0.5593
+     },
+     {
+      "week": 15,
+      "rows": 3583,
+      "points": -694.231,
+      "z": -0.7492
+     },
+     {
+      "week": 16,
+      "rows": 3881,
+      "points": -1729.449,
+      "z": -1.4048
+     },
+     {
+      "week": 17,
+      "rows": 4178,
+      "points": -1091.311,
+      "z": -0.7938
+     }
+    ],
+    "delivery_on_ros_sum_z": -0.7938,
+    "tie": true,
+    "final_rows": 4178,
+    "delivery_on_rows": 4178
+   },
+   "2026": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 10,
+    "final_z": -0.3001,
+    "path": [
+     {
+      "week": 3,
+      "rows": 292,
+      "points": 6.005,
+      "z": 0.514
+     },
+     {
+      "week": 4,
+      "rows": 591,
+      "points": -32.484,
+      "z": -1.0196
+     },
+     {
+      "week": 5,
+      "rows": 871,
+      "points": -108.16,
+      "z": -1.8828
+     },
+     {
+      "week": 6,
+      "rows": 1136,
+      "points": -87.812,
+      "z": -0.8334
+     },
+     {
+      "week": 7,
+      "rows": 1406,
+      "points": -176.528,
+      "z": -1.2817
+     },
+     {
+      "week": 8,
+      "rows": 1677,
+      "points": -186.917,
+      "z": -0.9609
+     },
+     {
+      "week": 9,
+      "rows": 1971,
+      "points": -65.825,
+      "z": -0.2443
+     },
+     {
+      "week": 10,
+      "rows": 2236,
+      "points": -291.822,
+      "z": -0.7342
+     },
+     {
+      "week": 11,
+      "rows": 2485,
+      "points": -418.8,
+      "z": -0.8304
+     },
+     {
+      "week": 12,
+      "rows": 2795,
+      "points": -181.328,
+      "z": -0.3001
+     }
+    ],
+    "delivery_on_ros_sum_z": -0.3001,
+    "tie": true,
+    "final_rows": 2795,
+    "delivery_on_rows": 2795
+   }
+  },
+  "expected": {
+   "fires": [
+    "2023",
+    "2024"
+   ],
+   "no_fire": [
+    "2021",
+    "2025",
+    "2026"
+   ],
+   "reported": [
+    "2022"
+   ]
+  },
+  "expected_met": true
+ },
+ "weekly_monitor_served": {
+  "rule": {
+   "kind": "monitor",
+   "min_weeks": 6,
+   "z": "protocol.SEASON_BLOCK_Z",
+   "rows": "all"
+  },
+  "cluster": "target team-game",
+  "seasons": {
+   "2021": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 8.2316,
+    "path": [
+     {
+      "week": 3,
+      "rows": 318,
+      "points": 13.267,
+      "z": 1.805
+     },
+     {
+      "week": 4,
+      "rows": 926,
+      "points": 40.496,
+      "z": 2.2456
+     },
+     {
+      "week": 5,
+      "rows": 1831,
+      "points": 56.656,
+      "z": 1.4793
+     },
+     {
+      "week": 6,
+      "rows": 2893,
+      "points": 72.562,
+      "z": 1.1647
+     },
+     {
+      "week": 7,
+      "rows": 4081,
+      "points": 97.023,
+      "z": 1.1261
+     },
+     {
+      "week": 8,
+      "rows": 5700,
+      "points": 232.479,
+      "z": 2.1638
+     },
+     {
+      "week": 9,
+      "rows": 7446,
+      "points": 426.45,
+      "z": 3.1778
+     },
+     {
+      "week": 10,
+      "rows": 9446,
+      "points": 737.105,
+      "z": 4.3401
+     },
+     {
+      "week": 11,
+      "rows": 11816,
+      "points": 1021.794,
+      "z": 4.9853
+     },
+     {
+      "week": 12,
+      "rows": 14466,
+      "points": 1372.435,
+      "z": 5.6538
+     },
+     {
+      "week": 13,
+      "rows": 17179,
+      "points": 1779.988,
+      "z": 6.1931
+     },
+     {
+      "week": 14,
+      "rows": 20080,
+      "points": 1946.03,
+      "z": 5.8259
+     },
+     {
+      "week": 15,
+      "rows": 23730,
+      "points": 2687.605,
+      "z": 7.2682
+     },
+     {
+      "week": 16,
+      "rows": 27679,
+      "points": 3398.883,
+      "z": 8.0838
+     },
+     {
+      "week": 17,
+      "rows": 31916,
+      "points": 3999.272,
+      "z": 8.2316
+     }
+    ],
+    "delivery_on_weekly_z": 8.2316
+   },
+   "2022": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 2.709,
+    "path": [
+     {
+      "week": 3,
+      "rows": 291,
+      "points": 9.578,
+      "z": 0.9474
+     },
+     {
+      "week": 4,
+      "rows": 860,
+      "points": 6.141,
+      "z": 0.2272
+     },
+     {
+      "week": 5,
+      "rows": 1716,
+      "points": 63.904,
+      "z": 1.3365
+     },
+     {
+      "week": 6,
+      "rows": 2709,
+      "points": 123.318,
+      "z": 1.8249
+     },
+     {
+      "week": 7,
+      "rows": 3908,
+      "points": 121.922,
+      "z": 1.2427
+     },
+     {
+      "week": 8,
+      "rows": 5431,
+      "points": 86.602,
+      "z": 0.7195
+     },
+     {
+      "week": 9,
+      "rows": 6981,
+      "points": 211.718,
+      "z": 1.3278
+     },
+     {
+      "week": 10,
+      "rows": 8844,
+      "points": 238.867,
+      "z": 1.2907
+     },
+     {
+      "week": 11,
+      "rows": 10923,
+      "points": 394.317,
+      "z": 1.7255
+     },
+     {
+      "week": 12,
+      "rows": 13585,
+      "points": 417.452,
+      "z": 1.5026
+     },
+     {
+      "week": 13,
+      "rows": 16340,
+      "points": 497.378,
+      "z": 1.5594
+     },
+     {
+      "week": 14,
+      "rows": 18913,
+      "points": 780.646,
+      "z": 2.1463
+     },
+     {
+      "week": 15,
+      "rows": 22387,
+      "points": 780.05,
+      "z": 1.8132
+     },
+     {
+      "week": 16,
+      "rows": 26159,
+      "points": 1008.955,
+      "z": 2.0809
+     },
+     {
+      "week": 17,
+      "rows": 29956,
+      "points": 1468.603,
+      "z": 2.709
+     }
+    ],
+    "delivery_on_weekly_z": 2.709
+   },
+   "2023": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 2.543,
+    "path": [
+     {
+      "week": 3,
+      "rows": 278,
+      "points": -7.102,
+      "z": -0.6245
+     },
+     {
+      "week": 4,
+      "rows": 840,
+      "points": 31.332,
+      "z": 0.9981
+     },
+     {
+      "week": 5,
+      "rows": 1581,
+      "points": 55.896,
+      "z": 1.3486
+     },
+     {
+      "week": 6,
+      "rows": 2621,
+      "points": 86.386,
+      "z": 1.3572
+     },
+     {
+      "week": 7,
+      "rows": 3748,
+      "points": 38.235,
+      "z": 0.463
+     },
+     {
+      "week": 8,
+      "rows": 5372,
+      "points": -82.416,
+      "z": -0.6814
+     },
+     {
+      "week": 9,
+      "rows": 7026,
+      "points": -5.956,
+      "z": -0.0386
+     },
+     {
+      "week": 10,
+      "rows": 8883,
+      "points": -31.484,
+      "z": -0.1614
+     },
+     {
+      "week": 11,
+      "rows": 10981,
+      "points": 61.004,
+      "z": 0.2645
+     },
+     {
+      "week": 12,
+      "rows": 13663,
+      "points": 41.132,
+      "z": 0.1463
+     },
+     {
+      "week": 13,
+      "rows": 16014,
+      "points": 36.253,
+      "z": 0.1138
+     },
+     {
+      "week": 14,
+      "rows": 19010,
+      "points": 248.938,
+      "z": 0.6635
+     },
+     {
+      "week": 15,
+      "rows": 22480,
+      "points": 822.229,
+      "z": 1.9376
+     },
+     {
+      "week": 16,
+      "rows": 26234,
+      "points": 969.021,
+      "z": 1.9998
+     },
+     {
+      "week": 17,
+      "rows": 30271,
+      "points": 1390.095,
+      "z": 2.543
+     }
+    ],
+    "delivery_on_weekly_z": 2.543
+   },
+   "2024": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 1.3816,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 11.561,
+      "z": 0.8812
+     },
+     {
+      "week": 4,
+      "rows": 845,
+      "points": 21.397,
+      "z": 0.792
+     },
+     {
+      "week": 5,
+      "rows": 1582,
+      "points": 3.757,
+      "z": 0.0882
+     },
+     {
+      "week": 6,
+      "rows": 2540,
+      "points": 31.003,
+      "z": 0.5281
+     },
+     {
+      "week": 7,
+      "rows": 3796,
+      "points": 158.667,
+      "z": 1.819
+     },
+     {
+      "week": 8,
+      "rows": 5420,
+      "points": 86.172,
+      "z": 0.8148
+     },
+     {
+      "week": 9,
+      "rows": 7223,
+      "points": 89.469,
+      "z": 0.7154
+     },
+     {
+      "week": 10,
+      "rows": 9101,
+      "points": 311.774,
+      "z": 1.8969
+     },
+     {
+      "week": 11,
+      "rows": 11215,
+      "points": 368.83,
+      "z": 1.7621
+     },
+     {
+      "week": 12,
+      "rows": 13358,
+      "points": 469.384,
+      "z": 1.9657
+     },
+     {
+      "week": 13,
+      "rows": 16296,
+      "points": 449.279,
+      "z": 1.6228
+     },
+     {
+      "week": 14,
+      "rows": 18860,
+      "points": 401.55,
+      "z": 1.3001
+     },
+     {
+      "week": 15,
+      "rows": 22331,
+      "points": 582.987,
+      "z": 1.5845
+     },
+     {
+      "week": 16,
+      "rows": 26098,
+      "points": 442.685,
+      "z": 1.028
+     },
+     {
+      "week": 17,
+      "rows": 30147,
+      "points": 707.574,
+      "z": 1.3816
+     }
+    ],
+    "delivery_on_weekly_z": 1.3816
+   },
+   "2025": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 5.4056,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 28.513,
+      "z": 2.2346
+     },
+     {
+      "week": 4,
+      "rows": 857,
+      "points": 41.707,
+      "z": 1.3534
+     },
+     {
+      "week": 5,
+      "rows": 1610,
+      "points": 16.311,
+      "z": 0.3624
+     },
+     {
+      "week": 6,
+      "rows": 2652,
+      "points": 114.118,
+      "z": 1.8486
+     },
+     {
+      "week": 7,
+      "rows": 3951,
+      "points": 198.654,
+      "z": 2.3898
+     },
+     {
+      "week": 8,
+      "rows": 5294,
+      "points": 170.421,
+      "z": 1.5751
+     },
+     {
+      "week": 9,
+      "rows": 6959,
+      "points": 213.626,
+      "z": 1.6696
+     },
+     {
+      "week": 10,
+      "rows": 8838,
+      "points": 414.674,
+      "z": 2.6092
+     },
+     {
+      "week": 11,
+      "rows": 11132,
+      "points": 740.112,
+      "z": 3.8584
+     },
+     {
+      "week": 12,
+      "rows": 13496,
+      "points": 1077.635,
+      "z": 4.9267
+     },
+     {
+      "week": 13,
+      "rows": 16504,
+      "points": 1371.654,
+      "z": 5.2685
+     },
+     {
+      "week": 14,
+      "rows": 19383,
+      "points": 1621.181,
+      "z": 5.171
+     },
+     {
+      "week": 15,
+      "rows": 22966,
+      "points": 1791.206,
+      "z": 4.8778
+     },
+     {
+      "week": 16,
+      "rows": 26847,
+      "points": 1789.656,
+      "z": 4.0339
+     },
+     {
+      "week": 17,
+      "rows": 31025,
+      "points": 2803.553,
+      "z": 5.4056
+     }
+    ],
+    "delivery_on_weekly_z": 5.4055
+   },
+   "2026": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 10,
+    "final_z": 2.9625,
+    "path": [
+     {
+      "week": 3,
+      "rows": 292,
+      "points": 6.005,
+      "z": 0.514
+     },
+     {
+      "week": 4,
+      "rows": 883,
+      "points": 7.009,
+      "z": 0.2686
+     },
+     {
+      "week": 5,
+      "rows": 1719,
+      "points": 17.811,
+      "z": 0.4031
+     },
+     {
+      "week": 6,
+      "rows": 2756,
+      "points": 105.192,
+      "z": 1.7434
+     },
+     {
+      "week": 7,
+      "rows": 4000,
+      "points": 137.121,
+      "z": 1.7474
+     },
+     {
+      "week": 8,
+      "rows": 5494,
+      "points": 181.823,
+      "z": 1.704
+     },
+     {
+      "week": 9,
+      "rows": 7358,
+      "points": 337.375,
+      "z": 2.3939
+     },
+     {
+      "week": 10,
+      "rows": 9321,
+      "points": 396.987,
+      "z": 2.2314
+     },
+     {
+      "week": 11,
+      "rows": 11329,
+      "points": 465.924,
+      "z": 2.273
+     },
+     {
+      "week": 12,
+      "rows": 14124,
+      "points": 721.173,
+      "z": 2.9625
+     }
+    ],
+    "delivery_on_weekly_z": 2.9625
+   }
+  }
+ },
+ "ros_sum_team_game_cluster": {
+  "rule": {
+   "kind": "monitor",
+   "measure": "ros_sum",
+   "min_weeks": 6,
+   "z": "protocol.SEASON_BLOCK_Z",
+   "rows": "all"
+  },
+  "cluster": "origin team-game",
+  "seasons": {
+   "2021": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 15,
+    "final_z": 6.2452,
+    "path": [
+     {
+      "week": 3,
+      "rows": 318,
+      "points": 13.267,
+      "z": 1.805
+     },
+     {
+      "week": 4,
+      "rows": 608,
+      "points": 40.372,
+      "z": 2.2269
+     },
+     {
+      "week": 5,
+      "rows": 905,
+      "points": -44.702,
+      "z": -1.1994
+     },
+     {
+      "week": 6,
+      "rows": 1169,
+      "points": -157.21,
+      "z": -2.5188
+     },
+     {
+      "week": 7,
+      "rows": 1416,
+      "points": -156.508,
+      "z": -1.9064
+     },
+     {
+      "week": 8,
+      "rows": 1710,
+      "points": -174.603,
+      "z": -1.5868
+     },
+     {
+      "week": 9,
+      "rows": 1974,
+      "points": -35.445,
+      "z": -0.2473
+     },
+     {
+      "week": 10,
+      "rows": 2247,
+      "points": 318.437,
+      "z": 1.7803
+     },
+     {
+      "week": 11,
+      "rows": 2532,
+      "points": 512.273,
+      "z": 2.2777
+     },
+     {
+      "week": 12,
+      "rows": 2824,
+      "points": 857.796,
+      "z": 3.2148
+     },
+     {
+      "week": 13,
+      "rows": 3094,
+      "points": 1202.473,
+      "z": 3.8927
+     },
+     {
+      "week": 14,
+      "rows": 3350,
+      "points": 1320.381,
+      "z": 3.6531
+     },
+     {
+      "week": 15,
+      "rows": 3650,
+      "points": 1955.777,
+      "z": 4.8289
+     },
+     {
+      "week": 16,
+      "rows": 3949,
+      "points": 2660.91,
+      "z": 5.8235
+     },
+     {
+      "week": 17,
+      "rows": 4237,
+      "points": 3444.606,
+      "z": 6.2452
+     }
+    ],
+    "primary_final_z": 2.6054,
+    "primary_fire_week": null
+   },
+   "2022": {
+    "fire_week": 8,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -4.0034,
+    "path": [
+     {
+      "week": 3,
+      "rows": 291,
+      "points": 9.578,
+      "z": 0.9474
+     },
+     {
+      "week": 4,
+      "rows": 569,
+      "points": -5.843,
+      "z": -0.1999
+     },
+     {
+      "week": 5,
+      "rows": 856,
+      "points": -18.726,
+      "z": -0.3707
+     },
+     {
+      "week": 6,
+      "rows": 1097,
+      "points": -91.823,
+      "z": -1.1788
+     },
+     {
+      "week": 7,
+      "rows": 1350,
+      "points": -170.124,
+      "z": -1.5399
+     },
+     {
+      "week": 8,
+      "rows": 1620,
+      "points": -419.247,
+      "z": -3.2944
+     },
+     {
+      "week": 9,
+      "rows": 1859,
+      "points": -474.145,
+      "z": -2.6948
+     },
+     {
+      "week": 10,
+      "rows": 2114,
+      "points": -716.229,
+      "z": -3.1636
+     },
+     {
+      "week": 11,
+      "rows": 2371,
+      "points": -691.974,
+      "z": -2.5494
+     },
+     {
+      "week": 12,
+      "rows": 2662,
+      "points": -1013.686,
+      "z": -2.8582
+     },
+     {
+      "week": 13,
+      "rows": 2927,
+      "points": -1345.773,
+      "z": -3.2198
+     },
+     {
+      "week": 14,
+      "rows": 3172,
+      "points": -1628.41,
+      "z": -3.3735
+     },
+     {
+      "week": 15,
+      "rows": 3474,
+      "points": -2211.172,
+      "z": -3.8198
+     },
+     {
+      "week": 16,
+      "rows": 3772,
+      "points": -2522.813,
+      "z": -4.0106
+     },
+     {
+      "week": 17,
+      "rows": 4051,
+      "points": -2759.133,
+      "z": -4.0034
+     }
+    ],
+    "primary_final_z": -1.532,
+    "primary_fire_week": null
+   },
+   "2023": {
+    "fire_week": 8,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -7.5656,
+    "path": [
+     {
+      "week": 3,
+      "rows": 278,
+      "points": -7.102,
+      "z": -0.6245
+     },
+     {
+      "week": 4,
+      "rows": 562,
+      "points": 0.802,
+      "z": 0.0308
+     },
+     {
+      "week": 5,
+      "rows": 811,
+      "points": -14.04,
+      "z": -0.3496
+     },
+     {
+      "week": 6,
+      "rows": 1090,
+      "points": -91.853,
+      "z": -1.6327
+     },
+     {
+      "week": 7,
+      "rows": 1329,
+      "points": -250.402,
+      "z": -3.178
+     },
+     {
+      "week": 8,
+      "rows": 1624,
+      "points": -537.37,
+      "z": -4.7334
+     },
+     {
+      "week": 9,
+      "rows": 1874,
+      "points": -555.098,
+      "z": -3.7656
+     },
+     {
+      "week": 10,
+      "rows": 2124,
+      "points": -875.707,
+      "z": -4.6753
+     },
+     {
+      "week": 11,
+      "rows": 2384,
+      "points": -1308.714,
+      "z": -5.4772
+     },
+     {
+      "week": 12,
+      "rows": 2682,
+      "points": -1846.228,
+      "z": -6.2309
+     },
+     {
+      "week": 13,
+      "rows": 2910,
+      "points": -2515.779,
+      "z": -7.4024
+     },
+     {
+      "week": 14,
+      "rows": 3186,
+      "points": -2894.151,
+      "z": -7.2354
+     },
+     {
+      "week": 15,
+      "rows": 3470,
+      "points": -3008.508,
+      "z": -6.3926
+     },
+     {
+      "week": 16,
+      "rows": 3754,
+      "points": -3841.2,
+      "z": -7.1025
+     },
+     {
+      "week": 17,
+      "rows": 4037,
+      "points": -4556.42,
+      "z": -7.5656
+     }
+    ],
+    "primary_final_z": -3.3475,
+    "primary_fire_week": 8
+   },
+   "2024": {
+    "fire_week": 8,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -5.6034,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 11.561,
+      "z": 0.8812
+     },
+     {
+      "week": 4,
+      "rows": 561,
+      "points": -3.467,
+      "z": -0.1242
+     },
+     {
+      "week": 5,
+      "rows": 807,
+      "points": -62.579,
+      "z": -1.3013
+     },
+     {
+      "week": 6,
+      "rows": 1059,
+      "points": -126.592,
+      "z": -1.6766
+     },
+     {
+      "week": 7,
+      "rows": 1332,
+      "points": -68.301,
+      "z": -0.6212
+     },
+     {
+      "week": 8,
+      "rows": 1624,
+      "points": -327.041,
+      "z": -2.2945
+     },
+     {
+      "week": 9,
+      "rows": 1893,
+      "points": -622.295,
+      "z": -3.6789
+     },
+     {
+      "week": 10,
+      "rows": 2135,
+      "points": -531.618,
+      "z": -2.7052
+     },
+     {
+      "week": 11,
+      "rows": 2392,
+      "points": -780.927,
+      "z": -3.1385
+     },
+     {
+      "week": 12,
+      "rows": 2636,
+      "points": -918.8,
+      "z": -3.2268
+     },
+     {
+      "week": 13,
+      "rows": 2938,
+      "points": -1355.9,
+      "z": -3.8611
+     },
+     {
+      "week": 14,
+      "rows": 3169,
+      "points": -1615.022,
+      "z": -4.1813
+     },
+     {
+      "week": 15,
+      "rows": 3471,
+      "points": -2149.733,
+      "z": -4.698
+     },
+     {
+      "week": 16,
+      "rows": 3767,
+      "points": -2940.694,
+      "z": -5.4897
+     },
+     {
+      "week": 17,
+      "rows": 4049,
+      "points": -3532.063,
+      "z": -5.6034
+     }
+    ],
+    "primary_final_z": -2.3057,
+    "primary_fire_week": 15
+   },
+   "2025": {
+    "fire_week": 8,
+    "state": "flag",
+    "weeks_graded": 15,
+    "final_z": -1.9276,
+    "path": [
+     {
+      "week": 3,
+      "rows": 284,
+      "points": 28.513,
+      "z": 2.2346
+     },
+     {
+      "week": 4,
+      "rows": 573,
+      "points": -4.875,
+      "z": -0.1489
+     },
+     {
+      "week": 5,
+      "rows": 825,
+      "points": -71.437,
+      "z": -1.3677
+     },
+     {
+      "week": 6,
+      "rows": 1099,
+      "points": 1.14,
+      "z": 0.0152
+     },
+     {
+      "week": 7,
+      "rows": 1376,
+      "points": -105.161,
+      "z": -1.091
+     },
+     {
+      "week": 8,
+      "rows": 1613,
+      "points": -253.478,
+      "z": -2.1583
+     },
+     {
+      "week": 9,
+      "rows": 1880,
+      "points": -384.814,
+      "z": -2.7998
+     },
+     {
+      "week": 10,
+      "rows": 2145,
+      "points": -443.097,
+      "z": -2.4477
+     },
+     {
+      "week": 11,
+      "rows": 2435,
+      "points": -317.634,
+      "z": -1.5514
+     },
+     {
+      "week": 12,
+      "rows": 2698,
+      "points": -161.741,
+      "z": -0.6657
+     },
+     {
+      "week": 13,
+      "rows": 3008,
+      "points": -142.105,
+      "z": -0.5076
+     },
+     {
+      "week": 14,
+      "rows": 3271,
+      "points": -376.091,
+      "z": -1.1201
+     },
+     {
+      "week": 15,
+      "rows": 3583,
+      "points": -694.231,
+      "z": -1.6691
+     },
+     {
+      "week": 16,
+      "rows": 3881,
+      "points": -1729.449,
+      "z": -3.3579
+     },
+     {
+      "week": 17,
+      "rows": 4178,
+      "points": -1091.311,
+      "z": -1.9276
+     }
+    ],
+    "primary_final_z": -0.7938,
+    "primary_fire_week": null
+   },
+   "2026": {
+    "fire_week": null,
+    "state": "watch",
+    "weeks_graded": 10,
+    "final_z": -0.6272,
+    "path": [
+     {
+      "week": 3,
+      "rows": 292,
+      "points": 6.005,
+      "z": 0.514
+     },
+     {
+      "week": 4,
+      "rows": 591,
+      "points": -32.484,
+      "z": -1.179
+     },
+     {
+      "week": 5,
+      "rows": 871,
+      "points": -108.16,
+      "z": -2.5058
+     },
+     {
+      "week": 6,
+      "rows": 1136,
+      "points": -87.812,
+      "z": -1.3041
+     },
+     {
+      "week": 7,
+      "rows": 1406,
+      "points": -176.528,
+      "z": -2.0217
+     },
+     {
+      "week": 8,
+      "rows": 1677,
+      "points": -186.917,
+      "z": -1.7208
+     },
+     {
+      "week": 9,
+      "rows": 1971,
+      "points": -65.825,
+      "z": -0.4686
+     },
+     {
+      "week": 10,
+      "rows": 2236,
+      "points": -291.822,
+      "z": -1.4718
+     },
+     {
+      "week": 11,
+      "rows": 2485,
+      "points": -418.8,
+      "z": -1.7274
+     },
+     {
+      "week": 12,
+      "rows": 2795,
+      "points": -181.328,
+      "z": -0.6272
+     }
+    ],
+    "primary_final_z": -0.3001,
+    "primary_fire_week": null
+   }
+  },
+  "same_seasons_fire_as_primary": false
+ }
+}
