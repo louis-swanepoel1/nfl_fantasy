@@ -1758,6 +1758,30 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, "a free agent showed his delivered rest of season and the smoke test passed")
         self.assertIn("his row's if-plays number", out.stderr)
 
+    def drop_cost_board(self) -> tuple[dict, dict]:
+        """The fixture board with its first non-spare drop candidate costing 1.2 a week from next week (cost_wk,
+        cost_from: what my best lineup loses a week without him, waivers.DropCost)."""
+        b, _ = self.ros_board()
+        d = next(d for d in b["waivers"]["drop_candidates"] if not d.get("spare"))
+        d.update(cost_wk=1.2, cost_from=int(b["week"]) + 1)
+        return b, {"name": d["name"], "week": int(b["week"]) + 1}
+
+    def test_drop_cost_reads_as_a_cost(self):
+        """A drop's cost reads as a cost (one_source_followup W3; owner, 28 Dec 2026): "costs 1.2 a week from Week N",
+        never "1.2/wk from WN" beside his row's rest of season, which reads like a value."""
+        b, t = self.drop_cost_board()
+        same = [{"q": "drop cost", "value": f"costs 1.2 a week from Week {t['week']}", "not": [f"1.2/wk from W{t['week']}"],
+                 "where": [["waivers", f'#waivers .item[data-drop="{t["name"]}"] .meta']]}]
+        self.render(b, "drop cost worded as a cost", {"same": same})
+
+    def test_drop_cost_reads_as_a_cost_break(self):
+        """Deliberate break: the old label ("1.2/wk from W14") fails the smoke test."""
+        b, _ = self.drop_cost_board()
+        out = self.run_smoke(b, "drop cost, old label", page=lambda h: h.replace(
+            "dropCost(d, b.week) :", "`${n1(d.cost_wk)}/wk from W${d.cost_from}` :"))
+        self.assertNotEqual(out.returncode, 0, "a drop's cost printed as N/wk from WN and the smoke test passed")
+        self.assertIn("prints his cost as a value", out.stderr)
+
     def test_opponent_kicked_off_since_the_build_comes_off_his_total(self):
         """One rule for both sides (week timing D2): an opponent starter still to play at the build whose game has
         kicked off since comes off his total (his row number, never kept as projection) and leaves the "Them:" mark,

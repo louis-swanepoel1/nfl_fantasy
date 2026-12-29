@@ -2061,6 +2061,8 @@ try {
       }
       if (wv) {
         const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
+        // A drop's cost reads as a cost (one_source_followup W3): "costs 1.2 a week from Week 16", never "1.2/wk from W16".
+        for (const [nm, txt] of items) if (/\d\/wk from W\d/.test(txt)) fail.push(`${scheme}/waivers: drop candidate ${nm} prints his cost as a value: "${txt.slice(0, 100)}"`);
         for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
       }
       // Free agents (one_source_followup W1-W2; owner, 28 Dec 2026: "Is should be pulled from one source"): every

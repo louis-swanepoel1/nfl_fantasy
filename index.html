@@ -2408,6 +2408,10 @@ const fromWk = x => isNum(x && x.value_from) && isNum(x.value_from_week) ? `Wk $
 let ROS_P = {};
 // A free-agent row reads its own twin the same way: rosOf(x, "ros") is x.ros_if_plays ?? x.ros (waivers shown_ros).
 const rosOf = (r, k = "value") => r ? (r[k + "_if_plays"] ?? r[k]) : undefined;
+// A drop candidate's cost reads as a cost, never as a value (one_source_followup W3; owner, 28 Dec 2026): what my
+// best lineup loses a week without him (waivers.DropCost: cost_wk from cost_from), "costs 1.2 a week from Week 16";
+// no week clause when it starts this week.
+const dropCost = (d, week) => `costs ${n1(d.cost_wk)} a week${isNum(d.cost_from) && +d.cost_from !== +week ? ` from Week ${d.cost_from}` : ""}`;
 const rosWk = (id, fb, k = "value") => { const v = rosOf((ROS_P[String(id)] || {}).ros, k); return isNum(v) ? +v : fb; };
 const spareIds = w => new Set(((w && w.drop_candidates) || []).filter(d => d && d.spare).map(d => String(d.player_id)));
 const weekOnly = s => !!s.this_week_only || !(isNum(s.gain_ros) && s.gain_ros > 0.05);
@@ -2793,11 +2797,11 @@ function renderWaivers(w, b) {
       <div class="meta">${esc(d.note || "")}</div></div>`).join("")) : "";
 
   const dc = w.drop_candidates || [];
-  // One week label a row (review L5): after his game, "0.1/wk from W14" already says the week; no "Wk 14 8.6" too.
+  // One week label a row (review L5): after his game, "costs 0.1 a week from Week 14" already says the week; no "Wk 14 8.6" too.
   // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
   const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : d.spare ? "spare" : `${n1(rosWk(d.player_id, d.ros))}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? dropCost(d, b.week) : d.spare ? "spare" : `${n1(rosWk(d.player_id, d.ros))}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
