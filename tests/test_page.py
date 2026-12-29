@@ -341,7 +341,7 @@ class Page(unittest.TestCase):
         status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
         flag the build would write. stamp=False keeps the fixture's own flags (the page must read them).
         board.score always (stamp or not; a board without the field stays without): my side recomputed from the edited rows by the build's own function
-        (team_score.board_score), the opponent's kept."""
+        (team_score.board_score), the opponent's keys kept as the fixture wrote them."""
         if isinstance(board, dict):
             if stamp:
                 from model import stamp_in_doubt
@@ -349,8 +349,9 @@ class Page(unittest.TestCase):
             sc = board.get("score")
             if isinstance(sc, dict):
                 import team_score
-                board["score"] = team_score.board_score(
-                    board, (sc["them"], sc.get("left_them") or []) if sc.get("them") is not None else None)
+                mine = team_score.board_score(board)
+                theirs = {k: sc[k] for k in ("them", "left_them", "rows_them", "played_them") if k in sc}
+                board["score"] = {**mine, **theirs, "final": not mine["left_me"] and not sc.get("left_them")}
         return board
 
     def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
@@ -1688,6 +1689,20 @@ class Page(unittest.TestCase):
                 {"q": "a player in doubt, this week", "value": "13.8*", "not": ["11.3"],
                  "where": [["week", f'#compare [data-pid="{golf["id"]}"] summary'], ["js", half]]}]
         self.render(b, "one source, every view", {"same": same})
+
+    def test_opponent_kicked_off_since_the_build_comes_off_his_total(self):
+        """One rule for both sides (week timing D2): an opponent starter still to play at the build whose game has
+        kicked off since comes off his total (his row number, never kept as projection) and leaves the "Them:" mark,
+        in This week's hero and in the Wrap alike, by the same page code as my side (board.score.rows_them)."""
+        b, t = self.team_score_board()
+        now = datetime.now(timezone.utc)
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b["generated_at"] = z(now - timedelta(hours=2))
+        b["score"]["rows_them"] = [{"name": "Smith", "kickoff": z(now - timedelta(hours=1)), "pts": 12.3},
+                                   {"name": "Jones", "kickoff": z(now + timedelta(days=1)), "pts": 9.0}]
+        t = {**t, "them": f"{b['score']['them'] - 12.3:.1f}", "markThem": "Jones to play",
+             "where": [["week", "#matchup"], ["wrap", "#wrap .wv-lede"]]}
+        self.render(b, "team score, opponent kicked off since the build", {"teamScore": t})
 
     def test_no_board_score_prints_no_total(self):
         """A board built before board.score (another team's kept last-good board): no team total anywhere, no

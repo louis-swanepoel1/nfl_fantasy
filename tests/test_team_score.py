@@ -74,7 +74,7 @@ class TeamScore(unittest.TestCase):
     def test_all_played_is_points_scored(self):
         b = board([pl("1", "Ace Alpha", 12.3, played=True, actual=40.26),
                    pl("2", "Bo Bravo", 30.0, played=True, actual=38.48)])
-        s = TS.board_score(b, them=(78.74, []))
+        s = TS.board_score(b, them=TS.side([TS.entry(played=True, pts=78.74)]))
         self.assertTrue(s["final"])
         self.assertEqual(s["me"], round(40.26 + 38.48, 1))
         self.assertEqual(s["me"], 78.7)
@@ -83,7 +83,7 @@ class TeamScore(unittest.TestCase):
 
     def test_opponent_left_keeps_it_open(self):
         b = board([pl("1", "Ace Alpha", 12.3, played=True, actual=10.0)])
-        s = TS.board_score(b, them=(55.56, ["Smith"]))
+        s = TS.board_score(b, them=TS.side([TS.entry(played=False, pts=55.56, name="Smith", kickoff=LATER)]))
         self.assertFalse(s["final"])
         self.assertEqual(s["them"], 55.6)
         self.assertEqual(s["left_them"], ["Smith"])
@@ -132,9 +132,61 @@ class TeamScore(unittest.TestCase):
                   "11": {"healthy": 18.0, "p_play": 0.5, "value": 9.04},
                   "12": {"healthy": 9.0, "p_play": 1.0, "value": 9.0}}
         kickoffs = {"DET": NOW - timedelta(hours=1), "ATL": NOW + timedelta(hours=3)}
-        total, left = TS.opponent_side(["10", "11", "12", "13", "0"], {"10": 12.36}, values, sp, kickoffs, NOW)
-        self.assertEqual(total, round(12.4 + 9.0, 1))
-        self.assertEqual(left, ["Robinson", "Number"])
+        s = TS.opponent_side(["10", "11", "12", "13", "0"], {"10": 12.36}, values, sp, kickoffs, NOW)
+        self.assertEqual(s["score"], round(12.4 + 9.0, 1))
+        self.assertEqual([r["name"] for r in s["rows"]], ["Robinson", "Number"])
+        ko = iso(NOW + timedelta(hours=3))
+        self.assertEqual(s["rows"], [{"name": "Robinson", "kickoff": ko, "pts": 9.0},
+                                     {"name": "Number", "kickoff": ko, "pts": 0.0}])
+        self.assertEqual(s["played"], 1)
+
+    def test_rows_to_play_carry_name_kickoff_and_row_number(self):
+        """board.score.rows_me / rows_them: each starter still to play at the build with his kickoff (UTC ISO) and
+        the 1-decimal row number counted, so the page can take him off once his game kicks off (week timing D2);
+        left_me / left_them are those rows' names. A bye or an empty spot is in neither."""
+        b = board([pl("1", "Ace Alpha", 12.34), pl("2", "Bo Bravo", 8.0, played=True, actual=3.0),
+                   pl("3", "Quest Foxtrot", 6.0, slot=11.04)])
+        b["players"].append({**pl("4", "Bye Guy", 0.0), "bye": True, "kickoff_utc": None})
+        b["lineup"].append({"slot": "TE", "player_id": "4"})
+        s = TS.board_score(b, them=TS.side([TS.entry(played=False, pts=7.25, name="Smith", kickoff=LATER),
+                                            TS.entry(played=True, pts=4.0, name="Jones", kickoff=PAST)]))
+        self.assertEqual(s["rows_me"], [{"name": "Alpha", "kickoff": LATER, "pts": 12.3},
+                                        {"name": "Foxtrot", "kickoff": LATER, "pts": 11.0}])
+        self.assertEqual(s["left_me"], [r["name"] for r in s["rows_me"]])
+        self.assertEqual(s["rows_them"], [{"name": "Smith", "kickoff": LATER, "pts": 7.3}])
+        self.assertEqual(s["left_them"], ["Smith"])
+        self.assertEqual((s["played_me"], s["played_them"]), (1, 1))
+        self.assertEqual((s["me"], s["them"]), (26.3, 11.3))
+
+    def test_my_row_kickoff_falls_back_to_the_clock(self):
+        """A starter row without kickoff_utc takes his team's kickoff from board.clock.kickoffs (the page's koOf)."""
+        p = {**pl("1", "Ace Alpha", 10.0), "kickoff_utc": None, "team": "DET"}
+        b = board([p])
+        b["clock"] = {"kickoffs": {"DET": LATER}}
+        self.assertEqual(TS.board_score(b)["rows_me"][0]["kickoff"], LATER)
+
+    def test_both_sides_share_one_function(self):
+        """Mine and the opponent's come from the same side function: replacing it changes both, and a deliberate
+        break of it (points scored left out) moves both totals."""
+        b = board([pl("1", "Ace Alpha", 15.0, played=True, actual=2.0), pl("2", "Bo Bravo", 8.0)])
+        sp = {"10": {"full_name": "Ka Kick", "team": "DET", "position": "WR"},
+              "11": {"full_name": "Le Later", "team": "ATL", "position": "WR"}}
+        vals = {"10": {"value": 15.0}, "11": {"value": 8.0}}
+        kos = {"DET": NOW - timedelta(hours=1), "ATL": NOW + timedelta(hours=3)}
+        them = lambda: TS.opponent_side(["10", "11"], {"10": 2.0}, vals, sp, kos, NOW)  # noqa: E731
+        good = TS.board_score(b, them())
+        self.assertEqual((good["me"], good["them"]), (10.0, 10.0))
+        orig = TS.side
+        try:
+            seen = []
+            TS.side = lambda entries: seen.append(len(entries)) or orig(entries)
+            TS.board_score(b, them())
+            self.assertEqual(seen, [2, 2])                       # called once per side, nothing else scores a side
+            TS.side = lambda entries: orig([e for e in entries if not e["played"]])
+            bad = TS.board_score(b, them())
+            self.assertEqual((bad["me"], bad["them"]), (8.0, 8.0))
+        finally:
+            TS.side = orig
 
     def test_breaking_the_rule_fails(self):
         """Deliberately breaking the rule (the projection for a kicked-off starter, or no rounding per row)
@@ -149,6 +201,58 @@ class TeamScore(unittest.TestCase):
         finally:
             TS.row_pts = orig
         self.assertEqual(TS.board_score(b)["me"], 16.6)
+
+
+def coming_board():
+    """Week 13 mid-week: the TE has played (locked), the QB is Monday. Sleeper has the TE on my bench
+    (players[].slot "BN") while the board's lineup starts him: the score counts the board's lineup."""
+    weeks = list(range(13, 18))
+    built = "2026-12-06T20:00:00Z"
+    def p(pid, pos, slot, ko, played):
+        return {"id": pid, "name": pid.upper() + " Man", "pos": pos, "team": "T" + pid, "slot": slot, "injury": {},
+                "kickoff_utc": ko, "p_play": 1.0, "exp_pts": 10.0, "locked": played,
+                "game_state": "final" if played else None, "actual_pts": 7.0 if played else None}
+    players = [p("qb1", "QB", "QB", "2026-12-08T01:15:00Z", False), p("te1", "TE", "BN", "2026-12-06T18:00:00Z", True),
+               p("te2", "TE", "TE", "2026-12-08T01:15:00Z", False)]
+    rows = [{"player_id": x["id"], "name": x["name"], "pos": x["pos"], "team": x["team"], "starter": x["slot"] != "BN",
+             "cells": [{"week": w, "opp": "GB", "bye": False} for w in weeks]} for x in players]
+    b = {"week": 13, "generated_at": built, "players": players,
+         "lineup": [{"slot": "QB", "player_id": "qb1"}, {"slot": "TE", "player_id": "te1"}],
+         "byes": {"weeks": weeks, "rows": rows}}
+    b["score"] = TS.board_score(b)
+    return b
+
+
+class ComingNote(unittest.TestCase):
+    """Coming weeks' "N of your M starters have played ... for the K to come" reads board.score (owner, 28 Dec 2026:
+    "Is should be pulled from one source"): K is len(score.left_me), N its played count; no second count."""
+
+    def note(self, b):
+        import coming
+        return next(w for w in coming.coming_block(b)["weeks"] if w["week"] == 13).get("note")
+
+    def test_note_counts_the_score(self):
+        b = coming_board()
+        sc = b["score"]
+        self.assertEqual((sc["played_me"], len(sc["left_me"])), (1, 1))
+        self.assertEqual(self.note(b), "1 of your 2 starters have played; Week 13 still counts for the 1 to come")
+
+    def test_note_follows_the_score_not_a_count_of_its_own(self):
+        """A deliberate break: another score on the board moves the note with it."""
+        b = coming_board()
+        b["score"]["rows_me"].append({"name": "Ghost", "kickoff": "2026-12-08T01:15:00Z", "pts": 1.0})
+        b["score"]["left_me"].append("Ghost")
+        self.assertEqual(self.note(b), "1 of your 3 starters have played; Week 13 still counts for the 2 to come")
+
+    def test_model_writes_the_note_after_the_score(self):
+        """In a build the score is written after Coming weeks: the note is set again from it (coming.score_note)."""
+        import coming
+        b = coming_board()
+        b["coming"] = coming.coming_block({**b, "score": None})
+        self.assertIsNone(next(w for w in b["coming"]["weeks"] if w["week"] == 13).get("note"))
+        coming.score_note(b)
+        self.assertEqual(next(w for w in b["coming"]["weeks"] if w["week"] == 13)["note"],
+                         "1 of your 2 starters have played; Week 13 still counts for the 1 to come")
 
 
 if __name__ == "__main__":
