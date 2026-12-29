@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### nflverse: what we don't use yet (owner, 29 Dec 2026)
+- **Owner:** "Nflverse.com was mentioned in a post. Saying it contains a multitude of data. Ensure we have a connection to it. In the offseason I want a review on what we're not using and where we could incorporate it to add value".
+- **Today:** we read nflverse's data releases on GitHub (players, rosters, player stats, snap counts, injury reports, depth charts, schedules and lines, play-by-play, draft picks, combine, trades; participation and NGS tested, not inputs). Connection checked 29 Dec: release downloads work (including unused sets: FTN charting, PFR advanced stats, contracts); nflverse.com and nflreadr.nflverse.com (docs, data dictionaries) allowed in the environment the same day (owner approved the card).
+- **Off-season job (Fable, after the 2 Jan reset; research, then tests):** list every nflverse release and column we don't read; for each, what decision it could inform, whether it is point-in-time (published before kickoff) and back to 2021; rank by chance of helping against build time; pre-register the top candidates as additions and as replacements (owner, 2 Dec: own-built indicators). Deliverable reports/nflverse_unused.md with a ranked table; nothing live changes.
+
 ### Keepers vs the experts' ADP (owner, 29 Dec 2026)
 - **Owner** (29 Dec, verbatim): "For our keepers, I want them compared to the pro's adp projection. I.e. bryant adp according to experts is 56 so keeping him for a 7th could be worth it as an example".
 - **Option cards** (29 Dec): "Show it, and test it (Recommended)" (every keeper row shows the ADP round beside his cost; Fable tests whether ADP improves keeper calls on 2021-25 next-season outcomes; it joins the verdict only if it wins by the adoption rules); "Redraft PPR ADP (Recommended)" (FantasyPros consensus PPR ADP for next season once published, about February; until then the row says when it's coming).
