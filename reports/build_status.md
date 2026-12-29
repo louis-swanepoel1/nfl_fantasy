@@ -188,7 +188,7 @@ What changed since round 1, and why (chief of staff, 29 Dec 2026, and the owner'
 - 2, `REGULAR_PREFIX` repeated board.yml: gone, read from board.yml's gate condition (part R above).
 - 3, the grace: measured (part G above). Only 2 of 35 regular runs were on time, under the registered 10, so the guard keeps `BUILD_OK_H` at 1 h. That is the value on the page; the owner can overrule it (display gates are his call, 27 Dec 2026). `BUILD_FAR_H` stays 6 h.
 - 4, the full `tests.test_page` re-run in both modes after the last code commit (below).
-- 5, origin/main merged: already in the branch (3694f317, "Already up to date"). `git diff origin/main -- index.html` shows only the build-status lines (the `.bstatus` CSS, the removed 8-hour warning, `buildStatus`, its call in `renderAbout`). The totals and score code is untouched.
+- 5, origin/main merged: twice, as main moved during the round. First c9c39aa9 (PR #164), clean, merge commit 83a6210b. Then 27f92b9b (PR #165, `claude/one-source-totals`), merge commit 728cb3d6. That merge had conflicts only in `scripts/dev/README.md` and `tests/test_dev_tools.py`, where both sides added a section; both were kept. `index.html` merged without conflict. `git diff origin/main -- index.html` shows only the build-status lines (the `.bstatus` CSS, the removed 8-hour warning, `buildStatus`, its call in `renderAbout`). The totals and score code is untouched.
 
 The words, before (round 1) and after. The time is what `when()` prints in SAST; the longest is a Wednesday in September:
 
@@ -205,7 +205,7 @@ The check: `buildStatusCheck` in `tests/smoke.mjs` counts the text's line boxes 
 
 ### F: finish
 
-Full `tests.test_page` after the last code commit (d7cc068c): with numpy, Ran 122 tests in 2378 s, OK (skipped=2). With numpy hidden, Ran 122 tests in 2519 s, OK (skipped=2). `test_build_status` and `test_build_status_breaks` also pass on their own in both modes.
+Full `tests.test_page` after the last code commit, the 728cb3d6 merge: with numpy, Ran 130 tests in 2641 s, OK (skipped=2). With numpy hidden, Ran 130 tests in 2490 s, OK (skipped=2). Before the merges, at d7cc068c, it was 122 tests, OK in both modes. `test_build_status` and `test_build_status_breaks` also pass on their own in both modes.
 
 Result, recorded in `reports/registry/build_status.jsonl`:
 
