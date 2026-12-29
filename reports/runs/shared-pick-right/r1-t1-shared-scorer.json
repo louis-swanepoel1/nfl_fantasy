@@ -1,0 +1,8 @@
+{
+ "id": "t1-shared-scorer",
+ "status": "done",
+ "commits": [
+  "0258e3a1a725eaec9812a85371ff3420a76fbd1b"
+ ],
+ "summary": "protocol.pick_right(rows, control, arms, close=pairwise.CLOSE (sentinel; None = all pairs), by='season', boot=200, seed=20261229, group=None, cluster=None, pts='pts') in scripts/protocol.py: pairs built once per group from the CONTROL's numbers (_pairs(rs, 'c', close)), every arm scored with pairwise.hit on that identical set (arm tie = 0.5). Returns {pairs, control_hit, close, arms: {arm: {pooled, pairs, seasons: {s: {gain, se, z, n, hit_a, hit_b, mae_a, mae_b}}}}}. Timing: 199,104 rows x 3 arms, 21.3M close pairs, 25.9 s on one shared core. Test (a): own-set close hit control 57.35% (8,941 pairs) vs arm 63.08% (16,469 pairs); shared set 8,941 pairs, gain -0.0024, z -0.45. Mutation (_pairs on 'a0'): test_e_hand_case FAIL + 8 errors incl. test_b_pair_count_identical_and_from_control; reverted. tests/test_pick_right_shared.py 11 tests pass with and without numpy; added to board.yml gate. pr_ready: gate PASS (4610 tests both modes), docs FAIL only for 13 .claude/rules/page.md build-status items main added after this branch's base (0 missing vs merge-base), merge PASS. Ran on Opus (Fable limit; owner 26 Dec 'Carry on on Opus (Recommended)')."
+}
