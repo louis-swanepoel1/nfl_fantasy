@@ -157,7 +157,20 @@ def later_real(W, s, w, a, b, weighted=False):
                      for k in range(w + 1, A.last_week(s) + 1)))
 
 
-def week_moves(W, T, by, s, w, rid, held, kdef_held):
+def repl_later(W, s, w, roster, d, held):
+    """The drop's later scored lineup points over a replacement: each later week his place holds the 4th-best free
+    agent at his position by that week's projection (waivers.REPL_RANK, as DropCost floors a slot)."""
+    pos = next((W.skill[(s, k)][d][2] for k in range(w, 0, -1) if d in W.skill.get((s, k), {})), None)
+    tot = 0.0
+    for k in range(w + 1, A.last_week(s) + 1):
+        pool = W.skill.get((s, k), {})
+        free = sorted((i for i, e in pool.items() if e[2] == pos and i not in held), key=lambda i: (-pool[i][0], i))
+        alt = (roster - {d}) | ({free[WV.REPL_RANK - 1]} if len(free) >= WV.REPL_RANK else set())
+        tot += W.actual(s, k, roster)[1] - W.actual(s, k, alt)[1]
+    return float(tot)
+
+
+def week_moves(W, T, by, s, w, rid, held, kdef_held, cost="frozen"):
     """The this-week moves a team-week can form: (kind, projected gain, scored gain, cost in points, later proj)."""
     t = T[(s, w, rid)]
     roster = t["roster"]
@@ -165,7 +178,11 @@ def week_moves(W, T, by, s, w, rid, held, kdef_held):
     d, cands = (None, [])
     if t["n"] >= 6:
         d, cands = W.evaluate(s, w, roster, held)
-    drop_later = later_real(W, s, w, roster, roster - {d}) if d is not None else 0.0
+    drop_later = 0.0
+    if d is not None and cost == "frozen":
+        drop_later = later_real(W, s, w, roster, roster - {d})
+    elif d is not None and cost == "repl":
+        drop_later = repl_later(W, s, w, roster, d, held)
     mine_e = ents(roster)
     for pos in ("K", "DEF"):
         pool = by.get((s, w, pos), {})
@@ -200,7 +217,7 @@ def week_moves(W, T, by, s, w, rid, held, kdef_held):
         if rp is None or bid > rp:
             new = (roster - {d}) | {c["id"]}
             r_now = W.actual(s, w, new)[1] - W.actual(s, w, roster)[1]
-            out.append(("skill", c["g_now"], r_now, bid * FAAB - later_real(W, s, w, new, roster), later))
+            out.append(("skill", c["g_now"], r_now, bid * FAAB - (0.0 if cost == "bid" else later_real(W, s, w, new, roster)), later))
     return out, avail
 
 
@@ -308,7 +325,11 @@ def write(pad, name, obj):
 
 
 # ------------------------------------------------------------------ prune_week
-def prune(pad: Path, rec: bool):
+VARIANT = {"frozen": "min_help_nested", "repl": "min_help_repl_drop", "bid": "min_help_bid_only"}
+
+
+def prune(pad: Path, rec: bool, cost="frozen"):
+    variant = VARIANT[cost]
     W, H = setup(pad)
     by = kdef(pad)
     T, ppp, sd_m, sd_t = team_weeks(W, H)
@@ -328,7 +349,7 @@ def prune(pad: Path, rec: bool):
                 if t is None or t.get("slope") is None:
                     continue
                 all_cl.add(f"{s}-{rid}")
-                mv, avail = week_moves(W, T, by, s, w, rid, held, kh)
+                mv, avail = week_moves(W, T, by, s, w, rid, held, kh, cost)
                 base = result(t["pts"], t["opp_pts"], t["others"])
                 if avail:
                     g, r = max(avail)
@@ -359,8 +380,14 @@ def prune(pad: Path, rec: bool):
     reg = protocol.Registry(REG)
     r = readings(M, cl, season, grid, 0.005, kept=kept, labels=labels, all_cl=sorted(all_cl),
                  sound="a this-week-only move is worth what it moves this week's result, less its FAAB and the "
-                       "drop's later value: the bar is read from scored flips", entry=reg.entry("prune_week", "min_help_nested"))
-    show("prune_week / min_help_nested", r)
+                       "drop's later value: the bar is read from scored flips", entry=reg.entry("prune_week", variant))
+    show("prune_week / " + variant, r)
+    sl = sorted(a[6] for a in avail_all)
+    r["slope"] = {"team_weeks": len(sl), "min": round(sl[0], 5), "p10": round(sl[len(sl) // 10], 5),
+                  "median": round(sl[len(sl) // 2], 5), "max": round(sl[-1], 5),
+                  "weeks_where_3_points_move_under_today": sum(1 for x in sl if 3.0 * x < 0.005),
+                  "smallest_gain_today_keeps_at_min_slope": round(0.005 / sl[0], 2)}
+    print("slope (win points a projected point):", json.dumps(r["slope"]))
     # calibration: scored flips per projected help, by decile of projected help
     mv = sorted(moves_all, key=lambda m: m["help"])
     cal = []
@@ -410,10 +437,26 @@ def prune(pad: Path, rec: bool):
     swing["base_flip_rate"] = round(sum(1 for a in av if a[5] > 0) / len(av), 3)
     swing["team_weeks"] = len(av)
     print("decided_swing:", json.dumps(swing))
-    write(pad, "prune_week", {"primary": r, "decided_swing": swing})
+    write(pad, "prune_week_" + cost, {"primary": r, "decided_swing": swing})
     if rec:
-        reg.record("prune_week", "min_help_nested", {k: v for k, v in r.items() if k != "curve"} | {"curve": r["curve"]})
-        reg.record("prune_week", "decided_swing", swing)
+        reg.record("prune_week", variant, r)
+        if cost == "frozen":
+            reg.record("prune_week", "decided_swing", swing)
+
+
+def register_extra():
+    """Two diagnostics of prune_week, registered before they are scored (primary=False: neither can adopt). They were
+    added after the primary's score showed its result rests on the cost term, and say so."""
+    reg = protocol.Registry(REG)
+    reg.register("prune_week", "min_help_repl_drop", primary=False, spec=(
+        "Diagnostic, registered after the primary was scored (its result is the drop-cost term: about 12 points a "
+        "move on a frozen roster). The primary exactly, except the drop's later cost is over a replacement: each "
+        "later week his place holds the 4th-best free agent at his position by that week's projection "
+        "(waivers.REPL_RANK 4, as waivers.DropCost floors a slot). Same grid, same units, same readings. No adoption."))
+    reg.register("prune_week", "min_help_bid_only", primary=False, spec=(
+        "Diagnostic, registered after the primary was scored. The primary exactly, except a move costs its bid only "
+        "(x 0.39 points), R2's cost for a stream (the drop is re-added or replaced the week after). Same grid, "
+        "units and readings. No adoption."))
 
 
 # ------------------------------------------------------------------ later_value
@@ -670,5 +713,6 @@ def world(pad: Path):
 if __name__ == "__main__":
     cmd, pad = sys.argv[1], Path(sys.argv[2])
     rec = "--record" in sys.argv
-    {"world": lambda: world(pad), "prune": lambda: prune(pad, rec), "later": lambda: later(pad, rec),
+    cost = next((a.split("=")[1] for a in sys.argv if a.startswith("--cost=")), "frozen")
+    {"world": lambda: world(pad), "prune": lambda: prune(pad, rec, cost), "register-extra": register_extra, "later": lambda: later(pad, rec),
      "claims": lambda: claims(pad, rec), "skip": lambda: skip(pad, rec)}[cmd]()
