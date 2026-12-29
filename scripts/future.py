@@ -33,6 +33,7 @@ import bracket as BR
 import delivery as DL
 import lineup as LU
 import status as AV
+import week_value as WV
 from coming import is_chance, week_absence
 from sched_view import cell as sched_cell   # that week's opponent and its rank against his position
 from model import say_cap, say_fit        # the one cap for a suggestion's line and its why
@@ -99,9 +100,9 @@ def week_projection(p: dict, w: int, engine: dict, bye: bool = False) -> tuple[f
 
 def _no_game(p: dict, w: int, bye: bool) -> str | None:
     """Why he has no game for me in week w whatever his number: a reserve list, my IR slot, a bye."""
-    st = (p.get("injury") or {}).get("status")
-    if AV.is_long_term(st) or p.get("slot") == "IR" or p.get("on_ir"):
-        return AV.reason(st) if AV.is_long_term(st) else "IR"
+    no = WV.no_game((p.get("injury") or {}).get("status"), p.get("slot") == "IR" or bool(p.get("on_ir")))
+    if no:
+        return no                                           # Start/Sit's next week reads the same rule
     if wk_in((p.get("ros") or {}).get("byes"), w) or bye:
         return "bye"
     return None
