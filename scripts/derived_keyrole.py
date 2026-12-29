@@ -5,9 +5,16 @@ walk-forward pick (each season 2021-26 scored at the value best on the seasons b
 on 2021-26) and passed its registered primary (protocol.verdict with the season check). Constants that did not pass,
 or whose pick is today's value, are not here (no unused switch); they stand, with the curve in the report.
 
-ON is one bare switch for all three groups. Off, get() hands every reader today's value, the very object passed, so
-every number and sign is identical to before. Switching on is the owner's word (reports/owner_decisions.jsonl,
-24 Dec 2026: "Re-score, then ask me"). What a switch-on needs, per constant:
+ON is one bare switch for all three groups, and it serves only SERVED. It is ON from 29 Dec 2026 for the two returns
+gates only (returns.LEAD, returns.INFLATED; owner, option card, job 5: "Just these two (Recommended)"; round 2
+re-score key_role.switch_on_returns: miss size +4.64%, z 6.89, every season ahead; close-pair pick-right 57.69% ->
+59.36%, z 4.00). data/returns_params.json "lam" was refitted with the two gates on, on all the data we have, by
+scripts/dev/keyrole/write_lam.py from its committed event pack (round 3, key_role.switch_on_returns_r3). No season
+guard is written: with both gates on as served no season is below z -2 in any cell (RB 2021 z -1.31; round 1's
+z -2.12 was returns.LEAD alone), and the 24-25 Dec rule remembers only a season below z -2. Every other name is HELD
+(today's value). Off, get() hands every reader today's value, the very object passed, so every number and sign is
+identical to before. Releasing anything else is the owner's word (reports/owner_decisions.jsonl). What a switch-on
+needs, per constant:
 
 GROUP A
   - spikes.SNAP_STEP, spikes.SHARE_STEP (Waivers "Players to gamble on", the 'snap' and 'usage' signs; display
@@ -20,9 +27,10 @@ GROUP A
   - returns.LEAD, returns.INFLATED (who counts as an absent first choice, and which teammate's role counts as
     inflated: the fill-in's later-weeks card through Returns.adjust's share factor): no stored field, no
     FIELDS_VERSION bump, no repack, no Blend rebuild (the Base and Blend numbers do not read them). The same two
-    gates choose the events returns_fit.fit_lam learns from, so data/returns_params.json "lam" is refitted first
-    (scripts/returns_fit.py), with the switch on. returns.LEAD at RB passed with one season clearly worse (2021):
-    a season-guard entry goes with it. The two passed together (key_role.joint_A, returns block).
+    gates choose the events returns_fit.fit_lam learns from, so data/returns_params.json "lam" is refitted with the
+    switch on (done 29 Dec 2026: scripts/dev/keyrole/write_lam.py; --check verifies it). returns.LEAD at RB alone had
+    one season clearly worse (2021, z -2.12); with both gates on, as served, RB 2021 is z -1.31, so no guard entry.
+    The two passed together (key_role.joint_A, returns block) and are ON.
   - own_model.* (not wired: integration): a value recorded here moves a Base input, so a switch-on needs the
     reader wired in scripts/own_model.py by the integrator, own_model.FIELDS_VERSION bumped, data/training
     repacked, Base refitted, and a Blend rebuild (the Blend reads the Base number and the om_* fields).
@@ -59,7 +67,7 @@ Releasing a held name needs its own registered pass with the rest on (and the ow
 """
 from __future__ import annotations
 
-ON = False      # the owner's word only
+ON = True       # the owner's word only: on from 29 Dec 2026, serving only SERVED (owner, job 5: "Just these two (Recommended)")
 
 # constant -> the value the nested walk picks for 2027 (today's value in the comment)
 DERIVED = {

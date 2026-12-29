@@ -1,8 +1,11 @@
 """derived_keyrole: the key-role constants' one switch (reports/research_key_role.md).
 
-Off (as in the tree): get() hands back today's very object and every wired reader gives the same output as the code
-before the switch (get replaced by the identity). On (patched here only): each wired value moves its reader on a
-synthetic case; removing a wrap fails `test_on_moves_each_wired_reader`. Standard library only (numpy hidden)."""
+The tree has the switch on from 29 Dec 2026, serving only the two returns gates (owner, job 5: "Just these two
+(Recommended)"); `test_switch_is_on_serving_only_the_two_gates` pins it. Off (patched): get() hands back today's very
+object and every wired reader gives the same output as the code before the switch (get replaced by the identity). On:
+each wired value moves its reader on a synthetic case; removing a wrap fails `test_on_moves_each_wired_reader`. The lam
+in data/returns_params.json must be write_lam.py's fit on the committed event pack (`Lam`). Standard library only
+(numpy hidden)."""
 from __future__ import annotations
 
 import sys
@@ -152,9 +155,32 @@ def _read():
     return {n: [f() for f in fs] for n, fs in READERS.items()}
 
 
+class Tree(unittest.TestCase):
+    def test_switch_is_on_serving_only_the_two_gates(self):
+        """Owner, 29 Dec 2026 (job 5): "Just these two (Recommended)": on, serving returns.LEAD and returns.INFLATED."""
+        self.assertIs(DK.ON, True)
+        self.assertEqual(DK.SERVED, ("returns.LEAD", "returns.INFLATED"))
+        self.assertEqual(DK.state(), repr(sorted((n, DK.DERIVED[n]) for n in DK.SERVED)))
+        self.assertEqual(DK.get("returns.LEAD", R.LEAD), {"RB": 0.10, "WR": 0.10, "TE": 0.04})
+        self.assertEqual(DK.get("returns.INFLATED", R.INFLATED), {"RB": 0.0125, "WR": 0.00625, "TE": 0.0125})
+
+
+class Lam(unittest.TestCase):
+    def test_file_lam_is_the_fit_on_the_committed_pack(self):
+        """data/returns_params.json 'lam' = returns_fit.fit_lam on the events the two gates choose (write_lam.py), at
+        the file's own current season and before week: a stale file or pack fails here."""
+        import json
+        sys.path.insert(0, str(ROOT / "scripts" / "dev" / "keyrole"))
+        import write_lam
+        params = json.loads((ROOT / "data" / "returns_params.json").read_text())
+        self.assertEqual(params["lam"], write_lam.fit(params=params))
+        text = (ROOT / "data" / "returns_params.json").read_text()
+        self.assertEqual(write_lam.replaced(text, params["lam"]), text)
+
+
+@mock.patch.object(DK, "ON", False)
 class Off(unittest.TestCase):
-    def test_switch_is_off_in_the_tree(self):
-        self.assertIs(DK.ON, False)
+    def test_off_state_is_empty(self):
         self.assertEqual(DK.state(), "")
 
     def test_off_returns_the_very_object(self):
@@ -208,7 +234,8 @@ class On(unittest.TestCase):
         self.assertEqual(sorted(DK.WIRED), sorted(READERS))
 
     def test_on_moves_each_wired_reader(self):
-        off = _read()
+        with mock.patch.object(DK, "ON", False):
+            off = _read()
         for name in READERS:
             with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "DERIVED", {name: DK.DERIVED[name]}), \
                     mock.patch.object(DK, "HELD", ()):       # the wrap must reach its reader once a held name is released
@@ -231,7 +258,8 @@ class On(unittest.TestCase):
                      "model.TEAM_WINDOW", "rule1.MATCHUP_CAP", "model.RB_CORE_SHARE", "model.RANK_RATIO",
                      "model.RB_INFLATED_JUMP", "model.CORE_MIN_GAMES", "own_model.KAL_RATIOS", "own_model.USAGE_HL"):
             self.assertIn(name, DK.HELD)
-        off = _read()
+        with mock.patch.object(DK, "ON", False):
+            off = _read()
         with mock.patch.object(DK, "ON", True):
             on = _read()
             state = DK.state()
