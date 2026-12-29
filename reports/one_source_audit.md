@@ -81,3 +81,51 @@ Also one field everywhere (C): last week's result in Wrap (`wrap.prev.lineup`: "
   own 115.3; the other 10 match. Against his own Starters band: 9 sees 133.3, team 11's band says 133.6.
 - Gap between the simulation mean and the sum of the rows (what `board.score` will show), my side: 11: −0.3;
   1: +1.4; 3: +0.6; 5: +2.2; 6: +0.3; 7: +2.3; 10: +2.7; 0 where nobody is left.
+
+## Project review (29 Dec 2026): verdict and how the fresh checker's gaps were answered
+
+**Verdict: not passing yet (inconclusive).** Pre-registered primary `one_source_totals / board_score` (one variant,
+reported). Display only: nothing is scored, so `protocol.verdict` (per-season MAE gains) has no input and returns no
+adoption path; miss size (MAE) and pick-right do not apply because no served player number moves. The registered PASS
+list decides: items 1, 2, 3 and 5 pass; **item 4 (boards before/after on all 12 boards) has not run**, and the
+registration says a missing item means not merged.
+
+Fixes in this review (commit 15dbe3d2), then `python3 -m unittest tests.test_page tests.test_week_timing_page`:
+"Ran 133 tests in 2994.676s OK (skipped=2)" (before: 8 failures).
+
+1. **Full page suite (8 failures): closed.** All eight pass; see 2 to 5.
+2. **A starter kicked off since the build: closed.** `teamScore` (index.html) takes off the number the build counted
+   for a starter the page's clock says has kicked off (his spot's worth or projection × chance) and drops him from
+   the to-play mark, once, so hero, Starters band and Wrap still print one number and the rows add to it (week timing
+   D2: never his projection). The smoke check now compares the rows with the shown total on every board, with no
+   same-clock exemption. The opponent's side can't be adjusted the same way (a board has no per-player rows for him).
+3. **Start/Sit, a player in doubt: tests closed; the rule waits for the owner.** The smoke check now expects his
+   healthy number with the asterisk once (as his lineup row), and the four Start/Sit cases pass. The brief's audit
+   list names Start/Sit and says every mismatch is fixed by reading one field; the asterisk rule itself names This
+   week, Waivers and Future lineups only, and no line of `reports/owner_decisions.jsonl` covers Start/Sit. Kept as
+   built; the owner's yes or no is the open question (no: revert `ssShown`/`ssRange`, three lines).
+4. **Fixtures with a stale total: closed.** `as_built` recomputes `board.score` from the edited rows also when
+   `stamp=False` (which only keeps the fixture's in-doubt flags).
+5. **League menu line's deliberate break: closed.** The break targets the `pOdds` string the page now uses and fails
+   the test again.
+6. **Boards diff on 12 boards: open.** Not run: a build needs a 7 GB private copy of the cache and the shared disk
+   had 8.2 GB free with other jobs running. Partial evidence only, not the registered check: the offline fixture
+   board built at origin/main and at HEAD (with and without waivers, numpy hidden) differs in exactly one key,
+   `score` (absent before); every other value is identical. `future.week_total` and Start/Sit's `pp` (3 to 4
+   decimals) are read by the page only (no Python reader of a future week's `total`).
+7. **The opponent's covers: rebutted, wording corrected.** The auto-subs on a board are the ones that board
+   recommends to its own team; the build knows of none for the opponent, so "slot worth with an auto-sub still to
+   play" has no case on his side and each of his starters counts projection × chance. The simulation's bench covers
+   (`sim.attach_covers`, share = 1 − `lineup_dnp_factor`) are an odds input, not a set sub, and stay in the win %.
+   The checker is right that the 26 Dec line "Assume none were set" is about subs set earlier, not this; the
+   docstring no longer cites it. His own board can show another number before kickoff (his suggested lineup): the
+   registered non-gating diagnostic (team 1 142.5 on its own board, 144.2 as team 7's opponent).
+
+Switches: none touched (`data/blend_switch.json`, `data/own_switch.json` and every `data/*params*.json` equal main).
+
+`scripts/dev/pr_ready.py --only` (17 offline modules: team_score, future, start_sit, public_board, dev_tools, wrap_live,
+offline, league_boards, display, suggestions, auto_sub, sub_slot_value, gameclock, final_confirmed, words, matrix, trades):
+
+    gate: PASS | numpy: Ran 777 tests in 63.560s OK (skipped=1) | no numpy: Ran 777 tests in 60.473s OK (skipped=1)
+    docs: PASS | missing lines and tokens: 0
+    merge: PASS | no conflicts with origin/main
