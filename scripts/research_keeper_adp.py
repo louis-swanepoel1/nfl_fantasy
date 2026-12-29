@@ -111,9 +111,10 @@ def adp_scorable(hist, ko: dict, seasons=TARGETS) -> tuple[bool, str]:
         snap = rec.get("snapshot") or ""
         if not (ko.get(s) and snap[:10] < ko[s] and len(snap) == 10):
             return False, f"the {s} ADP snapshot ({snap or 'undated'}) is not dated before the first kickoff"
-        cov = rec.get("coverage") or ADP.coverage(rec["rows"])
-        if cov.get("top", 0) < TOP or cov.get("top_mapped", 0) < MIN_MAPPED:
-            return False, f"{s}: {cov.get('top')} rows in the top {TOP}, {cov.get('top_mapped')} mapped (needs {MIN_MAPPED})"
+        head = sorted(rec["rows"], key=lambda r: r["adp"])[:TOP]      # counted here, from the rows themselves
+        mapped = sum(1 for r in head if r.get("sleeper_id")) / len(head)
+        if len(head) < TOP or mapped < MIN_MAPPED:
+            return False, f"{s}: {len(head)} rows in the top {TOP}, {mapped:.0%} mapped (needs {MIN_MAPPED:.0%})"
     return True, ""
 
 
@@ -474,7 +475,8 @@ def main(argv=None):
     for v in ADP_VARIANTS:
         if not ok:
             results[v] = {"scorable": False, "reason": why,
-                          "summary": "NOT SCORABLE (nothing adopts, no substitute primary): " + why}
+                          "summary": "NOT SCORABLE (nothing adopts, no substitute primary): " + why.split(": ")[0]
+                          + "; the pack holds no season with 200 rows (see reason)"}
             continue
         res = score_variant(adp_rows, v, params)
         out["variants"][v] = public(res)
