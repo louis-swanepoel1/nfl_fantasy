@@ -575,5 +575,78 @@ class PrReady(unittest.TestCase):
             self.assertEqual(rc, 0 if not kw else 1)
 
 
+class BuildLag(unittest.TestCase):
+    """scripts/dev/build_lag.py (build status round 2, part G): made-up runs and jobs, no network."""
+    WF = textwrap.dedent('''
+        on:
+          schedule:
+            - cron: "10 4 * * *"
+            - cron: "10 16 * * 3"
+            - cron: "8,23 17 * * 0"
+        jobs:
+          gate:
+            if: (github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 '))
+        ''')
+
+    @staticmethod
+    def run_jobs(rid, start, gate, deploy_done, build="success", deploy="success"):
+        run = {"id": rid, "status": "completed", "run_started_at": start}
+        return run, [{"name": "gate", "conclusion": gate}, {"name": "build", "conclusion": build},
+                     {"name": "deploy", "conclusion": deploy, "completed_at": deploy_done}]
+
+    def sample(self, n_on=2):
+        L = load("build_lag")
+        pairs = [self.run_jobs(1, "2026-12-16T04:20:00Z", "skipped", "2026-12-16T05:05:00Z"),   # d 10, D 45, lag 55
+                 self.run_jobs(2, "2026-12-16T16:15:00Z", "skipped", "2026-12-16T17:00:00Z"),   # Wed 16:10: others
+                 self.run_jobs(3, "2026-12-17T09:10:00Z", "skipped", "2026-12-17T09:50:00Z"),   # d 300: late
+                 self.run_jobs(4, "2026-12-20T17:09:00Z", "success", "2026-12-20T18:00:00Z"),   # gated, built
+                 self.run_jobs(5, "2026-12-20T17:24:00Z", "success", None, "skipped", "skipped"),
+                 self.run_jobs(6, "2026-12-18T04:11:00Z", "skipped", "2026-12-18T04:40:00Z", deploy="failure")]
+        for i in range(n_on - 2):
+            pairs.append(self.run_jobs(10 + i, f"2026-12-{19 + i % 9:02d}T04:12:00Z", "skipped",
+                                       f"2026-12-{19 + i % 9:02d}T04:50:00Z"))
+        runs = [r for r, _ in pairs]
+        jobs = {r["id"]: j for r, j in pairs}
+        return L, L.analyse(runs, jobs, self.WF)
+
+    def test_rows(self):
+        L, rows = self.sample()
+        by = {r["id"]: r for r in rows}
+        self.assertEqual(sorted(by), [1, 2, 3, 4])                       # deploy skipped or failed: left out
+        self.assertEqual((by[1]["d"], by[1]["D"], by[1]["lag"], by[1]["on_time"], by[1]["others"]),
+                         (10, 45, 55, True, True))         # 04:10 daily rebuilds other teams too
+        self.assertEqual((by[2]["cron"], by[2]["others"], by[2]["lag"]), ("10 16 * * 3", True, 50))
+        self.assertEqual((by[3]["firing"], by[3]["d"], by[3]["on_time"]), ("2026-12-17T04:10:00Z", 300, False))
+        self.assertEqual((by[4]["kind"], by[4]["D"]), ("gated", 51))
+
+    def test_rule_and_guards(self):
+        L, rows = self.sample()
+        s = L.summarise(rows)
+        self.assertFalse(s["apply"])                                     # 2 on-time runs < 10: the page keeps 1 h
+        self.assertIn("stays 1", s["guard"])
+        self.assertEqual((s["late"]["n"], s["late"]["d"], s["gated_D"]["n"]), (1, [300], 1))
+        L, rows = self.sample(n_on=12)
+        s = L.summarise(rows)
+        self.assertTrue(s["apply"])
+        self.assertEqual(s["value_h"], 1.0)                              # largest on-time lag 55 min -> 1.0 h
+        self.assertEqual(s["orange_at_value"], 0)
+        self.assertEqual(s["build_status_r2_keep_1h"], 0)
+        self.assertEqual(s["on_time"]["lag"]["n"], 12)
+        self.assertEqual([L.up(m) for m in (1, 15, 16, 60, 61, 181)], [0.25, 0.25, 0.5, 1.0, 1.25, 3.25])
+        rows.append(dict(rows[0], id=99, d=59, lag=59 + 200))            # an on-time run past 3 h: reported only
+        s = L.summarise(rows)
+        self.assertEqual(s["value_h"], 4.5)
+        self.assertFalse(s["apply"])
+        self.assertIn("PM", s["guard"])
+
+    def test_cache_is_read_without_gh(self):
+        L = load("build_lag")
+        with tempfile.TemporaryDirectory() as d:
+            path = "repos/x/runs?a=1"
+            f = Path(d) / (path.replace("/", "_").replace("?", "_").replace("&", "_").replace("=", "_") + ".json")
+            f.write_text(json.dumps({"ok": 1}))
+            self.assertEqual(L.gh(path, Path(d)), {"ok": 1})
+
+
 if __name__ == "__main__":
     unittest.main()
