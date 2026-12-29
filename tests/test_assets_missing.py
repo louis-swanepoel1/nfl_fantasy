@@ -84,7 +84,10 @@ class ParamsMissing(unittest.TestCase):
             got = call()                                  # no exception
             self.assertEqual(got, default, f"{module.__name__}.{attr}")
             w = M.private_asset_warnings()
-            self.assertIn(reason(module, attr), w)
+            if Path(getattr(module, attr)) in M.private_asset_paths():
+                self.assertIn(reason(module, attr), w)
+            else:                                         # read only behind a switch that is off: no line
+                self.assertNotIn(reason(module, attr), w)
             self.assertIn("missing: private assets not fetched", reason(module, attr))
             self.assertEqual(len(w), len(set(w)))         # once each
 
@@ -145,6 +148,22 @@ class ParamsMissing(unittest.TestCase):
             finally:
                 sim.TUNE_SWITCH_PATH, sim.RANGE_SPREAD_SWITCH_PATH = saved
                 _clear_caches()
+
+
+class SwitchGated(unittest.TestCase):
+    def test_a_file_behind_an_off_switch_raises_no_line(self):
+        with tempfile.TemporaryDirectory() as t:
+            off = Path(t) / "le_off.json"
+            off.write_text('{"readers": {"K": false, "DEF": false, "volume": false}}')
+            saved = line_estimate.SWITCH
+            try:
+                with Redirect([(line_estimate, "PARAMS")]):
+                    line_estimate.SWITCH = off
+                    self.assertNotIn(reason(line_estimate, "PARAMS"), M.private_asset_warnings())
+                    off.write_text('{"readers": {"K": true}}')
+                    self.assertIn(reason(line_estimate, "PARAMS"), M.private_asset_warnings())
+            finally:
+                line_estimate.SWITCH = saved
 
 
 class RanksMissing(unittest.TestCase):
@@ -223,8 +242,11 @@ class Board(unittest.TestCase):
             finally:
                 blend_model.MODELS = saved
             warnings = board.get("warnings") or []
+            read = M.private_asset_paths()
             for m, a in PARAMS:
-                self.assertEqual(warnings.count(reason(m, a)), 1, f"{m.__name__}.{a}")
+                self.assertEqual(warnings.count(reason(m, a)), int(Path(getattr(m, a)) in read), f"{m.__name__}.{a}")
+            for m, a in [(sim, "PARAMS_PATH"), (returns, "PARAMS_PATH"), (keepers, "PARAMS_PATH"), (ecr_hist, "TRAINING")]:
+                self.assertIn(reason(m, a), warnings)     # always read, whatever the switches say
             self.assertTrue(board.get("players"))
 
     def test_board_with_assets_has_no_asset_warning(self):
