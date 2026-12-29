@@ -3,13 +3,14 @@
 reports/derived_later.md, registry reports/registry/derive_later_clocks_20261229.jsonl. Only constants whose
 registered primary passed protocol.verdict (season rule season-guard-r3-2026-12-25) AND whose derived value differs
 from today's are here. Of the nine ideas only later_delivery (joint_nested_delivered) passed: "adopt with guard",
-2-SE path, weekly miss size +0.63% (z 5.97), starters +0.74% (z 4.27), close-pair pick-right +0.25 points (z 7.4),
-one season clearly worse (2022, z -2.24: data/season_guard.json later_delivery). Every other
+2-SE path, weekly miss size +0.63% (z 5.97), starters +0.74% (z 4.27) for the cell-table arm (its +0.25 points of
+pick-right came from each arm choosing its own close pairs and is retired; on one shared pair set it is 0), one season clearly worse (2022, z -2.24: data/season_guard.json later_delivery). Every other
 constant of the job (QB clip, neutral game, coming cut, practice day, final-report lead, return horizon, range and
 odds settings) failed, was not run, is not adoptable yet or derived today's value: no entry and no code.
 
 ON (owner, 29 Dec 2026: "Switch on anyway", chosen over keep off and re-test; reports/owner_decisions.jsonl):
-all six values are served, none held. OFF (ON = False) get() hands every reader today's value, the very object passed.
+all six values are served, none held. OFF (ON = False) get() hands every reader today's value, the very object passed, and delivery.TABLE
+falls back to main's 5-horizon table (delivery.TABLE_TODAY), so off serves exactly today's numbers.
 
 The values are the nested walk-forward picks for 2027 (each season 2021-26 scored at the value best on the seasons
 before it). What each name moves:
@@ -18,9 +19,10 @@ before it). What each name moves:
   - delivery.MIN_LEVEL, delivery.MIN_P_PLAY, delivery.HORIZONS: the population the served pooled factor is fitted on
     (level 12+, any chance of playing, not absence-priced) and where it flattens (15 weeks out). delivery.TABLE was
     refitted to these (python scripts/research_delivery.py params, 29 Dec 2026). The owner switched them on knowing
-    the OBJECTIVE CONFLICT: weekly miss size +0.63% (z 5.97) but the rest-of-season sum's miss size reads 2.69% worse
-    (24.48 -> 25.14, z -5.64) and scored / delivered moves from 0.999 to 1.087; the sums read the factor (value, drop
-    cost, bids, trades). The served pooled factor's own arm: weekly +0.71% (z 6.68), sum -2.02% (z -3.85).
+    the OBJECTIVE CONFLICT: job 7's cell arm, weekly +0.63% (z 5.97), rest-of-season sum 2.69% worse (z -5.64). What
+    the board serves (reports/delivery_on.json, primary served_switch_on_walkforward): weekly +1.06% (z 9.21), sum
+    1.49% worse (24.584 -> 24.950, z -2.61), pick-right 0 on one shared pair set, scored / delivered 0.993 -> 1.088;
+    the sums read the factor (value, drop cost, bids, trades). Off, delivery.TABLE is main's (TABLE_TODAY).
   A season guard watches it (data/season_guard.json later_delivery, 2022 remembered at z -2.24).
 No name here is a Base or Blend input: no FIELDS_VERSION bump, no data/training repack, no blend-train rebuild.
 """

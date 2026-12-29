@@ -160,6 +160,29 @@ class Switch(unittest.TestCase):
     def test_off_process_reads_today(self):
         self.assertEqual(read_in_process(False), jsonish(TODAY))
 
+    def test_off_process_serves_todays_table(self):
+        """Off (or a population name held, the season guard's remedy) serves main's table, not the refit flattened at
+        5 horizons (PM review gap 1, 29 Dec 2026)."""
+        today = [0.919, 0.896, 0.875, 0.854, 0.847, 0.847, 0.847, 0.847]
+        for setup in ("D.ON = False", "D.HELD = ('delivery.MIN_LEVEL',)", "D.HELD = ('delivery.HORIZONS',)"):
+            code = (f"import sys, json; sys.path.insert(0, {str(ROOT / 'scripts')!r}); import derived_later as D; "
+                    f"{setup}; import delivery as DL; "
+                    "print(json.dumps([DL.REFIT_SERVED, DL.TABLE is DL.TABLE_TODAY, "
+                    "[DL.delivery(p, h) for p in ('QB', 'WR', 'K') for h in (1, 2, 3, 4, 5, 6, 10, 15)], "
+                    "DL.delivery('DEF', 3)]))")
+            out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                                 cwd=str(ROOT))
+            refit, is_today, got, dfn = json.loads(out.stdout)
+            self.assertFalse(refit, setup)
+            self.assertTrue(is_today, setup)
+            self.assertEqual(got, today * 3, setup)
+            self.assertEqual(dfn, 1.0, setup)
+
+    def test_todays_table_is_mains(self):
+        self.assertEqual(DL.TABLE_TODAY["pooled"], {1: 0.919, 2: 0.896, 3: 0.875, 4: 0.854, 5: 0.847})
+        self.assertIs(DL.TABLE, DL.TABLE_REFIT)
+        self.assertTrue(DL.REFIT_SERVED)
+
     def test_on_process_serves_every_derived_value(self):
         got = read_in_process(True)
         for name in DLR.DERIVED:

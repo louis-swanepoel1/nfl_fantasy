@@ -26,8 +26,10 @@ The population (derived settings on since 29 Dec 2026, owner: "Switch on anyway"
 reports/derived_later.md) is level 12+, any chance of playing, NOT priced by an absence rule (Out, Doubtful, a
 reserve list: the return curve owns those, returns.py); measured to 15 weeks out, the 15th standing beyond. Pooled
 (refit 29 Dec 2026): 0.940, 0.910, 0.883, 0.856, 0.848 for one to five weeks out, ... 0.715 fifteen weeks out.
-Weekly miss size +0.63% (z 6.0), rest-of-season sums 2.69% worse (z -5.6); 2022 season guard
-(data/season_guard.json later_delivery). Off, the settings read today's (level 3+, chance 0.5+, 5 horizons).
+Served (reports/delivery_on.json, primary served_switch_on_walkforward): weekly miss size +1.06% (z 9.2), rest-of-season
+sums 1.49% worse (z -2.6), pick-right 0 (one factor per horizon never reorders a same-horizon pair); job 7's
+cell-table arm read +0.63% / -2.69%. 2022 season guard (data/season_guard.json later_delivery). Off (or a
+population name held), the settings read today's (level 3+, chance 0.5+, 5 horizons) and TABLE is TABLE_TODAY.
 
     python scripts/research_delivery.py params     # refits TABLE below on every season (DELIVERY_CACHE: the rows)
 """
@@ -108,7 +110,8 @@ def delivery(position: str, horizon: int) -> float:
     priced by his chance of playing). Beyond the last measured horizon the last one stands."""
     if position not in SERVED or horizon is None or horizon <= 0:
         return 1.0
-    return float(TABLE["pooled"][min(int(horizon), HORIZONS[-1])])
+    pooled = TABLE["pooled"]
+    return float(pooled[min(int(horizon), max(pooled))])
 
 
 def if_plays(ros: dict | None) -> dict:
@@ -146,7 +149,7 @@ def cell(position: str, horizon: int, state: str | None = None, table: dict | No
     by_h = table.get(position)
     if not by_h:
         return 1.0
-    h = min(int(horizon), HORIZONS[-1])
+    h = min(int(horizon), max(int(x) for x in by_h))
     row = by_h.get(h) or by_h.get(str(h))
     if not row:
         return 1.0
@@ -267,3 +270,44 @@ TABLE = {'pooled': {1: 0.94,
          14: {'all': 0.766, 'starter': 0.766, 'backup': 0.766, 'questionable': 0.766, 'returner': 0.766},
          15: {'all': 0.715, 'starter': 0.715, 'backup': 0.715, 'questionable': 0.715, 'returner': 0.715}}}
 # --- end fitted table ---
+
+# The table above is the refit for the derived population (level 12+, any chance of playing, 15 horizons; owner,
+# 29 Dec 2026: "Switch on anyway"). TABLE_TODAY is main's table before the switch (level 3+, chance 0.5+, 5 horizons),
+# kept so that switching off (derived_later.ON = False, or any population name HELD, as the season guard's remedy
+# would) brings back exactly today's served numbers, never the refit flattened at 5 horizons.
+# research_delivery.py params writes the table for the settings in force: run it with the switch on.
+TABLE_TODAY = {'pooled': {1: 0.919, 2: 0.896, 3: 0.875, 4: 0.854, 5: 0.847},
+ 'QB': {1: {'all': 0.894, 'starter': 0.914, 'backup': 0.899, 'questionable': 0.867, 'returner': 0.755},
+        2: {'all': 0.865, 'starter': 0.874, 'backup': 0.866, 'questionable': 0.887, 'returner': 0.776},
+        3: {'all': 0.842, 'starter': 0.85, 'backup': 0.837, 'questionable': 0.822, 'returner': 0.783},
+        4: {'all': 0.814, 'starter': 0.825, 'backup': 0.812, 'questionable': 0.817, 'returner': 0.714},
+        5: {'all': 0.801, 'starter': 0.812, 'backup': 0.803, 'questionable': 0.807, 'returner': 0.693}},
+ 'RB': {1: {'all': 0.921, 'starter': 0.943, 'backup': 0.937, 'questionable': 0.893, 'returner': 0.827},
+        2: {'all': 0.899, 'starter': 0.905, 'backup': 0.917, 'questionable': 0.911, 'returner': 0.838},
+        3: {'all': 0.873, 'starter': 0.874, 'backup': 0.89, 'questionable': 0.868, 'returner': 0.832},
+        4: {'all': 0.85, 'starter': 0.846, 'backup': 0.865, 'questionable': 0.839, 'returner': 0.831},
+        5: {'all': 0.848, 'starter': 0.845, 'backup': 0.871, 'questionable': 0.833, 'returner': 0.813}},
+ 'WR': {1: {'all': 0.906, 'starter': 0.924, 'backup': 0.898, 'questionable': 0.878, 'returner': 0.856},
+        2: {'all': 0.877, 'starter': 0.89, 'backup': 0.866, 'questionable': 0.866, 'returner': 0.848},
+        3: {'all': 0.851, 'starter': 0.862, 'backup': 0.841, 'questionable': 0.868, 'returner': 0.813},
+        4: {'all': 0.832, 'starter': 0.848, 'backup': 0.826, 'questionable': 0.814, 'returner': 0.785},
+        5: {'all': 0.827, 'starter': 0.84, 'backup': 0.829, 'questionable': 0.796, 'returner': 0.782}},
+ 'TE': {1: {'all': 0.943, 'starter': 0.961, 'backup': 0.907, 'questionable': 0.932, 'returner': 0.952},
+        2: {'all': 0.923, 'starter': 0.944, 'backup': 0.903, 'questionable': 0.916, 'returner': 0.901},
+        3: {'all': 0.904, 'starter': 0.923, 'backup': 0.901, 'questionable': 0.885, 'returner': 0.875},
+        4: {'all': 0.887, 'starter': 0.898, 'backup': 0.899, 'questionable': 0.889, 'returner': 0.857},
+        5: {'all': 0.868, 'starter': 0.888, 'backup': 0.875, 'questionable': 0.854, 'returner': 0.822}},
+ 'K': {1: {'all': 0.943, 'starter': 0.945, 'backup': 0.943, 'questionable': 0.948, 'returner': 0.943},
+       2: {'all': 0.915, 'starter': 0.918, 'backup': 0.915, 'questionable': 0.909, 'returner': 0.915},
+       3: {'all': 0.901, 'starter': 0.903, 'backup': 0.901, 'questionable': 0.911, 'returner': 0.901},
+       4: {'all': 0.873, 'starter': 0.876, 'backup': 0.873, 'questionable': 0.87, 'returner': 0.873},
+       5: {'all': 0.866, 'starter': 0.87, 'backup': 0.866, 'questionable': 0.863, 'returner': 0.866}},
+ 'DEF': {1: {'all': 0.968, 'starter': 0.974, 'backup': 0.968, 'questionable': 0.968, 'returner': 0.968},
+         2: {'all': 0.973, 'starter': 0.983, 'backup': 0.973, 'questionable': 0.973, 'returner': 0.973},
+         3: {'all': 0.984, 'starter': 1.0, 'backup': 0.984, 'questionable': 0.984, 'returner': 0.984},
+         4: {'all': 0.968, 'starter': 0.986, 'backup': 0.968, 'questionable': 0.968, 'returner': 0.968},
+         5: {'all': 0.975, 'starter': 0.997, 'backup': 0.975, 'questionable': 0.975, 'returner': 0.975}}}
+TABLE_REFIT = TABLE
+REFIT_SERVED = (MIN_LEVEL, MIN_P_PLAY, tuple(HORIZONS)) == tuple(
+    derived_later.DERIVED[n] for n in ("delivery.MIN_LEVEL", "delivery.MIN_P_PLAY", "delivery.HORIZONS"))
+TABLE = TABLE_REFIT if REFIT_SERVED else TABLE_TODAY

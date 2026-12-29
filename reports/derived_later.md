@@ -406,3 +406,28 @@ What an earlier-week board will read instead (the served factor, before → afte
 +3 0.875 → 0.883, +4 0.854 → 0.856, +5 0.847 → 0.848, +6 0.847 → 0.829, +10 0.847 → 0.791, +15 0.847 → 0.715: later
 weeks one to five rise slightly, weeks six on fall, so a Week 1–10 board's rest of season, drop costs and bids fall
 for every QB/RB/WR/TE/K (DEF unchanged).
+
+## PM review of the switch-on (29 Dec 2026, on Opus: the Fable limit was hit; owner 26 Dec: "Carry on on Opus (Recommended)")
+
+Every worker claim was checked against the files; the fresh checker re-ran the primary from rebuilt rows and matched t2
+exactly (weekly MAE 6.0644 → 6.0002, +1.06%, z 9.21; rest-of-season sum 24.584 → 24.950, −1.49%, z −2.61; pick-right
+0.000 on one shared set of 2,126,937 close pairs; `protocol.verdict` "adopt", 2-SE, 6 of 6 seasons). Its three gaps:
+
+1. **Off did not bring back today's numbers (closed).** Only the six names went through `derived_later.get()`; the
+   hard-coded refit stayed, so off served 0.940 … 0.848 flat from 5 weeks out, a state never scored. `delivery.py` now
+   keeps main's table as `TABLE_TODAY` and serves the refit (`TABLE_REFIT`) only while the population it was fitted on
+   (MIN_LEVEL, MIN_P_PLAY, HORIZONS) all read derived (`REFIT_SERVED`); `delivery()` and `cell()` flatten at the table's
+   own last horizon. Off, or any population name held (the guard's remedy), serves 0.919, 0.896, 0.875, 0.854, 0.847,
+   exactly main. New tests `test_off_process_serves_todays_table` (three off states, fresh processes) and
+   `test_todays_table_is_mains`; reverting the selection to always-refit fails the suite.
+2. **The docs gave the served switch the cell arm's numbers (closed).** `.claude/rules/injuries.md`, `delivery.py` and
+   `derived_later.py` now state what the board serves (+1.06% weekly, sums 1.49% worse, pick-right 0 by construction)
+   beside job 7's cell arm (+0.63%, 2.69% worse; the brief's wording) and retire the self-chosen-pairs +0.25 points.
+3. **docs_check against origin/main fails (rebutted as a branch defect; left to the integrator).** All 13 missing
+   lines are origin/main PR 168's build-status wording; against the merge base 55a97130 it finds 0. This job may not
+   merge; merge-tree shows no conflicts, so merging origin/main before the PR clears it.
+
+Open, not blocking: `data/season_guard.json` later_delivery remembers 2022 at z −2.24, the cell arm's weekly number, as
+the brief and the owner's line set it. On the served arm no weekly season is clearly worse, while the rest-of-season sum
+is clearly worse in 2023 (z −3.35) and 2024 (z −2.31); the monitor rule watches the weekly measure only. Re-pointing it
+(remembers null weekly, also watch the sums in 2023 and 2024) is the owner's call.
