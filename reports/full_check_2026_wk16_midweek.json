@@ -1,0 +1,390 @@
+{
+ "controls": {
+  "R3_rebuilt_from_members_vs_stored_max": 0.0,
+  "frame_rows_ranked_fresh_by_my_columns": 5332,
+  "frame_rows_ranked_fresh_by_store": 5332,
+  "fresh_ship_rebuilt_vs_te_frame_simple_max": 0.0,
+  "member_used": "stored R3m + (refit on Wednesday ranks - refit on fresh ranks)",
+  "refit_on_fresh_vs_stored_R3m": {
+   "exact": false,
+   "max": 4.7005,
+   "mean_abs": 0.1047,
+   "rows": 5332,
+   "share_within_0.05": 0.7035
+  }
+ },
+ "ledger_scrapes_read": true,
+ "other": {
+  "fresh_ship_vs_champion_same_rows": {
+   "pick_right": {
+    "a_all": 0.7108,
+    "a_close_own": 0.5975,
+    "a_on_b_close": 0.5874,
+    "b_all": 0.7177,
+    "b_close": 0.6024,
+    "close_pairs_by_a": 69323,
+    "close_pairs_by_b": 67469,
+    "pairs": 148800
+   },
+   "pooled": {
+    "gain": 0.0552,
+    "mae_a": 3.7473,
+    "mae_b": 3.6921,
+    "n": 5346,
+    "pct": 0.0147,
+    "se": 0.0108,
+    "seasons": 6,
+    "z": 5.12
+   },
+   "season_pct": {
+    "2021": 0.0196,
+    "2022": 0.0046,
+    "2023": 0.0147,
+    "2024": 0.0132,
+    "2025": 0.0109,
+    "2026": 0.0246
+   },
+   "season_z": {
+    "2021": 2.31,
+    "2022": 0.59,
+    "2023": 2.2,
+    "2024": 1.98,
+    "2025": 1.78,
+    "2026": 3.91
+   }
+  },
+  "top12_vs_E6_shift": {
+   "pick_right": {
+    "a_all": 0.6017,
+    "a_close_own": 0.5683,
+    "a_on_b_close": 0.5657,
+    "b_all": 0.6055,
+    "b_close": 0.5702,
+    "close_pairs_by_a": 4426,
+    "close_pairs_by_b": 4246,
+    "pairs": 6270
+   },
+   "pooled": {
+    "gain": -0.0124,
+    "mae_a": 5.5745,
+    "mae_b": 5.5869,
+    "n": 1140,
+    "pct": -0.0022,
+    "se": 0.0212,
+    "seasons": 6,
+    "z": -0.58
+   },
+   "season_pct": {
+    "2021": 0.0014,
+    "2022": -0.0067,
+    "2023": 0.0063,
+    "2024": -0.0053,
+    "2025": -0.015,
+    "2026": 0.0063
+   },
+   "season_z": {
+    "2021": 0.17,
+    "2022": -0.82,
+    "2023": 0.79,
+    "2024": -0.49,
+    "2025": -1.51,
+    "2026": 0.58
+   }
+  },
+  "wednesday_ship_vs_E6_shift": {
+   "pick_right": {
+    "a_all": 0.7143,
+    "a_close_own": 0.602,
+    "a_on_b_close": 0.6,
+    "b_all": 0.7157,
+    "b_close": 0.6031,
+    "close_pairs_by_a": 69736,
+    "close_pairs_by_b": 69070,
+    "pairs": 148847
+   },
+   "pooled": {
+    "gain": 0.0077,
+    "mae_a": 3.7203,
+    "mae_b": 3.7126,
+    "n": 5346,
+    "pct": 0.0021,
+    "se": 0.0068,
+    "seasons": 6,
+    "z": 1.13
+   },
+   "season_pct": {
+    "2021": 0.0071,
+    "2022": 0.0,
+    "2023": 0.007,
+    "2024": 0.0003,
+    "2025": -0.0083,
+    "2026": 0.0066
+   },
+   "season_z": {
+    "2021": 1.83,
+    "2022": 0.01,
+    "2023": 1.61,
+    "2024": 0.06,
+    "2025": -1.65,
+    "2026": 1.31
+   }
+  },
+  "wednesday_ship_vs_fresh_ship": {
+   "pick_right": {
+    "a_all": 0.7176,
+    "a_close_own": 0.6023,
+    "a_on_b_close": 0.6072,
+    "b_all": 0.7157,
+    "b_close": 0.6031,
+    "close_pairs_by_a": 67519,
+    "close_pairs_by_b": 69072,
+    "pairs": 148849
+   },
+   "pooled": {
+    "gain": -0.0205,
+    "mae_a": 3.6921,
+    "mae_b": 3.7126,
+    "n": 5346,
+    "pct": -0.0056,
+    "se": 0.0062,
+    "seasons": 6,
+    "z": -3.32
+   },
+   "season_pct": {
+    "2021": -0.0034,
+    "2022": -0.0037,
+    "2023": -0.0016,
+    "2024": -0.0071,
+    "2025": -0.0131,
+    "2026": -0.004
+   },
+   "season_z": {
+    "2021": -1.1,
+    "2022": -1.01,
+    "2023": -0.4,
+    "2024": -1.57,
+    "2025": -2.9,
+    "2026": -0.9
+   }
+  },
+  "weeks_13_16_vs_champion": {
+   "pick_right": {
+    "a_all": 0.7214,
+    "a_close_own": 0.6089,
+    "a_on_b_close": 0.6009,
+    "b_all": 0.7288,
+    "b_close": 0.617,
+    "close_pairs_by_a": 18113,
+    "close_pairs_by_b": 18157,
+    "pairs": 39927
+   },
+   "pooled": {
+    "gain": 0.0412,
+    "mae_a": 3.6804,
+    "mae_b": 3.6392,
+    "n": 1392,
+    "pct": 0.0112,
+    "se": 0.0225,
+    "seasons": 6,
+    "z": 1.83
+   },
+   "season_pct": {
+    "2021": 0.0259,
+    "2022": 0.009,
+    "2023": 0.0115,
+    "2024": 0.0026,
+    "2025": -0.0127,
+    "2026": 0.0319
+   },
+   "season_z": {
+    "2021": 1.63,
+    "2022": 0.67,
+    "2023": 0.78,
+    "2024": 0.14,
+    "2025": -0.92,
+    "2026": 2.31
+   }
+  }
+ },
+ "qb_change": {
+  "gain": -0.0084,
+  "mae_a": 2.9241,
+  "mae_b": 2.9326,
+  "n": 411,
+  "pct": -0.0029,
+  "se": 0.0454,
+  "z": -0.19
+ },
+ "rank_sources": [
+  "history",
+  "ledger 2026-11-27",
+  "ledger 2026-12-04",
+  "ledger 2026-12-11",
+  "ledger 2026-12-18",
+  "ledger 2026-12-25"
+ ],
+ "ranked_share": {
+  "fresh": 0.9974,
+  "wednesday": 0.9609
+ },
+ "registered_targeted_z": {
+  "qb_change": -0.19,
+  "top12": -0.57
+ },
+ "seeds": "none (linear LAD refit, deterministic)",
+ "store_commit": "3776b85a",
+ "te_rows_without_a_game_date": 0,
+ "top12": {
+  "gain": -0.0203,
+  "mae_a": 5.5666,
+  "mae_b": 5.5869,
+  "n": 1140,
+  "pct": -0.0036,
+  "se": 0.0358,
+  "seasons": 6,
+  "z": -0.57
+ },
+ "top24": {
+  "gain": 0.0324,
+  "mae_a": 5.1751,
+  "mae_b": 5.1427,
+  "n": 2280,
+  "pct": 0.0063,
+  "se": 0.023,
+  "seasons": 6,
+  "z": 1.41
+ },
+ "variant": "te_blend_midweek_refit",
+ "verdict_word": "HOLDS",
+ "vs_champion": {
+  "pick_right": {
+   "a_all": 0.7107,
+   "a_close_own": 0.5975,
+   "a_on_b_close": 0.5927,
+   "b_all": 0.7158,
+   "b_close": 0.6032,
+   "close_pairs_by_a": 69323,
+   "close_pairs_by_b": 69031,
+   "pairs": 148808
+  },
+  "pooled": {
+   "gain": 0.0347,
+   "mae_a": 3.7473,
+   "mae_b": 3.7126,
+   "n": 5346,
+   "pct": 0.0093,
+   "se": 0.0118,
+   "seasons": 6,
+   "z": 2.94
+  },
+  "season_check_clearly_worse": [],
+  "seasons": {
+   "2021": {
+    "gain": 0.0616,
+    "mae_a": 3.8053,
+    "mae_b": 3.7437,
+    "n": 915,
+    "pct": 0.0162,
+    "se": 0.0337,
+    "z": 1.83
+   },
+   "2022": {
+    "gain": 0.003,
+    "mae_a": 3.5311,
+    "mae_b": 3.528,
+    "n": 942,
+    "pct": 0.0009,
+    "se": 0.0275,
+    "z": 0.11
+   },
+   "2023": {
+    "gain": 0.048,
+    "mae_a": 3.6346,
+    "mae_b": 3.5866,
+    "n": 867,
+    "pct": 0.0132,
+    "se": 0.0273,
+    "z": 1.76
+   },
+   "2024": {
+    "gain": 0.0235,
+    "mae_a": 3.8125,
+    "mae_b": 3.789,
+    "n": 860,
+    "pct": 0.0062,
+    "se": 0.0274,
+    "z": 0.86
+   },
+   "2025": {
+    "gain": -0.0078,
+    "mae_a": 3.8447,
+    "mae_b": 3.8525,
+    "n": 910,
+    "pct": -0.002,
+    "se": 0.0283,
+    "z": -0.27
+   },
+   "2026": {
+    "gain": 0.0799,
+    "mae_a": 3.8555,
+    "mae_b": 3.7756,
+    "n": 852,
+    "pct": 0.0207,
+    "se": 0.0288,
+    "z": 2.77
+   }
+  },
+  "seasons_won": 5,
+  "still_holds": true,
+  "weeks_13_16": {
+   "2021_25_all_weeks_pooled": {
+    "gain": 0.0257,
+    "mae_a": 3.7256,
+    "mae_b": 3.7,
+    "n": 4494,
+    "pct": 0.0069,
+    "se": 0.0129,
+    "seasons": 5,
+    "z": 1.98
+   },
+   "2021_25_by_season_z": {
+    "2021": 1.63,
+    "2022": 0.67,
+    "2023": 0.78,
+    "2024": 0.14,
+    "2025": -0.92
+   },
+   "2021_25_pooled": {
+    "gain": 0.027,
+    "mae_a": 3.7123,
+    "mae_b": 3.6854,
+    "n": 1152,
+    "pct": 0.0073,
+    "se": 0.0252,
+    "seasons": 5,
+    "z": 1.07
+   },
+   "2026": {
+    "gain": 0.1125,
+    "mae_a": 3.5209,
+    "mae_b": 3.4084,
+    "n": 240,
+    "pct": 0.0319,
+    "se": 0.0488,
+    "z": 2.31
+   },
+   "2026_all_weeks": {
+    "gain": 0.0799,
+    "mae_a": 3.8555,
+    "mae_b": 3.7756,
+    "n": 852,
+    "pct": 0.0207,
+    "se": 0.0288,
+    "z": 2.77
+   },
+   "note": "2026 Weeks 13-16 beside 2021-25; four weeks alone decide nothing"
+  }
+ },
+ "wednesday_vs_fresh_member_mean_abs_change": 1.0001,
+ "weekly_fits": 100
+}

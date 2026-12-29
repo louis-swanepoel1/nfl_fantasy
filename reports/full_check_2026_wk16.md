@@ -2,7 +2,7 @@
 
 29 Dec 2026 (SAST). Research and report only: no switch, model, export, params file or page changed. The owner decides (25 Dec 2026: "Watch and tell (Recommended)").
 
-**In one line:** every adopted change this check covers still holds on the rolling origin; two items are flagged as weakened for the owner (the card range's 80% band ran too wide before the 24 Dec spread change, and the TE blend is only level with own_model once own_model keeps its rank inputs); nothing reads reversed.
+**In one line:** every adopted change this check covers still holds on the rolling origin (the TE blend on midweek builds included); the live-replay leg was not done as asked (no same-timestamp rebuild is possible from what is stored); two items are flagged as weakened for the owner (the card range's 80% band ran too wide before the 24 Dec spread change, and the TE blend is only level with own_model once own_model keeps its rank inputs); nothing reads reversed.
 
 ## Verdict table
 
@@ -17,13 +17,13 @@ Words as registered before any score (holds / weakened / reversed / not judged).
 | TE blend, all rows (vs the store's rank-free own_model) | holds | +1.47%, z +5.66; 6/6 seasons | 2021-25 +1.25%, z +4.28; 2026 +2.53%, z +4.57; 2021-25 Wk13-16 +1.10%, z +2.03; 2026 Wk13-16 +2.99%, z +3.23 (n 240) | True | n 71; MAE 3.98 vs own_model 4.09 (+0.106, z +1.57); close pairs 57.8% vs 57.3% | Read from the training job's store, no refit, seeds none. Close pairs 60.2% vs 58.7%. |
 | TE blend, top 12 | holds | +0.51%, z +1.11 (top 24 +0.96%, z +2.90) | season z -0.16 / -0.62 / -0.45 / +0.24 / +1.47 / +2.34 (2021..2026) | n/a (a view) | top 12 on the ledger: MAE 4.46 (n 38) | View z above -1. |
 | TE blend, QB change | holds | +1.09%, z +1.29 (n 411; equal seasons z +1.14) | season z -0.12 / -0.46 / +1.56 / +1.42 / +0.36 / +0.56 | n/a (a view) | not split on the ledger | View z above -1. |
-| TE blend, midweek builds | not judged | not computed (needs the rank member refitted on Wednesday scrapes; nothing is refitted here) | n/a | n/a | frozen rows 48+ h before kickoff: n 1; first publication 48+ h: n 54, +0.065, z +1.13; inside 48 h frozen: n 70, +0.084, z +1.31 | Adoption reference: Wednesday ship +1.30% (z 4.5). |
+| TE blend, midweek builds (added by the PM review: `te_blend_midweek_refit`) | holds | Wednesday ship vs the store's champion +0.93%, z +2.94; 5/6 seasons | season z +1.83 / +0.11 / +1.76 / +0.86 / -0.27 / +2.77 (2021..2026); 2021-25 Wk13-16 +0.73%, z +1.07; 2026 Wk13-16 +3.19%, z +2.31 (n 240) | True | first publication 48+ h before kickoff: n 54, +0.065, z +1.13; frozen rows 48+ h: n 1 | Rank member refitted weekly, scored on the scrape a Wednesday build reads (96.1% of rows ranked, 99.7% fresh). Top 12 -0.36%, z -0.57; QB change z -0.19 (both above -1). Stale ranks cost -0.56% (z -3.32) against the fresh ship; vs the rank-free recipe +0.21%, z +1.13. Close pairs 60.3% vs 59.3%. Control not exact (below). Adoption reference +1.30% (z 4.5). |
 | TE blend vs own_model as wired (extra cut, rank inputs on) | **weakened** | +0.00%, z +0.02; 3/6 seasons | 2021-25 -0.09%, z -0.32; 2026 +0.45%, z +0.82; 2021-25 Wk13-16 +0.38%, z +0.78; 2026 Wk13-16 +2.20%, z +2.36 (n 240) | False | n 71; MAE 3.98 vs own_model 4.09 (+0.106, z +1.57); close pairs 57.8% vs 57.3% | Level, not worse: QB-change rows -1.78%, z -1.69 put it in the weakened band; new team -4.44%, z -2.44. Registered after its two MAE levels were seen. Option card below. |
 | Range on a card (refit, by position) | p10-p90 **weakened**; p25-p75 holds | ledger only | ledger only | n/a | n 556 played: inside p10-p90 85.1% (target 80), p25-p75 52.2% (target 50). RB 88.3% / 53.1%; WR 82.4% / 50.0%; K 92.3% / 55.8%; QB 81.8% / 52.7%; TE 87.3% / 56.3%; DEF 80.9% / 48.5% | Too wide at RB and K in Weeks 13-15; the one week under the 24 Dec spread change (Week 16) holds at RB, WR, DEF. No graded row yet under the 0.9-a-season table. Never 'reversed' from four weeks. |
 | Chance to play (recalibration) | holds | ledger only | ledger only | n/a | Brier 0.0111 vs 0.0592 everyone-plays (n 591, z +6.30); after the pair (Week 16 only) 0.0059 vs 0.0531; first publication 0.0517 vs 0.0602 (z +1.03) | Frozen numbers are mostly published after inactives. The first-publication cut barely holds: left-over Out statuses on the Monday build (12 of 24 players given under 20% played). |
 | Plays-hurt discount | not judged | ledger only | ledger only | n/a | 0 ledger rows store plays_hurt; listed players who played: actual minus healthy number +0.59 +- 0.82 (n 67; after the pair n 4) | Not gradable from the ledger as it is written today. |
 | Watch rows: median 3+ under the mean | not judged (watch item, report only) | 252 rows (RB 136, WR 80, TE 36); median vs mean+shift: RB z +1.52, WR z +0.41, TE z -0.77 | 2026: RB 2, WR 8, TE 0 rows | n/a | own_model's median 3+ under on 21 of 381 rows (5.5%): MAE 6.43 vs mean 5.36, z -1.52; the served blend number on 4 rows | Few rows; no sign either way. Keep watching. |
-| Live replay (Week 16 saved state, RB and TE) | not judged (descriptive) | n/a | n/a | n/a | 92 rows: 12.0% identical to 0.05, mean abs difference 0.85; the 7 rows frozen before the next export reached main: mean abs 0.08, max 0.19 | Week 15 has no saved state. Differences trace to the rank member arriving, newer exports and late statuses (below). |
+| Live replay (Week 16 saved state, RB and TE) | **not done as asked** (descriptive only) | n/a | n/a | n/a | 92 rows: 12.0% identical to 0.05, mean abs difference 0.85; the 7 rows frozen before the next export reached main: mean abs 0.08, max 0.19 | Week 15 has no saved state. Differences trace to the rank member arriving, newer exports and late statuses (below). |
 
 ## Recommendations for the owner (nothing was changed)
 
@@ -206,7 +206,21 @@ The median fit is closer on the typical row but catches up more slowly on the pl
 | top 24 | +0.96%, z +2.90 | +0.74 / +0.11 / +0.91 / +0.28 / +2.18 / +3.04 |
 | QB change | +1.09%, z +1.29 | -0.12 / -0.46 / +1.56 / +1.42 / +0.36 / +0.56 |
 
-- **Midweek builds: not computed on the rolling origin.** not computed: a Wednesday-scrape ship needs the rank member (R3m) refitted per week on Wednesday scrapes (reports/foundation_wirein.md); the store holds only the fresh-scrape series and .cache/blend/midweek.json is not on this machine; nothing is refitted in this check.
+- **Midweek builds: holds (added by the PM review, `te_blend_midweek_refit`, registered in 37dfb7db before its score).** The first pass left this leg out because the registered `te_blend_midweek` said "do not refit". The new variant repeats `reports/foundation_wirein.md` "Midweek (Wednesday) ranks, TE" on this check's frame: the rank member (a LAD line on the weekly rank, deterministic, no seeds) is refitted each week on the fresh ranks of the rows before it, then scored on the scrape a Wednesday build reads; the other members are the store's series.
+
+| Wednesday ship against | Pooled | Seasons 2021..2026 (z) |
+|---|---|---|
+| the store's champion (the word) | +0.93%, z +2.94, MAE 3.7473 -> 3.7126, n 5346; 5/6 won; still_holds True | +1.83 / +0.11 / +1.76 / +0.86 / -0.27 / +2.77 |
+| the rank-free recipe (E6 + shift) | +0.21%, z +1.13 | +1.83 / +0.01 / +1.61 / +0.06 / -1.65 / +1.31 |
+| the fresh ship (cost of a stale scrape) | -0.56%, z -3.32 | -1.10 / -1.01 / -0.40 / -1.57 / -2.90 / -0.90 |
+| top 12 a week, vs champion | -0.36%, z -0.57 (top 24 +0.63%, z +1.41) | |
+| top 12 a week, vs E6 + shift | -0.22%, z -0.58 | +0.17 / -0.82 / +0.79 / -0.49 / -1.51 / +0.58 |
+| QB-change rows, vs champion | -0.29%, z -0.19 (n 411) | |
+| Weeks 13-16, vs champion | 2021-25 +0.73%, z +1.07 (n 1152) beside 2026 +3.19%, z +2.31 (n 240) | |
+
+  - Pick-right on close pairs: 60.3% vs the champion's 59.3% on the same 69,031 pairs (no SE).
+  - Reading: a Wednesday build still beats the champion, by about two thirds of the fresh gain (+0.93% against +1.47%). Among the top 12 and on QB-change rows it is level, not better. Against the rank-free recipe the stale rank member adds little (z 1.1; it was +0.37%, z 2.2 at adoption) and 2025 went against it (z -1.65). Nothing here is below the registered bars.
+  - **Control, not exact:** the refit on fresh ranks differs from the store's rank member by 0.10 points on average (70% of rows within 0.05, largest 4.70), because this check's rows are not the training job's matrices. As registered for that case, the number used is the store's member plus the refit's Wednesday-minus-fresh difference, so the fit mismatch cancels to first order. The other two controls are exact (R3 rebuilt from its members: 0.0; the fresh ship rebuilt: 0.0). No lean, high-line lift or triggered recency (recipe and shift only, as the adoption test). File `reports/full_check_2026_wk16_midweek.json`.
 - Ledger 2026 instead: frozen TE rows published 48+ hours before kickoff n 1 (decides nothing); first publications 48+ hours before kickoff n 54: blend MAE 4.38 vs own_model 4.45 (+0.065, z +1.13).
 - Unranked TE rows only (served vs champion): n 14 over 4 seasons, no SE: not judged.
 - Not modelled in this frame: triggered recency (TRIGGER_RECENT_W 0.10 at TE): needs the feature store's expected-points columns; q_swap in the QB-change lean (not on the rebuilt rows; qb_good_delta and om_newqb are); the shift's earlier rows are the frame's graded weeks 2-17 (the job also counts Week 18 rows it holds).
@@ -436,15 +450,23 @@ Causes are read from the row (status, recipe, publication time, lean); the teamm
 | te_blend_all | diagnostic | +1.47%, z +5.66: holds |
 | te_blend_top12 | diagnostic | +0.51%, z +1.11; top 24 +0.96%, z +2.90 |
 | te_blend_qb_change | diagnostic | +1.09%, z +1.29 |
-| te_blend_midweek | diagnostic | rolling origin not computed: needs the rank member refitted on Wednesday scrapes (no refit in this check; `.cache/blend/midweek.json` absent); ledger split given |
+| te_blend_midweek | diagnostic | rolling origin not computed under its own spec (no refit); ledger split given |
+| te_blend_midweek_refit | extra diagnostic (PM review, registered 37dfb7db before its score) | Wednesday ship vs champion +0.93%, z +2.94, 5/6: holds; top 12 z -0.57, QB change z -0.19; vs E6+shift z +1.13; vs fresh ship z -3.32 |
 | te_blend_vs_wired_own_model | extra diagnostic | +0.00%, z +0.02: weakened (QB-change view) |
 | ledger_grade_wk13_16 | diagnostic | descriptive (tables above) |
 | range_coverage_wk13_16 | diagnostic | p10-p90 weakened, p25-p75 holds |
 | chance_brier_wk16 | diagnostic | holds; plays-hurt and report-only parts not gradable (not stored on ledger rows) |
 | chance_brier_first_pub | extra diagnostic | holds, barely (z +1.03) |
 | watch_rows_3_under | diagnostic | report only (ledger and rolling) |
-| live_replay_one_week | diagnostic | Week 16 saved state, RB and TE; Week 15 and WR not replayed (no saved state) |
+| live_replay_one_week | diagnostic | not done as asked: a re-score of one saved state (Week 16, RB and TE), 7 of 92 rows close in time to their publication; no same-timestamp rebuild |
 | RB and WR blend store reads | optional, not registered | not run |
+
+## How the fresh checker's two gaps were answered (PM review)
+
+1. **The TE blend's midweek-builds leg was missing: closed.** `te_blend_midweek_refit` was registered (commit 37dfb7db) before scoring and run: Wednesday ship vs the store's champion +0.93%, z +2.94, 5 of 6 seasons, top 12 z -0.57, QB change z -0.19: holds. The TE blend's verdict now covers top 12, QB change and midweek builds. Caveat: the rank-member control is not exact on this frame (see the TE section).
+2. **The live replay is not a rebuild at the publication's timestamp: open.** It cannot be made from what is stored (one saved state, no dated inputs). The verdict row now says "not done as asked". This leg of the full check remains unmet; the owner's question is whether to keep each build's state so the season-end check can do it.
+
+The checker's re-run of the registered scorers matched every committed number (0 differing leaves in the rolling and ledger JSON).
 
 ## Limits
 
@@ -453,7 +475,8 @@ Causes are read from the row (status, recipe, publication time, lean); the teamm
 - TE blend: read from the training job's store, no refit, seed count none. The frame was rebuilt here from the store's series, without triggered recency or q_swap; the shift counts Weeks 2-17.
 - 'From raw' means the training packs plus this season's matrix rows with every own_model field recomputed now; the packs' matrix columns were not re-derived from nflverse files.
 - own_model as wired is not rank-free (own_model.NEEDS holds rank inputs); both arms of the primary carry them, so the median-fit comparison is unaffected.
-- The live replay is a re-score of one local build's saved state against later publications, RB and TE only.
+- **The live-replay leg of the full check is not met.** What ran is a re-score of one local build's saved state (24 Dec 17:28 SAST) against publications mostly 1 to 4 days later, RB and TE only; 7 of 92 rows are close in time (mean abs 0.08, max 0.19). A rebuild at a publication's own timestamp needs the build's inputs as they were (Sleeper statuses, lines, the export in force); only the latest blend state is kept, and `build_board.py --replay` needs the network and today's export (fitted for Week 17) would fall back for Week 16. To make the next full check able to do it, each full build's blend state would have to be kept with the ledger publication (a build change, for the owner to decide).
+- The midweek check's rank-member control is not exact on this frame (mean abs 0.10); the registered fallback (stored member plus the refit's Wednesday-minus-fresh difference) was used.
 - The plays-hurt discount and the report-only chance cannot be graded until the ledger stores them on frozen rows.
 
 ## Owner decisions relied on
@@ -479,7 +502,7 @@ From CLAUDE.md (not in the decisions file):
 ## Files
 
 - `reports/full_check_2026_wk16_ledger.json`, `reports/full_check_2026_wk16_rolling.json`, `reports/full_check_2026_wk16_replay.json`; `reports/scorecard_2026.md`; registry `reports/registry/full_check_2026_wk16.jsonl`.
-- `scripts/dev/fullcheck4/ledger.py`, `rolling.py`, `replay.py`.
+- `scripts/dev/fullcheck4/ledger.py`, `rolling.py`, `replay.py`, `midweek.py`; `reports/full_check_2026_wk16_midweek.json`.
 
 ## PR-ready check
 
@@ -495,6 +518,14 @@ Full `python3 scripts/dev/pr_ready.py` (every offline suite, 19 minutes):
 
 ```
 gate: PASS | numpy: Ran 4576 tests in 578.493s OK (skipped=3) | no numpy: Ran 4576 tests in 550.207s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
+
+After the PM review's midweek addition, `python3 scripts/dev/pr_ready.py --only tests.test_protocol tests.test_dev_tools tests.test_ledger`:
+
+```
+gate: PASS | numpy: Ran 128 tests in 4.272s OK | no numpy: Ran 128 tests in 3.584s OK (skipped=4)
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
