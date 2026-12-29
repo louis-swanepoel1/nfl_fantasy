@@ -44,6 +44,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import derived_keyrole
 from model import SKILL, PLAYOFF_WEEKS, back_by, pct, player_games, say_fit, season_share, to_play
 import status as AV
 from sources import norm_name, num
@@ -636,7 +637,7 @@ def opp(pos: str) -> str:
 
 def is_first_choice(pos: str, pre: dict, split: dict) -> bool:
     k = opp(pos)
-    if pre["games"] < 2 or pre[k] < LEAD.get(pos, 0.15):
+    if pre["games"] < 2 or pre[k] < derived_keyrole.get("returns.LEAD", LEAD).get(pos, 0.15):
         return False
     w = split[f"with_{k}"]
     return w is None or pre[k] >= w
@@ -648,7 +649,7 @@ def is_inflated(pos: str, split: dict) -> bool:
     if d is None:
         return False
     w = split[f"with_{k}"] or 0.0
-    return d - w >= INFLATED.get(pos, 0.05)
+    return d - w >= derived_keyrole.get("returns.INFLATED", INFLATED).get(pos, 0.05)
 
 
 def post_share(params: dict, pos: str, dim: str, split: dict) -> float | None:

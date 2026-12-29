@@ -1,0 +1,307 @@
+{
+ "_note": "Committed before any score (registry key_role_20261228). Today's value is in every grid and is the control (scores exactly 0). An edge pick extends by the same step until the curve falls, then a half-step refine; each extension is logged in 'extensions'. 'bound' = a natural bound (nothing lies beyond it): a pick there is not an edge to extend; stated here, before any score.",
+ "model.NOISE_WEIGHT": {
+  "today": 0.5,
+  "grid": [
+   0.0,
+   0.125,
+   0.25,
+   0.375,
+   0.5,
+   0.625,
+   0.75,
+   0.875,
+   1.0
+  ],
+  "bound": [
+   0.0,
+   1.0
+  ],
+  "how": "model.NOISE_WEIGHT set in memory. 0 = a noisy game is left out of the window (the code's older path); 1 = rule 3 off (a noisy game counts fully)."
+ },
+ "model.BIG_PASS_GAME": {
+  "today": 45,
+  "grid": [
+   20,
+   24,
+   27,
+   30,
+   33,
+   36,
+   39,
+   42,
+   45,
+   48,
+   51,
+   55,
+   60,
+   999
+  ],
+  "bound": [
+   999
+  ],
+  "how": "model.BIG_PASS_GAME set in memory; one constant with two readers walked together (the noise mark in _mark_noise and the team pass-attempt mean in recent_team). 999 = no game is a big pass game (the rule off)."
+ },
+ "model.RB_CORE_SHARE": {
+  "today": 0.3,
+  "grid": [
+   0.0,
+   0.05,
+   0.1,
+   0.15,
+   0.2,
+   0.25,
+   0.3,
+   0.35,
+   0.4,
+   0.5,
+   0.6
+  ],
+  "how": "model.RB_CORE_SHARE set in memory (core_backs).",
+  "bound": [
+   0.0
+  ]
+ },
+ "model.RANK_RATIO": {
+  "today": 0.9,
+  "grid": [
+   0.0,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   1.0,
+   1.1,
+   1.3,
+   1.6
+  ],
+  "bound": [
+   0.0
+  ],
+  "how": "model.RANK_RATIO set in memory (_mark_noise). 0 = any core teammate's absence can inflate a role."
+ },
+ "model.RB_INFLATED_JUMP": {
+  "today": 0.1,
+  "grid": [
+   0.0,
+   0.025,
+   0.05,
+   0.075,
+   0.1,
+   0.125,
+   0.15,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   1.0
+  ],
+  "bound": [
+   0.0,
+   1.0
+  ],
+  "how": "model.RB_INFLATED_JUMP set in memory (_mark_noise, RB only). 0 = only the 1.5x test is left."
+ },
+ "model.CORE_MIN_GAMES": {
+  "today": 3,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   8
+  ],
+  "bound": [
+   1
+  ],
+  "how": "model.CORE_MIN_GAMES set in memory (core_receivers, core_backs); core_receivers' per-Data cache is bypassed under a variant so no value leaks. 1 = one game with the team is enough."
+ },
+ "model.BIG_FAVOURITE": {
+  "today": 7.0,
+  "grid": [
+   0.0,
+   1.0,
+   2.0,
+   2.5,
+   3.0,
+   3.5,
+   4.0,
+   5.0,
+   6.0,
+   7.0,
+   8.0,
+   9.0,
+   10.0,
+   12.0,
+   14.0
+  ],
+  "how": "F2: the cut applied to the stored spread of each candidate row; no row is rebuilt.",
+  "bound": [
+   0.0
+  ]
+ },
+ "own_model.USAGE_HL": {
+  "today": {
+   "RB": 6,
+   "TE": 6
+  },
+  "grid": {
+   "RB": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    16,
+    24,
+    32,
+    48,
+    96,
+    1000
+   ],
+   "TE": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    16,
+    24,
+    32,
+    48,
+    96,
+    1000
+   ]
+  },
+  "how": "own_model.USAGE_HL set in memory, every om_* field re-made, Base refitted weekly. Walk i sets each position to its i-th value (Base is one model per position, so the positions do not touch); judged per position. WR has no entry (it reads the last-6 mean) and is not walked.",
+  "bound": [
+   1000
+  ]
+ },
+ "own_model.LEVEL_PPO_PRIOR": {
+  "today": {
+   "RB": 0.8,
+   "WR": 1.7,
+   "TE": 1.5
+  },
+  "grid_scale": [
+   0.25,
+   0.5,
+   0.75,
+   1.0,
+   1.25,
+   1.5,
+   2.0,
+   3.0
+  ],
+  "how": "F4: each position's prior x the scale; om_ppo re-made and added to the Base inputs (Base + om_ppo), judged per position; today's scale 1.0 is the control."
+ },
+ "own_model.LEVEL_TOP": {
+  "today": {
+   "RB": 11.9,
+   "WR": 11.2,
+   "TE": 8.3
+  },
+  "grid_scale": [
+   0.6,
+   0.7,
+   0.8,
+   0.9,
+   1.0,
+   1.1,
+   1.2,
+   1.4
+  ],
+  "how": "F4: each position's cut x the scale; om_top re-made and added to the Base inputs (Base + om_top), judged per position."
+ },
+ "own_model.BRK_K": {
+  "today": 60.0,
+  "grid": [
+   10.0,
+   20.0,
+   40.0,
+   60.0,
+   90.0,
+   120.0,
+   180.0,
+   300.0
+  ],
+  "how": "F4: b_brk and b_yaco re-made under K and added to the RB Base inputs (Base + b_brk + b_yaco); RB only."
+ },
+ "extensions": [
+  {
+   "constant": "model.BIG_FAVOURITE",
+   "added": [
+    0.0,
+    1.0,
+    2.0,
+    2.5,
+    3.5
+   ],
+   "why": "first unrecorded read: the 2027 pick (all candidates) sat on the lower edge 3.0; extended down by the step to 0 (0 = any favourite; below it the flag would mark underdogs, which is not rule 2) with a half-step either side of 3"
+  },
+  {
+   "constant": "model.BIG_PASS_GAME",
+   "added": [
+    20,
+    24,
+    27,
+    30
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick sat on the lower edge 33; extended down by the step to 20 (at 20 nearly every game is a 'big pass game', so every game is weighted alike and the team mean falls back to all games)"
+  },
+  {
+   "constant": "model.RB_CORE_SHARE",
+   "added": [
+    0.0,
+    0.05
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick (RB rows) sat on the lower edge 0.10; extended to 0 (0 = every back with 3 games is core; nothing lies below)"
+  },
+  {
+   "constant": "model.RB_INFLATED_JUMP",
+   "added": [
+    0.4,
+    0.5,
+    1.0
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick sat on the upper edge 0.30; extended up; 1.0 = no carry-share jump can reach it, the RB inflated-role mark off (nothing lies beyond)"
+  },
+  {
+   "constant": "model.RANK_RATIO",
+   "added": [
+    0.4,
+    0.6
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): the 2027 pick 0.5 is inside the grid: half-step refine either side"
+  },
+  {
+   "constant": "own_model.USAGE_HL",
+   "added": [
+    24,
+    32,
+    48
+   ],
+   "why": "first unrecorded read (c_score_r1.txt): RB's 2027 pick sat on the upper edge 16; extended up (TE walked at the same values)"
+  },
+  {
+   "constant": "own_model.USAGE_HL",
+   "added": [
+    96,
+    1000
+   ],
+   "why": "second unrecorded read (c_score_r2.txt): RB's 2027 pick sat on the extended edge 48; extended to 96 and to 1000 (no decay inside the usage window: the natural bound, nothing lies beyond)"
+  }
+ ]
+}

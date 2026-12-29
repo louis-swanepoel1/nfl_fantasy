@@ -1878,10 +1878,16 @@ class WeekMoves:
         self._kept: dict = {}
         self._moves: dict = {}
 
+    def gone(self, drop_id: str | None) -> str | None:
+        """The drop as this week's plan sees him: None when he is not mine or his game has kicked off
+        (locked: his points are banked whoever is dropped and his spot can't change, as DropCost counts
+        him), so a kicked-off drop never frees a spot for the pickup this week (key-role r3, 29 Dec 2026)."""
+        p = self.by_id.get(drop_id)
+        return None if p is None or p.get("locked") else drop_id
+
     def kept(self, drop_id: str | None) -> dict:
-        """The plan for my roster without `drop_id` (None: as it is)."""
-        if drop_id not in self.by_id:
-            drop_id = None
+        """The plan for my roster without `drop_id` (None: as it is; a kicked-off drop stays, gone())."""
+        drop_id = self.gone(drop_id)
         if drop_id not in self._kept:
             self._kept[drop_id] = self.plan([p for p in self.players if p["id"] != drop_id])
         return self._kept[drop_id]
@@ -1892,6 +1898,7 @@ class WeekMoves:
         so "he helps" doesn't hinge on the drop), starts, replaces, fills_hole, and
         would sit behind a starter in doubt: {"for", "than", "pts", "than_pts"} (short names), and
         "sub" when he would start in doubt with an auto-sub of his own: {"name", "slot"}."""
+        drop_id = self.gone(drop_id)
         key = (cand["id"], round(cand.get("exp_pts") or 0.0, 3), drop_id)
         if key in self._moves:
             return self._moves[key]
