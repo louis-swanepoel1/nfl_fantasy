@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Every board the same; a template for any league (owner, 29 Dec 2026)
+- **Owner** (29 Dec, verbatim): "Other teams' boars should look the same as mine. Work it as a template. I want anyone to be able to use it next year".
+- **Option cards** (29 Dec): "Any Sleeper league" (anyone = any league copying the app with its own league id); "Same look, same schedule (Recommended)" (every board in our league: same sections, same build status, same schedule; measure the minutes first).
+- **What we do today:** other teams' boards are rebuilt at 04:10 UTC, Wednesday's 16:10 and every merge (OTHER_TEAMS_BUDGET 600 s, 0 on team-news builds), show their own "This board is N days old" notice and a legend that they can be older; config.json holds this league and roster 11.
+- **In progress:** round 1 research on claude/board-parity (every difference between the owner's board and the others, traced to code; Actions minutes and latency if every board is built every time; the build plan) and claude/league-template (everything tied to this league or owner, the setup design and a draft guide; built in the off-season).
+
 ### One source for every number (owner, 28 Dec 2026)
 - **Owner** (28 Dec, verbatim): "Wrap and this week give me different point totals. Fix it. That's a horrible miss. Same data displaying differently depending on location is inexcusable. Check the entire site. Not allowed. Is should be pulled from one source, should it not? Keep it simple stupid".
 - **What we do today:** the live Week 16 board shows the owner's total three ways while Bates is still to play: This week hero 133.3 (the matchup simulation's mean), Starters band 133.6 (sum of the row numbers), Wrap hero 124.6 (points scored so far). Three fields, three computations.

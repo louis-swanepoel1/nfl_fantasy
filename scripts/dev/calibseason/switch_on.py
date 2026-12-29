@@ -27,7 +27,7 @@ REG = ROOT / "reports" / "registry" / "calib_season_on_20261227.jsonl"
 IDEA1, PRIMARY1 = "ridge_qb_def_on", "served_qb_def_both_on"
 SOUND = ("shrinkage read from the data (round 1 Part A): a heavier ridge on the QB and DEF Base fits, "
          "owner's word 27 Dec 2026")
-OFF = {"own_model.RIDGE": False, "matrix.RIDGE": False, "sim.SEASON_SHARE": False}
+OFF = {"own_model.RIDGE": False, "matrix.RIDGE": False, "sim.RANGE_SEASON_SHARE": False}
 
 
 def _short(per):

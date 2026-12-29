@@ -101,6 +101,10 @@ def augmented_rows(log=print) -> list[dict]:
                                   for f in ("own_model.py", "news.py", "status.py"))).hexdigest()[:16]
     sig = (f"{len(rows)}|{sum(1 for r in rows if r.get('actual') is not None)}|{OM.NEW_FIELDS}|{OM.FIELDS_VERSION}"
            f"|{src}")
+    import derived_kdef
+    sig += derived_kdef.state() and f"|kdef:{derived_kdef.state()}"   # "" while off: today's key unchanged
+    import derived_qbstat
+    sig += derived_qbstat.stamp() and f"|qbstat:{derived_qbstat.stamp()}"   # "" while off: today's key unchanged
     if path.exists():
         got = json.loads(gzip.decompress(path.read_bytes()))
         if got.get("sig") == sig:
@@ -108,6 +112,7 @@ def augmented_rows(log=print) -> list[dict]:
     t = time.time()
     hist = history_from_cache()
     ids = sleeper_to_gsis()
+    derived_qbstat.overlay(rows, CACHE, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
     by_sw = defaultdict(list)
     for r in rows:
         by_sw[(r["season"], r["week"])].append(r)
@@ -364,6 +369,10 @@ def wide_rows(rows_dir: Path | None = None) -> list[dict]:
         for r in _load_gz(p):
             r["_wide"] = True
             out.append(r)
+    import derived_qbstat   # the switched-on qb_own (keyed on its state; nothing while off)
+    if derived_qbstat.ON:
+        ids = sleeper_to_gsis()
+        derived_qbstat.overlay(out, CACHE, lambda r: r.get("gsis") or ids.get(r.get("sleeper_id") or ""))
     return out
 
 

@@ -49,6 +49,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import derived_calib as _DC
+import derived_kdef as DK
 import healthy_share as HS
 import status as AV
 
@@ -213,7 +214,7 @@ LABELS = {
     "om_xpts_imp": "Component points x team implied", "om_lead": "Lead back/receiver among those expected to play",
     "player_effect": "His own results against our number so far",
     "calib": "Median calibration", "qb_backup": "Not the expected starter: backup share",
-    "def_nq_late": "Opponent's new starter is a career backup",
+    "def_nq_late": "Opponent's new starter: no career start, a late pick",
     "ecr_wk_l": "Expert rank this week (log)", "ecr_wk_l2": "Expert rank this week (log, squared)",
     "ecr_wk_inv": "Expert rank this week (1/rank)", "ecr_wk_na": "Not in this week's expert ranks",
     "ecr_ros_l": "Expert rest-of-season rank (log)", "ecr_ros_l2": "Expert rest-of-season rank (log, squared)",
@@ -1211,7 +1212,7 @@ NEW_FIELDS = tuple(_HIST + _CTX + _FORM + _COND + _QBCH + _QBV + _EVENTS + _TREN
 # A row flag, not a field: his last played game's snap counts aren't out yet (History.snap_pending).
 # Not in NEW_FIELDS, FEATURES or any export column list; the blend's column guard reads it.
 SNAP_PENDING_ROW = "snap_pending"
-FIELDS_VERSION = 21  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
+FIELDS_VERSION = 22  # bump when a field's definition changes (offline caches key on it); 13: rank fields left (5 Dec 2026);
 #                      14: points history on league scoring at RB/WR, om_ret (7 Dec 2026);
 #                      15: expert ranks back with their scrape age, ecr_wk_age (owner, 7 Dec 2026)
 #                      16: rz and gl count a played game without a red-zone touch as 0 at RB/WR/TE
@@ -1228,6 +1229,12 @@ FIELDS_VERSION = 21  # bump when a field's definition changes (offline caches ke
 #                      21: rule 1's carry-over at WR (model.WR_CARRY_ON: last season's games inside a WR's season
 #                          target share from his 3rd healthy game: vol, share, exp_targets at WR); owner, 26 Dec 2026,
 #                          reports/wr_carry_on.md
+#                      22: job 3's derived K/DEF priors on (derived_kdef.ON; owner, 28 Dec 2026: "On, minus the two
+#                          shaky ones"): om_k_ppa (K_DECAY 0.45, K_TEAM_GAMES 6), def_nq_late and def_nq_r1
+#                          (NQ_VET_STARTS 1); reports/research_kdef_priors.md. Task 3 of calib-season round 3 may
+#                          add the WR shrink and QB_K under the same number
+#                          and covers the QB row field qb_own under derived_qbstat on (owner, 28 Dec 2026: "Switch
+#                          on all six"; this branch's unmerged bump to 22; qb_own's caches key on derived_qbstat.state())
 # The FIELDS_VERSION a skill/QB row's om_* fields were made under (add_fields writes it): a row cached under another
 # version (e.g. matrix_rows_<season>_<week>.json written before a bump) is refilled by ensure_fields. Not a field.
 FIELDS_VERSION_ROW = "om_fv"
@@ -1476,7 +1483,7 @@ NQ_VET_STARTS = 16      # career starts (any team) of a veteran
 
 def qb_tier(pick: int | None, starts: int) -> str:
     """vet (16+ career starts), r1 (pick 1-32), mid (33-100), late (101+ or undrafted)."""
-    if starts >= NQ_VET_STARTS:
+    if starts >= DK.get("own_model.NQ_VET_STARTS", NQ_VET_STARTS):
         return "vet"
     if pick is not None and pick <= 32:
         return "r1"
@@ -1666,7 +1673,8 @@ class KickIndex:
         games = [x for x in self.team.get(team, []) if x[0][0] == s and x[0][1] < w][::-1]
         prev = [x for x in self.team.get(team, []) if x[0][0] == s - 1][::-1]
         n = [0.0, 0.0, 0.0]
-        for (ys, _), v in games[:K_TEAM_GAMES] + prev[:max(0, K_TEAM_GAMES - len(games))]:
+        n_games = DK.get("own_model.K_TEAM_GAMES", K_TEAM_GAMES)
+        for (ys, _), v in games[:n_games] + prev[:max(0, n_games - len(games))]:
             wt = 1.0 if ys == s else r4("PREV_W", "K")
             for i in range(3):
                 n[i] += wt * v[i]
@@ -1680,7 +1688,7 @@ class KickIndex:
         for (ys, yw), _, tries in self.kicker.get(gsis or "", []):
             if not ((ys == s and yw < w) or s - K_SEASONS <= ys < s):
                 continue
-            wt = K_DECAY ** (s - ys)
+            wt = DK.get("own_model.K_DECAY", K_DECAY) ** (s - ys)
             for d, m in tries:
                 p = k_make(a, b, d)
                 res += wt * (m - p)
@@ -2136,7 +2144,9 @@ def predict(m: dict, r: dict) -> tuple[float | None, list[dict]]:
 def pe_cfg(pos: str) -> list:
     """What a position's residuals were made under: residuals of another model are never read."""
     names = hashlib.sha1(json.dumps(FEATURES.get(pos, [])).encode()).hexdigest()[:12]
-    return [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, ridge(pos), names]
+    out = [FIELDS_VERSION, FIT_MODE.get(pos, "mean_shift"), CALIB_MODE, ridge(pos), names]
+    import derived_qbstat   # QB residuals made under another qb_own are never read ("" while off: key unchanged)
+    return out + [derived_qbstat.stamp()] if pos == "QB" and derived_qbstat.stamp() else out
 
 
 class Residuals:

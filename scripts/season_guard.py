@@ -526,11 +526,22 @@ def _line_estimate_applied(switch: dict) -> bool:
     return not any(on.get(r) for r in rm)
 
 
+def _derived_qbstat_applied(switch: dict) -> bool:
+    """derived_qbstat_value: applied once derived_qbstat is off or none of switch['remove'] (constant names such
+    as "qb_rush.K_SCR_DB") has a derived value (scripts/derived_qbstat.py)."""
+    import derived_qbstat as DQ
+    rm = _remove(switch)
+    unknown = [r for r in rm if r not in DQ.DERIVED]
+    if unknown:
+        raise ValueError(f"unknown derived_qbstat constant(s) {unknown}")
+    return not DQ.ON
+
+
 # What "applied" means per switch kind, read from the live code or data (an unknown kind is never applied: still
 # pending). "Applied" = the change is off for every position the entry names; nothing here writes a switch.
 APPLIED = {"share_split_pos": _share_split_applied, "hurt_served_week_pos": _hurt_served_applied,
            "own_switch_pos": _own_switch_applied, "mate_mix_pos": _mate_mix_applied,
-           "line_estimate_reader": _line_estimate_applied}
+           "line_estimate_reader": _line_estimate_applied, "derived_qbstat_value": _derived_qbstat_applied}
 
 
 def applied(entry) -> bool:
