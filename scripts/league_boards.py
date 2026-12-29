@@ -188,6 +188,11 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
             w = W.for_roster(league_wrap if league_wrap is not None else inp.wrap, rid, owner_id) \
                 if (league_wrap or inp.wrap) else None
             board = build(team_inputs(inp, r, users, base_warnings, w), ctx)
+            # Only the crons that rebuild other teams make this board's next build (build_due.OTHERS_CRONS).
+            if isinstance(board, dict):
+                import build_due
+                build_due.stamp(board, getattr(inp, "schedule", None) or [], others=True,
+                                warnings=board.get("warnings") if isinstance(board.get("warnings"), list) else None)
             _clear(old)
             old = None
             write_board(board, rid, out_dir, store)
