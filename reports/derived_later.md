@@ -290,6 +290,7 @@ Owner, 29 Dec 2026 (option card): **"Switch on anyway"**. Done on branch `claude
 - `derived_later.ON = True`, `SERVED` = all six, `HELD = ()`. `derived_later.state()` has no caller, so no cache key changes; no other cache keys on the delivery values (the good-stash miss rate, `waivers.py` `1 - delivery(p, 1)`, is recomputed every build).
 - `delivery.TABLE` refitted: `DELIVERY_CACHE=<rows> python scripts/research_delivery.py params` on the job's rows, with the derived population (level 12+, any chance of playing, not absence-priced), PRIOR 100000, the derived starter and returner states, horizons 1–15. `research_delivery.Cells` stopped at 5 weeks out (`if h > 5`); it now stops at `DL.HORIZONS[-1]` (5 off, 15 on), the only reader that assumed five horizons.
 - Season guard: `data/season_guard.json` `later_delivery` (pos `all`, remembers 2022 z −2.24, monitor after 6 graded weeks, `protocol.SEASON_BLOCK_Z`); switch kind `derived_later_value` (`season_guard._derived_later_applied`: applied once derived_later is off or none of the six is served; an unknown name raises, so the entry reads pending). Owner 25 Dec 2026: "Watch and tell (Recommended)": no automatic switch-off.
+- Since 29 Dec 2026 the guard watches rest-of-season totals and remembers 2023 (z −3.35) and 2024 (z −2.31) (owner: "Rest-of-season totals (Recommended)"); back-test and the replaced wording: `reports/season_guard.md`, "Rest-of-season totals (29 Dec 2026)".
 
 The refit (3 dp; the served factor is the pooled row, QB/RB/WR/TE/K; a DEF counts in full; 15 weeks out stands beyond):
 

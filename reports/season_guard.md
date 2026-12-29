@@ -1282,3 +1282,86 @@ From January the training job has no cron, so the push can wait for the off-seas
   Week 15 0.13, no start/sit order among the top 24 is likely to change, and a reseed moves the same rows as far.
   (The 0.046 quoted in `share_split_r4_rebuild.md` for RB Week 15 is the build against both switches off, i.e.
   R4, not RB's split.) WR, TE, QB, K and DEF numbers do not move.
+
+## Rest-of-season totals (29 Dec 2026)
+
+**Owner, 29 Dec 2026 (option card): "Rest-of-season totals (Recommended)"**: the season guard for the delivery
+switch-on (`later_delivery`; "Switch on anyway", same day) watches rest-of-season totals, not weekly rows. (This answer
+was given by the round brief; it is not yet a line in `reports/owner_decisions.jsonl`.) Owner 25 Dec 2026, "Watch and
+tell (Recommended)", still holds: a fire tells, the owner's word switches off.
+
+**Why.** On the arm the board serves (`reports/delivery_on.json`, `reports/derived_later.md` "What the served switch
+scores") the weekly measure is better in all six seasons, so a weekly guard could never fire; the rest-of-season sums
+are clearly worse in 2023 (z −3.35) and 2024 (z −2.31). The 2022 z −2.24 the entry remembered was job 7's cell-table
+arm, which the board does not serve.
+
+**The measure** (`season_guard.py`, rule key `measure`: `"weekly"`, the default and every other entry, byte-identical;
+`"ros_sum"`, kind `monitor` only, anything else makes the entry "not evaluated"). Rows are
+`{week: target week, origin: week published, key: player, cluster: team_season(season, team), off, on, actual}`. At
+each graded week W (graded weeks counted, not week numbers) the rows with week ≤ W are summed per (key, origin); d =
+|off_sum − actual_sum| − |on_sum − actual_sum| through `stats.paired_diff`, clustered by team-season; a path row's
+`rows` is the number of groups. Fire = the first W at least the 6th graded week with `protocol.clearly_worse(z)`. One
+walk (`walk(..., measure=)`, a grouping step `_totals` before the same `paired_diff` call). The lines name it:
+"Later-week delivery settings, rest-of-season totals: season so far z −1.2 after Week 12; watching." and on the page
+"Later-week delivery settings: rest-of-season totals have missed by more this season (z −2.4 after Week 9): see the
+Wrap." (≤ 140 characters, two sentences; `tests/test_season_guard_ros.py`).
+
+**`data/season_guard.json` `later_delivery`:** `"remembers": {"measure": "ros_sum", "seasons": [{"season": 2023, "z":
+-3.35}, {"season": 2024, "z": -2.31}]}`, `"rule": {"kind": "monitor", "measure": "ros_sum", "min_weeks": 6, "z":
+"protocol.SEASON_BLOCK_Z", "rows": "all"}`, owner words appended "Rest-of-season totals (Recommended) (option chosen,
+29 Dec 2026)". id, switch and label unchanged.
+
+### Back-test (registered before any score)
+
+`scripts/dev/deliveryguard/backtest.py` (results `reports/delivery_guard_ros.json`; registry
+`reports/registry/delivery_guard_ros_20261229.jsonl`, committed 8fb603a3 before any score, one result line per
+variant). The live `season_guard.evaluate` with the entry's rule, season by season, on `scripts/research_delivery_on.py`'s
+frame (imported, not edited): off = today's served pooled factor, on = the served factor with the six derived values,
+both fitted point-in-time on the seasons before; TODAY's population, target weeks w0+1 .. 17, zeros included; 2021-26
+scored, 2020 trains only. 0 seeds (no arm refits trees or boosted models); no tuning (min_weeks 6 and the cut are
+fixed by protocol), so no nested step.
+
+**Miss size first.** Seasons equal: rest-of-season sum MAE 24.584 → 24.950 (−1.49%), weekly MAE 6.0644 → 6.0002
+(+1.06%). **Pick-right: 0 by construction** (one pooled factor per position, origin and horizon rescales both players
+of a pair; `delivery_on.json`: 0.000 points pooled and in every season).
+
+| Season | Fires (primary) | Lowest z from the 6th graded week | Week-17 z | delivery_on ros_sum z | Origin rows | Sum MAE off → on | Weekly MAE off → on | Weekly guard (diag.) fires (final z) | Team-game clusters (diag.) fires (final z) |
+|---|---|---|---|---|---|---|---|---|---|
+| 2021 | none | −0.90 | +2.61 | +2.61 | 4,237 | 26.768 → 25.955 (+3.04%) | 6.240 → 6.114 (+2.01%) | none (+8.23) | none (+6.25) |
+| 2022 | none | −1.92 | −1.53 | −1.53 | 4,051 | 25.576 → 26.257 (−2.66%) | 5.982 → 5.933 (+0.82%) | none (+2.71) | Week 8 (−4.00) |
+| 2023 | **Week 8** (z −2.76) | −3.67 | −3.35 | −3.35 | 4,037 | 23.909 → 25.038 (−4.72%) | 5.931 → 5.886 (+0.77%) | none (+2.54) | Week 8 (−7.57) |
+| 2024 | **Week 15** (z −2.04) | −2.34 | −2.31 | −2.31 | 4,049 | 27.256 → 28.128 (−3.20%) | 6.162 → 6.139 (+0.38%) | none (+1.38) | Week 8 (−5.60) |
+| 2025 | none | −1.55 | −0.79 | −0.79 | 4,178 | 25.793 → 26.055 (−1.01%) | 6.092 → 6.002 (+1.48%) | none (+5.41) | Week 8 (−1.93) |
+| 2026 | none | −0.96 | −0.30 | −0.30 | 2,795 | 18.202 → 18.267 (−0.36%) | 5.979 → 5.928 (+0.85%) | none (+2.96) | none (−0.63) |
+
+- **As expected:** fires in 2023 (Week 8, the first week allowed: the 6th graded week; Week 7 was already z −2.23)
+  and 2024 (Week 15); 2021, 2025 and 2026 do not fire; 2022 does not (lowest −1.92 at Week 8). The last graded week's
+  z ties `delivery_on.json`'s ros_sum season z to 4 decimals in every season, with the same origin rows. 2026's frame
+  ends at its latest graded week (Week 12 here), so its "Week-17 z" is the z there.
+- **Weekly guard on the served arm (diagnostic):** never fires (final z +1.38 to +8.23): why `later_delivery` moved
+  off weekly rows.
+- **Clusters matter (diagnostic):** with the origin team-game as the cluster the z is about 2.3 times larger and 2022
+  and 2025 fire too (both Week 8). A player's rest-of-season totals from neighbouring origin weeks share most of their
+  target weeks, so team-game clusters understate the SE. The registration expected the cluster choice not to change
+  which seasons fire; it does. **The live rows must carry team-season clusters** (`season_guard.team_season`); the
+  ledger rows the weekly job feeds the guard (task r2-t2) should be keyed that way.
+
+### Wording replaced (archived verbatim)
+
+| Date | Where | Old text | New text |
+|---|---|---|---|
+| 29 Dec 2026 | `CLAUDE.md`, "Season guard: watch and tell" | "then a normal switch PR). First entry: the RB share split." | "then a normal switch PR). A guard watches weekly rows or rest-of-season totals (rule.measure `ros_sum`; `later_delivery`, owner 29 Dec 2026: "Rest-of-season totals (Recommended)"). First entry: the RB share split." |
+| 29 Dec 2026 | `.claude/rules/injuries.md`, "Later weeks are counted at what players deliver" | "2022 season guard (`later_delivery`)" | "a season guard on rest-of-season totals (2023 z −3.35, 2024 z −2.31; `later_delivery`)" |
+| 29 Dec 2026 | `data/season_guard.json` `later_delivery` | `"remembers": {"season": 2022, "z": -2.24}`; `"rule": {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows": "all"}`; owner `["Switch on anyway (option chosen, 29 Dec 2026)"]` | as above (measure ros_sum, 2023 and 2024 remembered, the second owner line appended) |
+| 29 Dec 2026 | `tests/test_season_guard.py` `LaterDeliveryGuard` | "It remembers 2022, z -2.24 (joint_nested_delivered's one season clearly worse, reports/derived_later.md)." and its `remembers`/`rule` assertions | "Since 29 Dec 2026 ("Rest-of-season totals (Recommended)") it watches rest-of-season totals and remembers 2023 (z -3.35) and 2024 (z -2.31) ..." with the new values |
+
+Still saying "2022" and left alone (outside this task's files): the docstrings of `scripts/derived_later.py` (lines 7
+and 26) and `scripts/delivery.py` (line 31).
+
+The whole `CLAUDE.md` bullet before (29 Dec 2026), verbatim:
+
+- **Season guard: watch and tell** (owner, 25 Dec 2026; `data/season_guard.json`, `scripts/season_guard.py`, `reports/season_guard_integrate.md`): a guarded change whose season so far is below z −2 after 6 graded weeks is flagged on the owner's board, the Wrap and the scorecard; nothing switches off by itself, his word does (`python scripts/season_guard.py answer <id> <season> off|keep`, then a normal switch PR). First entry: the RB share split.
+
+The whole `.claude/rules/injuries.md` bullet before (29 Dec 2026), verbatim:
+
+  - **Later weeks are counted at what players deliver** (`scripts/delivery.py`, `waivers.delivered` after `absence_ros`): 0.940, 0.910, 0.883, 0.856, 0.848 one to five weeks out, falling to 0.715 fifteen weeks out and beyond (QB/RB/WR/TE/K; DEF full; this week never). **Derived settings on** (owner, 29 Dec 2026: "Switch on anyway"; `derived_later.ON`, `reports/derived_later.md`): the table is fitted on level 12+, any chance of playing, 15 horizons; what the board serves scores weekly miss size +1.06% (z 9.2) but rest-of-season sums 1.49% worse (z −2.6), pick-right unchanged (0 by construction: one factor per horizon), `reports/delivery_on.json`; job 7's cell-table arm read +0.63% and 2.69% worse; 2022 season guard (`later_delivery`); switched off, main's 5-horizon table returns (`delivery.TABLE_TODAY`). Never on an absence-priced card, never under `p_back`. Delivered: `ros.weekly`, `value`, `playoff_avg`; beside them `ros.weekly_if_plays`, `ros.delivery`, `value_if_plays`, `playoff_avg_if_plays`. Importance sims draw misses from the same table (`bid_value._hazard`, `waivers.sim_weeks`). The page shows if-plays per week: every shown rest-of-season week reads `players[].ros.value_if_plays` (`rosWk`: lineup row, Waivers K/DEF "Yours", drop lines; a spare K/DEF shows "spare"); gains, costs and bids stay delivered (audit row 7). (d: Model › Later weeks are counted at what players deliver)
