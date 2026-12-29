@@ -113,3 +113,174 @@ and grading: no visible effect.
 - League rules that Sleeper does not publish are written in code and CLAUDE.md (keepers, toilet bowl); seen in
   board fields (`keepers`, `bracket`), not examined.
 - `scripts/backtest.py` has the team name "Questionable at Best" as a literal (research only).
+
+## 2. Schedule and minutes (round 1, task 2)
+
+Every number below is printed by `scripts/dev/parity/minutes.py` from saved `gh api` REST output (runs, jobs, the
+kept lines of 325 gate and build logs, 4 timing calls) for `board.yml`, 1 Dec 2026 02:00 SAST to 29 Dec 2026
+08:56 SAST: 506 completed runs, ids 46556543386 to 52468506354. The raw files are outside the repo
+(`/tmp/claude-0/s/411218860976/scratchpad/parity/runs/`); re-fetch with the calls in the script's docstring. Cells
+are median / p90 in seconds unless they say otherwise. Nothing live changed.
+
+### 2.1 Verdict
+
+- **Primary `all_every_build_one_job`: FAIL** by the registered rule, unchanged. The 11 other boards add **92 s
+  median, 134 s p90** to the owner's publish (132 CI builds, all 11 built every time, max 192 s, never near the
+  600 s budget); the bar is 60 s. Conditions: (1) no, (2) no, (3) yes, (4) yes (not billed).
+- **Condition (2) fails for today's build, before any other board is added.** A build takes a median 39 minutes
+  from start to deployed (team-news builds: 2,361 s median, 2,743 s p90, n = 16), of which the browser smoke test
+  is 30 minutes (1,787 / 2,037 s). A cron at kickoff - 22 min would deploy 24 minutes after kickoff. So by the
+  letter **no variant passes**, the diagnostics included, although two of them leave the owner's path exactly as
+  it is. The threshold was not changed; this needs the chief of staff's or the owner's word.
+- **`two_deploys` is the first diagnostic in the registered order that meets every condition a variant can
+  affect**: (1) A = 0 by construction, (3) every board on every build, (4) not billed, B about 2.5 minutes (bar 10).
+  It is estimated, not built.
+- **How much 60 s matters:** the owner's board is published a median 39 minutes after its run starts, and the run
+  itself starts a median 4 h 46 after its cron (regular builds, n = 74; 68 over an hour late, 44 over four hours).
+  The 134 s is 5% of one and under 1% of the other.
+
+### 2.2 Measured, by build class
+
+| Build class | runs | built | deployed | gate s | build job s | tests s | board step s | smoke s | deploy job s | start to deployed s | minutes a run |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| pull request | 185 | 173 | 0 | - | 2,046 / 2,970 | 287 / 410 | 290 / 587 | 1,300 / 1,997 | - | - | 55 / 74 |
+| push to main (full + others) | 118 | 117 | 117 | - | 2,233 / 3,031 | 295 / 419 | 400 / 741 | 1,522 / 1,969 | 10 / 15 | 2,337 / 3,244 | 46 / 60 |
+| gate stop | 72 | 0 | 0 | 7 / 10 | - | - | - | - | - | - | 1 / 1 |
+| regular full, owner only | 45 | 40 | 40 | - | 2,049 / 2,634 | 266 / 356 | 321 / 476 | 1,071 / 1,903 | 10 / 12 | 2,222 / 2,861 | 35 / 44 |
+| regular full + others | 29 | 29 | 28 | - | 2,189 / 3,171 | 266 / 419 | 419 / 810 | 1,543 / 1,870 | 10 / 11 | 2,268 / 3,428 | 38 / 54 |
+| no jobs (cancelled before start) | 22 | 0 | 0 | - | - | - | - | - | - | - | - |
+| fast team-news | 19 | 16 | 16 | 7 / 8 | 2,322 / 2,612 | 326 / 408 | 155 / 199 | 1,787 / 2,037 | 10 / 11 | 2,361 / 2,743 | 40 / 45 |
+| manual run (full, or stopped in the gate) | 9 | 6 | 5 | 7 / 9 | 2,269 / 2,871 | 258 / 374 | 282 / 692 | 1,496 / 1,948 | 10 / 11 | 2,406 / 2,926 | 27 / 64 |
+| fast final-whistle | 7 | 7 | 7 | 7 / 8 | 2,667 / 3,054 | 378 / 464 | 210 / 511 | 2,016 / 2,261 | 10 / 11 | 3,084 / 4,379 | 47 / 53 |
+
+Inside the board step (build log), median / p90 seconds:
+
+| Build class | n | data | owner's board | 11 others |
+|---|---|---|---|---|
+| push to main (full + others) | 117 | 27 / 63 | 268 / 439 | 92 / 134 |
+| regular full, owner only | 40 | 29 / 50 | 272 / 423 | - |
+| regular full + others | 29 | 31 / 197 | 254 / 429 | 92 / 144 |
+| fast team-news | 16 | 29 / 49 | 128 / 160 | - |
+| manual run (full, or stopped in the gate) | 6 | 34 / 331 | 245 / 367 | - |
+| fast final-whistle | 7 | 46 / 370 | 136 / 177 | - |
+
+Other boards on CI (budget 600 s): 132 builds, 132 built 11 of 11, 0 short, 0 'not built' lines, 0 over 600 s. All 11: median 92 s, p90 134 s, max 192 s; per team median 8.4 s, p90 12.2 s, max 17.5 s. By ISO week (n, median, p90): wk 49: 18, 104, 133; wk 50: 30, 118, 171; wk 51: 36, 66, 86; wk 52: 44, 98, 131; wk 53: 4, 131, 147.
+Local fast build: none saved.
+Team-news builds (schedule 1, fallback dispatch 18): deployed before the kickoff the gate named in 16 of 16; minutes from deploy to kickoff (negative: after kickoff) median 33, worst tenth 10; the run started a median 72 min before kickoff. A cron at kickoff - 22 min with today's p90 start-to-deployed (2,743 s) ends 24 min after kickoff.
+
+Cron delay (scheduled firing to run start; latest firing at or before the start, so a lower bound): regular n 74, median 286 min, p90 578 min, max 888 min; gated n 56, median 309 min, p90 500 min, max 651 min. Scheduled in the period: 77 regular, 262 gated, 88 new-ranks; ran: 74 regular, 80 gated or new-ranks, 7 with no jobs. Regular builds over 1 h late: 68, over 4 h: 44. Worst regular: run 49150157587, fired 2026-12-13T04:10 UTC, started 2026-12-13T18:58 UTC, 888 min.
+
+Billing: timing endpoint, 4 runs, billable ms total 0 (run ids [46960364669, 47029620045, 47327496931, 50991577805]). Measured minutes if they were billed (each job rounded up), 2026-12-01 to 2026-12-29: 18262 in all; by event {'workflow_dispatch': 890, 'schedule': 2892, 'pull_request': 9410, 'push': 5070}; over 31 days at this rate 20012.
+
+| Month | today (simulated, every cron runs) | regular owner-only builds | regular with others | fast builds (est.) | new-ranks builds (est.) |
+|---|---|---|---|---|---|
+| Sep | 1,854 | 45 | 35 | 28.1 | 0.0 |
+| Oct | 1,939 | 52 | 35 | 27.9 | 0.0 |
+| Nov | 1,970 | 46 | 34 | 36.3 | 0.0 |
+| Dec | 1,826 | 48 | 36 | 25.2 | 0.0 |
+| Jan | 1,736 | 50 | 35 | 23.6 | 0.0 |
+
+| Variant | A full med / p90 s | A fast med / p90 s | B max min | kickoff margin s | C Dec | C worst | C Dec, measured rate | (1) | (2) | (3) | (4) | PASS |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| all_every_build_one_job (est.) | 92 / 134 | 92 / 134 | 0.0 | -1,557 | 1,938 | 2,096 (Nov) | 20,124 | no | no | yes | yes | no |
+| two_deploys (est.) | 0 / 0 | 0 / 0 | 2.5 | -1,423 | 1,950 | 2,110 (Nov) | 20,136 | yes | no | yes | yes | no |
+| second_job (est.) | 0 / 0 | 0 / 0 | 3.8 | -1,423 | 2,196 | 2,376 (Nov) | 20,382 | yes | no | yes | yes | no |
+| faster_others (est.) | - / 60 | - / 60 | 0.0 | -1,483 | 1,899 | 2,052 (Nov) | 20,085 | yes | no | yes | yes | no* |
+| full_only_fast_rescore (est.) | 92 / 134 | - / - | 0.0 | - | 1,900 | 2,041 (Nov) | 20,086 | no | no | no | yes | no |
+
+Reading the tables:
+
+- **Classes.** A regular build is a minute-10 cron (gate skipped); "+ others" is one whose log shows
+  `OTHER_TEAMS_BUDGET: 600` (04:10 UTC daily, Wednesday 16:10 UTC). Fast builds are those the gate let through,
+  named by the gate's own line; 18 of the 19 team-news builds were started by a fallback dispatch
+  (`workflow_dispatch` with `inputs.fallback`), 1 by a cron. No new-ranks build ran in the period (the ranks gate
+  stopped each time).
+- **The build is slow, and the workflow's comments are stale.** `board.yml` says a scheduled build job takes 4 to
+  7.5 minutes and `ci_gate.LAST_START_MIN = 13` rests on that; the build job is 34 to 44 minutes (median by class
+  2,049 to 2,667 s). The smoke test step is 1,071 to 2,016 s median; the owner's board itself is 128 to 272 s.
+- **Team-news builds did reach the site before kickoff, 16 of 16,** because they started a median 72 minutes
+  before it: deployed a median 33 minutes before kickoff, the worst tenth 10 minutes before. A start later than
+  about 46 minutes before kickoff (the p90) lands after it.
+- **Crons.** Of 77 regular firings 74 ran; of 350 gated and new-ranks firings 80 ran. The delay is counted from
+  the latest firing at or before the run's start, so it is a lower bound. Monday 28 Dec's 18:10 SAST build
+  started Tuesday 02:35 SAST (8 h 25); the worst, Sunday 13 Dec's 06:10 SAST build, started 20:58 SAST (14 h 48).
+- **Per team.** 8.4 s median, 12.2 s at p90 (total / 11; the log has one line for all 11 and no split by part, so
+  what a team's seconds are spent on is **not measured**). Trades are capped at 8 s a team
+  (`league_boards.OTHER_TRADE_BUDGET`; the owner's search has 25 s, `trade_tools.TIME_BUDGET`). Section 1 lists
+  that cap as a difference to remove: at 25 s the other boards could take up to 17 s x 11 = 187 s more while
+  trades are open (from the constants, not measured).
+- **Fast path: not measured.** Fast builds have never built the other boards in CI. A local `FAST_BUILD=1` build
+  with `--others-budget 600` (4 shared CPUs, output to the scratchpad) was stopped after 13 minutes before it
+  wrote the owner's board, so the fast figure in the variant table is the full-build seconds as an upper bound.
+  Timing it on a CI runner is the first job of round 2.
+
+### 2.3 Billing
+
+- **GitHub's documented rule: not verified today.** `docs.github.com` is outside this session's allowed network
+  (it has to be allowed in the session's network settings) and the docs repository is not attached. From memory,
+  not read on 29 Dec 2026: standard GitHub-hosted runners are free in public repositories; private repositories
+  on the Free plan get 2,000 minutes a month, each job rounded up to a minute; larger runners are always billed.
+- **This repository's facts (read 29 Dec 2026):** `gh api repos/louis-swanepoel1/nfl_fantasy` says `visibility:
+  public`; every job in `board.yml` and `train_blend.yml` runs on `ubuntu-latest`; the `timing` endpoint reports
+  **0 billable ms** for 4 runs (a push, a regular build, a gate stop and a final-whistle build; 45 minutes of run
+  time on the longest).
+- **So the 2,000-minute budget does not apply while the repository is public.** It would apply if the repository
+  were made private or the jobs moved to larger runners. If the minutes were billed, December would be about
+  **20,000** (18,262 measured in 28.3 days: pull requests 9,410, pushes 5,070, scheduled 2,892, manual 890), ten
+  times the allowance, because a build is 35 to 47 billed minutes, not the 7 the estimate in `board.yml` and
+  CLAUDE.md ("Budget ~1,080 of 2,000") uses. `board.yml` line 9 still says "private repo: 2,000 a month"; line 92
+  says "The repo is public, so minutes are free".
+- **Limits that apply either way** (measured here where it says so, otherwise from memory, not verified):
+  scheduled runs start late or not at all (measured above); one run at a time holds the `pages-<ref>`
+  concurrency group and a newer waiting run replaces an older waiting one (22 runs in the period have no jobs);
+  job time limit 6 hours; cache 10 GB a repository (the data cache is saved on every build); Pages deploys: 213
+  in 28.3 days today, about 7.5 a day; a second deploy per build doubles that.
+
+### 2.4 The five variants
+
+A = seconds the other boards add to the owner's publish. B = minutes after the owner's that the other boards are
+published. Kickoff margin = 22 minutes less the p90 start-to-deployed of team-news builds less A (negative: after
+kickoff). C = Actions minutes a month: "C Dec" and "C worst" start from the simulation that
+`tests/test_ci_gate.py::test_new_crons_fit_the_minutes` uses (every cron runs, ~7 minutes a build); "measured rate"
+starts from December's measured 20,012 per 31 days. The added minutes are seconds / 60 on each build that gains
+the other boards: the regular owner-only builds (exact, from the crons) and fast builds (23 seen in 28.3 days,
+scaled to other months by their gated cron firings: an estimate). (4) is "yes" because nothing is billed; on the
+simulated figures every variant's worst month (November) is over 2,000, as today's nearly is (1,970).
+
+| Variant | What it is | Result |
+|---|---|---|
+| `all_every_build_one_job` (primary) | others in the board step on every build, one deploy | FAIL: A 92 / 134 s on full builds; fast estimated at the same; +112 minutes in December |
+| `two_deploys` | owner deployed as today, then the others and a second deploy | A 0; B about 2.5 min (134 s p90 + the deploy job's 12 s p90, upload not counted); +124 minutes; estimated |
+| `second_job` | a job after the build restores the cache, rebuilds the shared state, builds the others, deploys | A 0; B about 3.8 min (setup 48 s + data 29 s + others + deploy); +370 minutes; the shared `Ctx` is in memory and must be rebuilt; estimated |
+| `faster_others` | the primary with the 11 boards inside 60 s | needs 2.2 times faster (12.2 s a team at p90 to 5.5 s); which part and what the boards would lose: not measured |
+| `full_only_fast_rescore` | others on full builds, a re-score on fast builds | FAIL: A 92 / 134 s on full builds; no board rebuilt on fast builds; the re-score does not exist |
+
+### 2.5 The simplest schedule that gives every board the owner's
+
+`two_deploys`, on every build type, pending the word on condition (2):
+
+1. The owner's board is built, smoke-tested and deployed exactly as today; nothing about it moves later.
+2. Then the same job builds the 11 others on the shared `Ctx` (92 s median) and deploys a second time. They
+   follow the owner's by about 2.5 minutes, on all 19 regular builds a week and on every team-news,
+   final-whistle, new-ranks and push build.
+3. What changes, by function: `board.yml`'s `OTHER_TEAMS_BUDGET` expression on the `Build data/board.json` step
+   (today 600 on two crons, pushes and `inputs.others`, else 0) and the `deploy` job (a second deploy needs the
+   Pages steps after the others are built); `league_boards.FAST_BUDGET` (0 today) and the module's "0 on the
+   team-news builds" note; `build_board.py`'s single call that builds the owner's board and then
+   `LB.build_others`; `tests/test_league_boards.py` (`test_fast_build_gives_others_no_time`,
+   `test_owner_only_build_skips_others`); CLAUDE.md's Build bullets ("rebuilt only at 04:10, Wednesday's 16:10
+   and every merge to main", "0 on team-news builds") and the `teams.json` reason "skipped: owner-only build".
+4. No speed-up is needed for the owner. Open for round 2: the fast-path seconds on a CI runner; whether the
+   others, built after the smoke test, need their own check before the second deploy (today the smoke test's
+   team-picker flow reads boards built in the same step); the trade cap (8 s or 25 s).
+
+Assumptions: the other boards cost the same on every build type as on the 132 full builds measured; the smoke
+test and the deploy job take the same time with fresh other boards as with kept ones; "start to deployed" is the
+run's start to the deploy job's end.
+
+Outside this project, for the chief of staff: the 30-minute smoke test decides when the owner's board is
+published and whether a team-news build beats kickoff; `ci_gate.LAST_START_MIN` and the minutes notes in
+`board.yml` and CLAUDE.md rest on a 4 to 7.5 minute build.
+
+Template blockers met in this task (not worked on): `board.yml`'s crons carry 2026 dates (19, 20, 25, 26, 27 Dec,
+3 Jan) and UTC kickoff slots; `ci_gate.SITE_BOARD` is this site's URL.
