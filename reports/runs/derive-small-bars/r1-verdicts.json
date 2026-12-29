@@ -220,5 +220,26 @@
   "verdict": "NOT DONE (budget)",
   "season_guard": null,
   "evidence": "not in job 5's pack"
+ },
+ "waivers.STASH_MIN_PLAYOFF": {
+  "today": 0.3,
+  "derived": null,
+  "verdict": "NOT DONE (budget)",
+  "season_guard": null,
+  "evidence": "replay needs free agents' weekly report status and a walk-forward returns curve; not in this job's inputs; derivable with a build of its own (section 9)"
+ },
+ "waivers.RISING": {
+  "today": 1.15,
+  "derived": null,
+  "verdict": "NOT DONE (budget)",
+  "season_guard": null,
+  "evidence": "replay needs free agents' weekly report status and a walk-forward returns curve; not in this job's inputs; derivable with a build of its own (section 9)"
+ },
+ "block_value.MIN_NET": {
+  "today": 0.5,
+  "derived": null,
+  "verdict": "NOT DONE (budget)",
+  "season_guard": null,
+  "evidence": "replay needs free agents' weekly report status and a walk-forward returns curve; not in this job's inputs; derivable with a build of its own (section 9)"
  }
 }

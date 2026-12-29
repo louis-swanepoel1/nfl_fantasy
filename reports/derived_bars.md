@@ -290,3 +290,14 @@ No pick-right (the gate does not rank two candidates of one team-week); seeds 0.
 - **Trending (`3 x TREND_MIN` row gate, 0.05 bonus): needs logging.** Dated adds exist only in the ledger
   (`2026/signals_week_12..17.json`, 6 weeks of one season, 12 team-seasons, under 30). Logging: a full season of
   trending snapshots (already written each build) joined to the adds' next-4-week points.
+
+## 9. `stash_shape`: `waivers.STASH_MIN_PLAYOFF` 0.3 (RISING 1.15, `block_value.MIN_NET` 0.5 diagnostics)
+
+**NOT DONE (budget); recorded as such in the registry (`stash_shape / stash_min_playoff_nested`).** Not "not
+derivable": the data exist, but none of the replay inputs this job holds carries a free agent's report status.
+The registered replay needs, per league team-week 2023-26, the Out/IR RB/WR/TE free agents with that week's status
+and a walk-forward chance back by Week 15 (returns curve fitted on earlier seasons). The add-bar World and Stage 7's
+replay hold rosters, numbers and points, not statuses; `scripts/dev/stash_bar` is the next-week stash. The job:
+join nflverse weekly reports to the league's free agents, refit `returns_fit`'s Out curve per season, then score the
+registered grid (P 0.1 to 0.8). Diagnostics not run: `RISING` (`.cache/research_later_weeks_rows.json.gz` holds
+week-varying later numbers, so it is replayable), `MIN_NET` (R6's 389 drops, `scripts/dev/r6/world.py`).
