@@ -9,7 +9,7 @@ Registration: `reports/registry/build_status.jsonl`, variant `build_due_status` 
 | Bar | Result | Evidence |
 |---|---|---|
 | B1 build-due tests | Pass, with one stated difference | `tests.test_build_due` + `tests.test_ci_gate`: 66 tests OK with numpy and without. On origin/main's code `tests.test_build_due` errors (no `scripts/build_due.py`). My mutations: 7 of 7 caught (below). The registered Monday-night order (team-news cron, final-whistle cron, then Tuesday 06:10) is not what the schedule does: Tuesday's 06:10 regular cron fires before the 07:23 final-whistle cron. The test asserts the real order (`tests/test_build_due.py:98`). |
-| B2 page tests | **Fail as a bar: the cut-offs are not pinned** | `test_build_status` passes here and fails on origin/main's `index.html` (7 of 7 cases: the old warning on This week, Waivers, Start/Sit and Wrap, no status line). But three of my four one-hour moves of a cut-off pass every test (below). Colours, words, contrast, length and sideways scroll all hold where tested. |
+| B2 page tests | Pass after the PM fix (was: fail as a bar, the cut-offs were not pinned) | `test_build_status` passes here and fails on origin/main's `index.html` (7 of 7 cases: the old warning on This week, Waivers, Start/Sit and Wrap, no status line). The check found three of four one-hour moves of a cut-off passing every test; the PM review added cases at due + 1.5 h, + 5.5 h and + 6.5 h and the three moves as break cases (see "PM review" below). Colours, words, contrast, length and sideways scroll all hold where tested. |
 | B3 board identity | Pass | Rebuilt by me, all 12 teams, clock frozen at Sat 26 Dec 15:45: 18 of 18 files equal without `build_due_utc`; `boards.py diff --ignore build_due_utc`: 12 of 12 identical. Owner's board, `boards/11.json` and the ledger board: due Sat 26 Dec 18:10. The other 11: Sun 27 Dec 06:10. |
 | B4 pr_ready | See the three lines at the end | |
 
@@ -17,7 +17,7 @@ Full `tests.test_page`: 122 tests OK with numpy (2 skipped, 2214 s) and 122 OK w
 
 ## Findings
 
-**Blocking**
+**Blocking** (finding 1 was fixed in the PM review, below)
 
 1. **The two cut-offs can move by an hour and no test fails** (`tests/test_page.py:3297-3299`, `tests/smoke.mjs:330`). The cases sit at due + 0.5 h, + 3 h and + 8 h only. `BUILD_OK_H` 1 → 2, `BUILD_FAR_H` 6 → 7 and 6 → 5 all pass `test_build_status`; only 1 → 0 fails. The builders' own break test moves them much further (0.25, 4, 2, 10). Fix: add cases at due + 1.5 h (orange), + 5.5 h (orange) and + 6.5 h (red).
 
@@ -113,6 +113,19 @@ Hour by hour it is the same table: green on every hour from 09:00 to 19:00, oran
 **The owner's "like today where no build was needed, it should show green" does not hold.** The old warning appeared at 23:04 on Monday; at that moment the new line would read "A little behind: last update Mon, 28 Dec, 15:03 SAST", and "Far behind" from 00:11. The cause: Monday's 18:10 regular cron is on the schedule, and GitHub started it at 02:35 on Tuesday, 8 h 25 late. The two 06:10 crons before it started 6 h 54 and 8 h 46 late. The three short orange spells before 09:00 are game-night windows where the next build reached the page more than an hour after its due time (the last one is Monday's 06:10 cron, covered by the 08:10 gated build).
 
 Under the alternative (only the daily 06:10 regular cron counts, plus the gated crons), the same day is green from 08:49 on Monday to the end of the replay: the next due time would have been the Monday-night team-news cron at 01:53 on Tuesday, and a build reached the page at 02:46. The three early-morning orange spells stay.
+
+## PM review (29 Dec 2026)
+
+Verdict for the project: **inconclusive, waiting on one owner answer.** Miss size and pick-right are unchanged (board identity, `protocol.verdict` path sound, 6 of 6 seasons tied, no seeds). Bars B1 to B4 now hold. The rule as built does not show green through the owner's own example day, so it should not merge until he picks (a) or (b) below.
+
+The fresh checker's two gaps:
+
+1. **Cut-offs not pinned: closed.** `tests/test_page.py` `test_build_status` gains cases at due + 1.5 h (orange), + 5.5 h (orange) and + 6.5 h (red); `test_build_status_breaks` gains `BUILD_OK_H` 1 → 2, `BUILD_FAR_H` 6 → 5 and 6 → 7, each of which must fail the smoke test. Both tests pass with numpy and without (2 tests, about 31 s each mode). Blocking finding 1 above is fixed by this.
+2. **The owner's example day is not green: open.** The checker is right and the replay above says the same. On Mon 28 Dec the line would be orange from 19:11 SAST and red from 00:11 to 02:46 SAST on Tuesday, because GitHub started Monday's 18:10 SAST regular cron 8 h 25 late and the rule counts every regular cron as due. No line in `reports/owner_decisions.jsonl` (worktree or origin/main) covers it. I did not change the rule: which crons count as "behind" is the owner's call, and option (b) hides a regular build that really did not run.
+
+Switches: none touched. The only new constants are the page's display cut-offs `BUILD_OK_H = 1` and `BUILD_FAR_H = 6` (chief of staff's choice under the owner's 27 Dec 2026 "Display gates: Keep as shown (Recommended)"). `data/blend_switch.json`, `data/own_switch.json`, params and `scripts/ci_gate.py` are as on origin/main.
+
+No step ran on Opus.
 
 ## Open questions for the owner
 

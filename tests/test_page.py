@@ -3297,6 +3297,10 @@ class Page(unittest.TestCase):
         cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
                  ("orange", "warn", self.status_board(3.0, 5.0), "A little behind: last update"),
                  ("red", "bad", self.status_board(8.0, 40.0), "Far behind: last update"),
+                 # either side of each cut-off, so a one-hour move of BUILD_OK_H or BUILD_FAR_H fails
+                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind: last update"),
+                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind: last update"),
+                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind: last update"),
                  ("missing", "bad", self.status_board(None, 2.0), "Far behind: last update"),
                  ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
                  ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date")]
@@ -3316,6 +3320,9 @@ class Page(unittest.TestCase):
                   ("ok cut-off 4 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 4,")),
                   ("far cut-off 2 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 2;")),
                   ("far cut-off 10 h", self.status_board(8.0, 40.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 10;")),
+                  ("ok cut-off 2 h", self.status_board(1.5, 3.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 2,")),
+                  ("far cut-off 5 h", self.status_board(5.5, 7.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 5;")),
+                  ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
                   ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
                   ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
                       "  }   // the build's own status is the first line of How this works",
