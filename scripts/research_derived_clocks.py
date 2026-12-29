@@ -705,15 +705,12 @@ def run_horizon(args):
            "cells": ct, "cells_split": [k for k, v in ct.items() if v.get("split")],
            "fact_beyond_today": {
                "share_of_records_beyond_8": round(float(beyond.mean()), 4),
-               "share_of_rows_with_a_game_beyond_8": round(float(len(set(zip(cl[beyond].tolist(), (j - 0)[beyond].tolist()))) and
-                                                             np.mean([1.0])), 4) if False else None,
                "back_by_rate_by_j": {int(k): {"n": int((j == k).sum()), "back": round(float(y[j == k].mean()), 4),
                                               "today_says": round(float(F["preds"][today][j == k].mean()), 4),
                                               "full_curve_says": round(float(F["preds"][16][j == k].mean()), 4)}
                                      for k in sorted(set(j.tolist()))},
                "note": "the slope past game 8 is the rise of 'back' from j = 8 on; today's curve holds its game-8 value"},
            "verdict": verdict("returns_horizon", "nested_horizon_brier", per, per_t)}
-    out["fact_beyond_today"].pop("share_of_rows_with_a_game_beyond_8")
     out["expected_realised"] = out["verdict"].get("expected_realised")
     out["measure_2"] = ({"status": "not owed", "reason": "H derives the same as today's"} if H_GRID[nxt] == today else
                         {"status": "NOT-RUN", "reason": "priced rest-of-season MAE and pick-right on absence-priced cards "
