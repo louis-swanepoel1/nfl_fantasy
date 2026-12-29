@@ -4,7 +4,9 @@ The page's build status (top of How this works) compares the time now with this 
 cron firing after this build, read from .github/workflows/board.yml, at which the schedule makes a
 NEW build (registry reports/registry/build_status.jsonl, variant build_due_status):
 
-- a regular cron (its text starts with "10 ": the workflow skips the gate for those) always builds;
+- a regular cron always builds: its text starts with the prefix in board.yml's own gate condition,
+  startsWith(github.event.schedule, '<prefix>') (regular_prefix; the workflow skips the gate for those). A
+  workflow without that condition is unreadable: None and the plain warning, never a guess;
 - a new-ranks cron (ci_gate.RANKS_CRONS) never counts: it builds only when an outside scrape lands;
 - any other cron counts when the gate itself would let it build by the clock alone:
   ci_gate.decide_any(*ci_gate.gate_kickoffs(games, kickoff, t), t, [built]), no feed. So a team-news
@@ -34,14 +36,23 @@ from sources import iso, kickoff_utc  # noqa: E402  (generated_at's format; nflv
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "board.yml"
 LOOKAHEAD = timedelta(hours=48)           # the schedule always has a regular build within a day
-REGULAR_PREFIX = "10 "                    # board.yml's gate job: !startsWith(github.event.schedule, '10 ')
 OTHERS_CRONS = ("10 4 * * *", "10 16 * * 3")   # board.yml OTHER_TEAMS_BUDGET: the crons that rebuild other teams
 _CRON = re.compile(r'^\s*- cron:\s*"([^"]+)"', re.M)
+_REGULAR = re.compile(r"startsWith\(\s*github\.event\.schedule\s*,\s*'([^']+)'\s*\)")
 
 
 def crons(text: str) -> list[str]:
     """Every '- cron:' line of board.yml, in file order."""
     return _CRON.findall(text)
+
+
+def regular_prefix(text: str) -> str:
+    """The regular-cron prefix from board.yml's gate condition, startsWith(github.event.schedule, '<prefix>'):
+    the one place the rule lives. No such condition, or two that disagree: ValueError (unreadable)."""
+    found = set(_REGULAR.findall(text))
+    if len(found) != 1:
+        raise ValueError("no regular-cron condition" if not found else "regular-cron conditions disagree")
+    return found.pop()
 
 
 def _field(f: str, lo: int, hi: int) -> set[int]:
@@ -85,11 +96,13 @@ def firings(cron: str, t0: datetime, t1: datetime) -> list[datetime]:
     return out
 
 
-def counts(cron: str, t: datetime, built: datetime, games: list[dict], kickoff, others: bool = False) -> bool:
-    """Does this cron's firing at t make a new build after `built`? (the rules in the module docstring)"""
+def counts(cron: str, t: datetime, built: datetime, games: list[dict], kickoff, prefix: str,
+           others: bool = False) -> bool:
+    """Does this cron's firing at t make a new build after `built`? (the rules in the module docstring;
+    `prefix` is regular_prefix(board.yml))"""
     if others:
         return cron in OTHERS_CRONS
-    if cron.startswith(REGULAR_PREFIX):
+    if cron.startswith(prefix):
         return True
     if cron in ci_gate.RANKS_CRONS:
         return False
@@ -122,6 +135,7 @@ def build_due(built: datetime, games: list[dict], kickoff, workflow_text: str | 
         rows = crons(text)
         if not rows:
             raise ValueError("no cron lines")
+        prefix = regular_prefix(text)
     except Exception as e:  # noqa: BLE001
         warn(f"Build schedule unreadable ({type(e).__name__}): the build status can't tell when the next update is due")
         return None
@@ -136,7 +150,7 @@ def build_due(built: datetime, games: list[dict], kickoff, workflow_text: str | 
             except Exception:  # noqa: BLE001
                 warn(f"Build schedule: cron {c!r} unreadable, left out of the build status")
         for t, c in sorted(cands):
-            if counts(c, t, built, games, ko, others):
+            if counts(c, t, built, games, ko, prefix, others):
                 return t
     except Exception as e:  # noqa: BLE001
         warn(f"Build-due time unavailable ({type(e).__name__}: {e})")

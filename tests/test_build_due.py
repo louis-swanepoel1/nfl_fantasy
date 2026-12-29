@@ -44,13 +44,18 @@ def due(built, games=(), text=WF, others=False, warnings=None):
     return BD.build_due(built, list(games), kickoff_utc, text, others=others, warnings=warnings)
 
 
-# A synthetic workflow: one regular build a day and a gated cron every 20 minutes, all day.
+# A synthetic workflow: one regular build a day and a gated cron every 20 minutes, all day; the gate job's
+# condition names the regular prefix, as board.yml's does.
 SYN = '''
 on:
   schedule:
     - cron: "10 4 * * *"
     - cron: "0,20,40 * * * *"
+jobs:
+  gate:
+    if: (github.event_name == 'schedule' && !startsWith(github.event.schedule, '10 '))
 '''
+GATE_IF = "!startsWith(github.event.schedule, '10 ')"
 
 
 class Regular(unittest.TestCase):
@@ -121,7 +126,7 @@ class Ranks(unittest.TestCase):
         self.assertEqual(due(T(11, 5), games_at(T(11, 11))), T(11, 16, 10))
         for c in ci_gate.RANKS_CRONS:
             self.assertIn(c, BD.crons(WF))
-            self.assertFalse(BD.counts(c, T(11, 9, 20), T(11, 9), [], kickoff_utc))
+            self.assertFalse(BD.counts(c, T(11, 9, 20), T(11, 9), [], kickoff_utc, BD.regular_prefix(WF)))
 
 
 class Crons(unittest.TestCase):
@@ -161,6 +166,41 @@ class Others(unittest.TestCase):
         self.assertEqual(named, BD.OTHERS_CRONS)
         for c in named:
             self.assertIn(c, BD.crons(WF))
+
+
+class RegularRule(unittest.TestCase):
+    """The regular-cron prefix is read from board.yml's gate condition, one place (no copy in build_due)."""
+
+    def test_the_real_condition_and_its_crons_agree(self):
+        self.assertIn(GATE_IF, WF)
+        prefix = BD.regular_prefix(WF)
+        self.assertEqual(prefix, "10 ")
+        regular = [c for c in BD.crons(WF) if c.split()[0] == "10"]   # the minute-10 lines of the schedule
+        self.assertGreaterEqual(len(regular), 5)
+        self.assertTrue(all(c.startswith(prefix) for c in regular), regular)
+        self.assertFalse(hasattr(BD, "REGULAR_PREFIX"))
+
+    def test_the_due_time_follows_the_file(self):
+        # Tuesday 15 Dec 05:00, no games: 16:10 with '10 '. Point the condition at '23 ' (the crons stay): the
+        # minute-10 crons become gated (no game, the gate never builds) and the '23 ...' crons build, so the due
+        # time is the first firing after 05:00 of a cron whose text starts '23 ': "23 8 * 11,12,1 1,2,5", Tuesday
+        # 08:23 ("23,38,53 5 ..." starts '23,' and stays gated).
+        moved = WF.replace(GATE_IF, "!startsWith(github.event.schedule, '23 ')")
+        self.assertNotEqual(moved, WF)
+        self.assertEqual(BD.regular_prefix(moved), "23 ")
+        d = due(T(15, 5), text=moved)
+        self.assertEqual(d, T(15, 8, 23))
+        self.assertNotEqual(d, due(T(15, 5)))
+        self.assertEqual(due(T(15, 5), text=SYN.replace("'10 '", "'0,20,40 '")), T(15, 5, 20))
+
+    def test_no_condition_is_unreadable(self):
+        for text in (WF.replace(GATE_IF, "github.event.schedule != ''"), SYN.replace(GATE_IF, "true")):
+            w = []
+            self.assertIsNone(due(T(15, 5), text=text, warnings=w))
+            self.assertTrue(w and "unreadable" in w[0], w)
+        w = []   # two conditions that disagree: unreadable too
+        self.assertIsNone(due(T(15, 5), text=SYN + "    if: startsWith(github.event.schedule, '5 ')\n", warnings=w))
+        self.assertTrue(w and "unreadable" in w[0], w)
 
 
 class Unreadable(unittest.TestCase):
