@@ -149,7 +149,11 @@ pick-right on close pairs do not apply; the registered PASS list decides (record
    one defect and fixed it (general, test first): two starters on one side sharing a surname read "Golf, Golf to
    play"; now "Ace Golf, Bo Golf to play" (`suggestions.short_names` in `team_score.side`). **Pass.**
 5. Changed texts within 2 sentences and 140 characters: 148 texts, 0 over. **Pass.**
-6. `pr_ready.py`: see the run record. 
+6. `pr_ready.py --only` (23 modules): gate PASS (numpy and no numpy, 1007 tests OK); **docs FAIL (35 missing) and
+   merge FAIL (CLAUDE.md, `reports/owner_decisions.jsonl`) against origin/main c9c39aa9**: PR #164 merged after this
+   branch's base and both edit those two files. Against the base 3694f317 docs_check reports 0 missing. Workers
+   never merge, so **the verdict is not passing until the chief of staff merges main in** and pr_ready is re-run.
+   Full `tests.test_page tests.test_week_timing_page`: "Ran 136 tests in 2641.654s OK (skipped=2)".
 
 Diagnostics (never gating): my `score.them` against the opponent's own `score.me` on the saved Week 16 boards:
 8 of 12 equal; 1 sees 137.6 vs team 7's own 136.0, 7 sees 144.2 vs 142.5, 4 sees 115.7 vs 115.0, 12 sees 111.7 vs
