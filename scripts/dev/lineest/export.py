@@ -62,6 +62,8 @@ def export(season: int = 2026, out: Path | None = None, fixture: bool = True) ->
         "season": season, "picked": nest["picked"], "mae_before": nest["mae_before"], "ratings": ratings}
     Path(out or ROOT / "data" / "line_estimate_params.json").write_text(json.dumps(params, indent=1, sort_keys=True)
                                                                          + "\n")
+    import assets
+    assets.note_written(Path(out or ROOT / "data" / "line_estimate_params.json"))
     # fixture: this season's games and the feed's pick
     feed = json.loads(gzip.decompress(FEED.read_bytes())).get(str(season), {})
     games = [{k: g[k] for k in ("week", "home", "away", "hs", "as", "spread", "total")} for g in G[season]]

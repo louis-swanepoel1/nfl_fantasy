@@ -269,6 +269,12 @@ class BareRepo(unittest.TestCase):
         red = A._redact(msg, secrets)
         self.assertNotIn(TOKEN, red)
         self.assertNotIn("x-access-token", red)
+        # Every git line goes through the redaction: git itself echoing the secret is scrubbed.
+        with mock.patch.dict(os.environ, {"GIT_AUTHOR_NAME": TOKEN, "GIT_AUTHOR_EMAIL": "a@b"}):
+            rc, out = A._git(["var", "GIT_AUTHOR_IDENT"], ROOT, secrets)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn(TOKEN, out)
+        self.assertIn("<remote>", out)
 
 
 if __name__ == "__main__":

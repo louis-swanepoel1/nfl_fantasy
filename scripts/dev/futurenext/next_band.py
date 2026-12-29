@@ -97,6 +97,9 @@ def main():
                "recipe": "this_week", **res}
         OUT.write_text(json.dumps(doc, indent=1) + "\n")
         print("wrote", OUT)
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import assets
+        assets.note_written(OUT)
 
 
 if __name__ == "__main__":
