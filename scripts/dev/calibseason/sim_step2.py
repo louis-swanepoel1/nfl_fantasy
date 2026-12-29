@@ -42,7 +42,7 @@ EDGE = (0.60, 1.40)
 
 
 def arm(on: bool):
-    DC.ON = {**DC.ON, "sim.SEASON_SHARE": bool(on)}
+    DC.ON = {**DC.ON, "sim.RANGE_SEASON_SHARE": bool(on)}
 
 
 def served_spread() -> dict:

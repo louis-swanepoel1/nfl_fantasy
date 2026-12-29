@@ -115,15 +115,22 @@ class Projection(unittest.TestCase):
                            max(b["stats"]["pass_yd"] / b["stats"]["pass_att"] for b in base))
 
     def test_leaky_defense_raises_the_projection(self):
-        pj = projector()
-        t = next(t for t in TEAMS if t != "FFF" and t != "AAA")
-        p = pj.project(f"QB-{t}", t, 2026, 12, raw=True)
-        pj.games[(2026, 12, t)] = ("FFF", 0.0, 44.0)
-        q = pj.project(f"QB-{t}", t, 2026, 12, raw=True)
-        pj.games[(2026, 12, t)] = (next(x for x in TEAMS if x not in (t, "FFF")), 0.0, 44.0)
-        r = pj.project(f"QB-{t}", t, 2026, 12, raw=True)
-        self.assertGreater(q["stats"]["pass_yd"], r["stats"]["pass_yd"])
-        self.assertGreater(q["opp_factor"]["yds"], 1.05)
+        # derived_qbstat on (owner, 28 Dec 2026: "Switch on all six") puts K_DEF at 12800 dropbacks of league evidence,
+        # so a leaky defense still raises the projection but by less on this small league: the 1.05 bar is today's
+        # K_DEF 400 (switch patched off), the direction is checked with the tree's switch.
+        import derived_qbstat as DQ
+        from unittest import mock
+        for on, bar in ((False, 1.05), (DQ.ON, 1.0)):
+            with mock.patch.object(DQ, "ON", on):
+                pj = projector()
+                t = next(t for t in TEAMS if t != "FFF" and t != "AAA")
+                pj.project(f"QB-{t}", t, 2026, 12, raw=True)
+                pj.games[(2026, 12, t)] = ("FFF", 0.0, 44.0)
+                q = pj.project(f"QB-{t}", t, 2026, 12, raw=True)
+                pj.games[(2026, 12, t)] = (next(x for x in TEAMS if x not in (t, "FFF")), 0.0, 44.0)
+                r = pj.project(f"QB-{t}", t, 2026, 12, raw=True)
+                self.assertGreater(q["stats"]["pass_yd"], r["stats"]["pass_yd"], on)
+                self.assertGreater(q["opp_factor"]["yds"], bar, on)
 
     def test_implied_points_raise_touchdowns(self):
         pj = projector()

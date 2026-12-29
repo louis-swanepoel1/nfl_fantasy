@@ -1001,6 +1001,10 @@ class DropsUseTheNoTimelineRule(unittest.TestCase):
         fit = _card("k2", "K", 8.0, team="BBB", name="Fit Kicker")
         spares = waivers.spare_kdef(self.ctx, [waivers.as_drop(self.ctx, p, 12) for p in (hurt, fit)], 12)
         self.assertEqual([(x["id"], x["spare_of"], x["ros"]["value"]) for x in spares], [("k1", "Fit Kicker", 0.0)])
+        # Worth nothing: the words say so, never "adds 0.0 a week over him" (28 Dec 2026, Week 16 boards).
+        txt = next(f["text"] for f in spares[0]["flags"] if f["code"] == "spare")
+        self.assertIn("Hurt Kicker adds nothing over him", txt)
+        self.assertNotRegex(txt, StreamOffWords.NEG_OVER)
         raw = waivers.spare_kdef(self.ctx, [hurt, fit], 12)                   # without the rule
         self.assertEqual([x["id"] for x in raw], ["k2"])
 
@@ -1654,6 +1658,107 @@ class StreamCostsAndOneSlot(unittest.TestCase):
         waivers.kdef_advice_from_plan(out)
         self.assertEqual([a["kind"] for a in out["defense"]["advice"]], ["hold"])
         self.assertIn("Worth $0 to you.", out["defense"]["advice"][0]["text"])
+
+
+class StreamOffWords(unittest.TestCase):
+    """Week 16 of 2026 (K/DEF priors on): "Keep Chiefs: no stream of Panthers, only -7.6 this week over
+    yours" for a stream 3.6 over mine whose claim was left out as worth under $1 to my lineup. The stream_off
+    reason, the plan's skipped line and the card name the plan's own reason, never a zero or negative
+    'over'; the switch is named only when it is the number the stream had to beat this week."""
+
+    NEG_OVER = r"(?<![\w.$])([-\u2212]\d+(\.\d+)?|[+]?0(\.0+)?)\s+(\w+\s+){0,3}over\b"
+    cheap = [{"player_id": "C", "name": "Cheap", "pos": "WR", "ros": 0.0, "starter": False, "cost": 0.0}]
+    cand = staticmethod(StreamDrops.cand)
+
+    def out(self, stream_dollars=0.0, stream_week=11.2, pivot=None, pivot_dollars=None):
+        c = {**self.cand("CAR", "Panthers", stream_week, 6.0), "importance_stream": {"value_dollars": stream_dollars}}
+        dfn = {"mine": {"id": "KC", "name": "Chiefs", "this_week": 7.6, "ros": 6.4, "playoff_avg": 7.2},
+               "stream": [c], "pivot": [c], "advice": [{"kind": "stream", "player_id": "CAR",
+                                                        "text": f"Stream Panthers: {stream_week} vs 7.6 for yours"}]}
+        if pivot is not None:
+            pv = {**self.cand("BUF", "Bills", pivot, 9.0), "my_ros": 6.4}
+            if pivot_dollars is not None:
+                pv["importance_pivot"] = {"value_dollars": pivot_dollars, "why": "Worth under $1 · no claim."}
+            dfn["pivot"] = [pv]
+            dfn["stream"].append(pv)
+            dfn["advice"].append({"kind": "pivot", "player_id": "BUF", "text": "Switch to Bills"})
+        return {"faab_left": 48, "timing": {"next_run_sast": "Wed"}, "defense": dfn, "kicker": {},
+                "_fa_pool": [{"player_id": "z", "pos": "WR", "ros": 5.0}]}
+
+    def texts(self, out):
+        p = out["plan"]
+        return ([x["reason"] for x in (p.get("stream_off") or {}).values()] + list(p.get("skipped") or [])
+                + [a.get("text") or "" for a in out["defense"]["advice"]])
+
+    def run_plan(self, out):
+        out["plan"] = waivers.build_plan(out, self.cheap, [], {"DEF": StreamDrops.market})
+        waivers.kdef_advice_from_plan(out)
+        return out
+
+    def test_a_stream_worth_under_a_dollar_says_so(self):
+        out = self.run_plan(self.out(stream_dollars=0.0))
+        self.assertEqual([s for s in out["plan"]["steps"] if s["add"]["pos"] == "DEF"], [])     # still no stream
+        self.assertEqual(out["plan"]["stream_off"]["DEF"]["reason"], "worth under $1 to your lineup")
+        hold = [a["text"] for a in out["defense"]["advice"] if a["kind"] == "hold"]
+        self.assertEqual(hold, ["Keep Chiefs: no stream of Panthers, worth under $1 to your lineup"])
+        for t in self.texts(out):
+            self.assertNotRegex(t, self.NEG_OVER)
+            self.assertLessEqual(len(t), 140)
+
+    def test_a_switch_the_stream_cannot_beat_is_not_a_negative_over(self):
+        # The switch (12.0 this week, claimed) is the number to beat; the stream (11.2) is under it.
+        out = self.run_plan(self.out(stream_dollars=5.0, pivot=12.0))
+        r = out["plan"]["stream_off"]["DEF"]["reason"]
+        self.assertEqual(r, "no claim projects more this week than Bills, the switch claimed above it")
+        for t in self.texts(out):
+            self.assertNotRegex(t, self.NEG_OVER)
+            self.assertLessEqual(len(t), 140)
+
+    def test_a_small_gain_keeps_its_signed_number(self):
+        # A stream 1.0 over mine with a $1+ claim: under the plan's bar (stream_gain); "+1.0" is true.
+        blk = self.out(stream_dollars=5.0, stream_week=8.6)["defense"]
+        p = waivers.claim_plan(blk, "DEF", StreamDrops.market, 48, self.cheap, set(), blk["stream"], "Wed")
+        self.assertEqual(p["stream_off"]["reason"], "only +1.0 this week over yours")
+
+    def test_the_switch_is_named_only_when_it_is_the_bar(self):
+        # A switch claimed for the rest of season that projects under mine this week (5.0 vs 7.6): the
+        # stream is measured against mine (base_week), so the words say yours, not the switch.
+        blk = self.out(stream_dollars=5.0, stream_week=8.6, pivot=5.0)["defense"]
+        p = waivers.claim_plan(blk, "DEF", StreamDrops.market, 48, self.cheap, set(), blk["stream"], "Wed")
+        self.assertEqual([s["add"]["name"] for s in p["steps"]], ["Bills"])
+        self.assertEqual(p["stream_off"]["reason"], "only +1.0 this week over yours")
+
+    def test_a_refused_switch_leaves_the_stream_reason(self):
+        # The switch is refused (worth under $1) and projects under mine: the stream's own reason stands.
+        out = self.run_plan(self.out(stream_dollars=0.0, pivot=7.0, pivot_dollars=0.0))
+        self.assertEqual(out["plan"]["stream_off"]["DEF"]["reason"], "worth under $1 to your lineup")
+        for t in self.texts(out):
+            self.assertNotRegex(t, self.NEG_OVER)
+            self.assertNotIn("the switch claimed above it", t)
+
+    def test_the_card_prints_a_line_once(self):
+        out = self.out(stream_dollars=0.0)
+        out["defense"]["advice"].append(dict(out["defense"]["advice"][0]))     # the same advice twice
+        out = self.run_plan(out)
+        txt = [a["text"] for a in out["defense"]["advice"]]
+        self.assertEqual(len(txt), len(set(txt)), txt)
+
+
+class StartWordsUnderMine(unittest.TestCase):
+    """bid_value's marks for a start that projects under the man he replaces (a K/DEF switch drops mine,
+    so he starts at -0.6): "0.6 under Saints", "level with Saints", never "-0.6 over Saints"."""
+
+    def test_signed_words(self):
+        import re
+        import bid_value
+        slots = ["DEF"]
+        for theirs, want in ((7.4, "0.6 under Saints"), (8.0, "level with Saints"), (9.0, "+1.0 over Saints")):
+            roster = [{"id": "Saints", "pos": "DEF", "weekly": {16: 8.0, 17: 6.0}, "p_play": 1.0, "sd": 1.0}]
+            cand = {"id": "b", "pos": "DEF", "weekly": {16: theirs, 17: 9.0}, "p_play": 1.0, "sd": 1.0}
+            imp = bid_value.importance(roster, cand, drop_id="Saints", slots=slots, current=16, faab_left=100,
+                                       market={"likely": 1, "p25": 0, "p75": 2}, sims=0)
+            self.assertIn(want, imp["why"], imp["why"])
+            self.assertNotRegex(imp["why"], StreamOffWords.NEG_OVER)
 
 
 class StreamDropOverTheBestFreeAgent(unittest.TestCase):

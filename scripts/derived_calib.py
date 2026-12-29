@@ -11,9 +11,9 @@ byte-identical to before. Turning a part on is the owner's word (reports/owner_d
 27 Dec 2026: "Range season weights (Recommended), DEF shrink 1 -> 100 (Recommended), QB shrink
 1 -> 1000, WR shrink 1 -> 3"), switched step by step (reports/calib_season_on.md), and needs first:
   - own_model.RIDGE at WR moves the Blend's Base member: a FIELDS_VERSION bump and a blend-train
-    rebuild (train_blend.py and blend_model.py's export spec keep today's own_model.RIDGE).
-  - sim's season weights: sim_fit.py params (data/sim_params.json) and research_ranges.py
-    prep/params (data/range_params.json) rerun; nothing live reads sim.fit until then.
+    rebuild (train_blend.py, blend_model.py's export spec and setup_champ.py read own_model.ridge; WR on at 22).
+  - the card range's season weights: research_ranges.py ownrows/prep then params (data/range_params.json)
+    rerun; the odds (sim_fit.py params, data/sim_params.json) never read them (owner, 28 Dec 2026).
   - matrix.RIDGE: the matrix model is a benchmark only; nothing served moves.
 
 Standard library only.
@@ -22,9 +22,11 @@ from __future__ import annotations
 
 # owner's word only; see reports/research_calib_season.md "What the owner decides" and reports/calib_season_on.md
 ON = {
-    "own_model.RIDGE": ("QB", "DEF"),   # step 1 (27 Dec 2026): QB 1000, DEF 100 on; WR waits for FIELDS_VERSION
+    "own_model.RIDGE": ("QB", "WR", "DEF"),   # step 1 (27 Dec 2026): QB 1000, DEF 100 on; WR 3 on at FIELDS_VERSION 22 (r4 task 2)
     "matrix.RIDGE": True,               # step 1: rides along (benchmark only; nothing served reads it)
-    "sim.SEASON_SHARE": False,          # step 2 (28 Dec): scored, set back off by the registered stop (win-odds Brier z -2.06); owner decides
+    # round 3 (owner, 28 Dec 2026: "Ranges only (Recommended)"): the card range's fit only (sim.fit(ranges=True):
+    # data/range_params.json and its walk-forward scorers); the odds fit, corr_fit and everything else keep SEASON_SHARE
+    "sim.RANGE_SEASON_SHARE": True,      # on (r3 step 2b scored 28 Dec: card pinball +0.21%, z +1.81; sound path)
 }
 
 # One table: constant -> derived value (per position where the constant is per position).
@@ -33,9 +35,9 @@ DERIVED = {
     "own_model.RIDGE": {"QB": 1000.0, "WR": 3.0, "DEF": 100.0},
     # matrix.RIDGE (the benchmark matrix model, single-position fits): QB 1000, K 10, DEF 3 (Part A)
     "matrix.RIDGE": {"QB": 1000.0, "K": 10.0, "DEF": 3.0},
-    # sim.fit's season weights (spread and marginals): w = 0.9^b for b seasons back (Part B);
-    # sim.fit renormalises over the seasons present, as with today's table. corr_fit keeps today's.
-    "sim.SEASON_SHARE": [0.9 ** b for b in range(7)],
+    # sim.fit(ranges=True)'s season weights (the card range's spread and marginals): w = 0.9^b for b seasons back
+    # (Part B); renormalised over the seasons present, as with today's table. The odds fit and corr_fit keep today's.
+    "sim.RANGE_SEASON_SHARE": [0.9 ** b for b in range(7)],
 }
 
 

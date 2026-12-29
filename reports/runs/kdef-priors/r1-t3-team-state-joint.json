@@ -1,0 +1,19 @@
+{
+ "id": "t3-team-state-joint",
+ "status": "done",
+ "summary": "JOINT PRIMARY (kdef_priors / joint_nested_served, scored as registered; control exactly 0): K miss size -0.003% (z -0.07; 2021-26 -0.004%), close-pair pick-right -0.025pp (z -0.28), 3,175 moved rows z -0.02: passes only as not harmful, expected realised gain 0. DEF miss size +0.088% (z +1.74; 2021-26 +0.184%, z +1.72), pick-right +0.060pp (z +1.38), 1,509 moved rows z +1.71: passes, expected realised +0.014% of the DEF miss. No season below z -2 for either (2026 one among them: K -0.36, DEF +0.66), no season guard proposed. Diagnostics recorded: six_season_only (K -0.040%, DEF +0.172%), predict_only, pick_right_close1, cells, def_ridge_100 (DEF +0.088%, z +1.81), 2027 values held fixed (K +0.036%, DEF +0.134%). A ridge refit has no seed: one run per arm. TEAM STATE (3,635 games 2013-26, next-game margin MAE 10.16 vs closing line 9.89; TAU_EARLY on 3,744 team-weeks, 3 seeds): HFA 2.0, LAMBDA 1.5, PRIOR_KEEP 0.7, MARGIN_CAP 21, TAU_EARLY 4 all MEASURED-STANDS (nested picks 1.625, 1.262, 0.675, 35, 3 fail the bar: z -1.27, -1.49, -2.00, -1.28, -1.02). SIGMA 13 -> 10 DERIVED-OFF on its registered objective (win-probability log loss +0.37%, z +1.72) and wired off, BUT not recommended for switch-on: the playoff odds it feeds are worse at 10 (Brier -0.45%, z -1.28; Week 13 on z -2.04), and its served reach is 9 flipped DEF rows 2021-26 (served DEF +0.158%, z +1.97, thin). Most of the joint DEF gain is those 9 rows; without SIGMA the DEF part is NQ_VET_STARTS alone (+0.039%, z +0.91). BLEND 0.7 and TAU 3.5 were never nested (listed for the chief of staff); 4 week-band cells clear the interaction test, none wired. SWITCH: scripts/derived_kdef.py ON = False; DERIVED gained team_state.SIGMA 10.0 (reader in team_state.team_state(), cache key); recommend removing team_state.SIGMA and kdef.RECENT_WEEKS before any switch-on. End to end: with ON patched on, the code's om_k_ppa, def_nq_late tiers (108 rows) and 'eliminated' (256 team-weeks) equal the arm's; off, fields equal stored and team_state equals the build's cached states. No board was built (row-level identity instead). tests/test_derived_kdef.py 26 tests numpy-hidden, 3 of 3 new mutations caught; gate.py --no-numpy: 4474 tests OK; docs_check: 0 missing. Registry: 500 variants registered, every one has a result. FILES (worktree /home/user/nfl_fantasy/.claude/worktrees/kdefpriors): reports/research_kdef_priors.md (top table of 36 rows, joint primary, What the owner decides, Team state, Every variant), reports/research_kdef_priors.json (keys team_state, joint), reports/constants_status.md (rows 15/1b split into eight, Job 3 line), reports/registry/kdef_priors_20261228.jsonl, scripts/team_state.py, scripts/derived_kdef.py, tests/test_derived_kdef.py, scripts/dev/kdefpriors/{ts_priors,joint,t3_report}.py, mod_refine.json. Switch-on would need the owner's word, a FIELDS_VERSION bump and data/training repack, no blend-train rebuild; none done. Not pushed. LIMITS: SIGMA's objective as registered (this week's win probability) and its playoff-odds diagnostic disagree; a second refine pass was registered as round 3 before any score; TAU_EARLY has no 2026 rows (playoff field unknown); wide rows 2013-2020 keep the stored elim_late; six-season SIGMA picks added a third flip arm (11) after the first flips record; commits carry the session's trailer (Claude Fable 5.2), not the Opus line in the task text. No owner decision overrode the brief.",
+ "commits": [
+  "9e5f2a7d",
+  "9a1e8623",
+  "ef7f7d19",
+  "eba78d58",
+  "38ba0706",
+  "5ac6924b",
+  "8792ef37",
+  "d801ac8d",
+  "0a32a07a",
+  "7cca62cb",
+  "70b4b10f",
+  "dbd59db6"
+ ]
+}
