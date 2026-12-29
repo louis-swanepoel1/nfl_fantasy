@@ -648,5 +648,28 @@ class BuildLag(unittest.TestCase):
             self.assertEqual(L.gh(path, Path(d)), {"ok": 1})
 
 
+class OneSourceAudit(unittest.TestCase):
+    """scripts/dev/onesource/audit.mjs: the harvest the one-source audit compares (before / after). It needs a
+    browser, so here only what a re-run relies on: it is documented, takes the site and the output path, freezes
+    the clock at the board's build time and reads the views whose totals must agree."""
+
+    def setUp(self):
+        self.src = (DEV / "onesource" / "audit.mjs").read_text()
+
+    def test_documented_with_its_arguments(self):
+        readme = (DEV / "README.md").read_text()
+        self.assertIn("onesource/audit.mjs SITE OUT.json", readme)
+        self.assertIn("const [root, out, only] = process.argv.slice(2);", self.src)
+
+    def test_clock_is_frozen_at_the_boards_build_time(self):
+        self.assertIn("Date.parse(board.generated_at)", self.src)
+        self.assertIn("static now() { return t; }", self.src)
+
+    def test_reads_every_view_that_prints_a_team_total(self):
+        for sel in ("#matchup h2.score", "#matchup .hbar .num", "#grp-start", ".wv-lede .sc", ".fw-tab", "#sheet"):
+            self.assertIn(sel, self.src, sel)
+        self.assertIn('Array.from({ length: 12 }', self.src)      # all 12 boards by default
+
+
 if __name__ == "__main__":
     unittest.main()

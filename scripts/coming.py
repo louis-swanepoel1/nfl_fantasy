@@ -31,6 +31,7 @@ to come (review M2). `at` is the clock, passed in (default: board.clock.built, e
 clock is never read.
 
     coming.coming_block(board, at=None) -> board["coming"]
+    coming.score_note(board)  -> this week's played note from board.score (the build calls it after the score)
 """
 from __future__ import annotations
 
@@ -280,16 +281,6 @@ def coming_block(board: dict, at: datetime | None = None) -> dict | None:
                 stop=False)
         row = {"week": w, "playoff": w in PLAYOFF_WEEKS, "positions": positions,
                "missing": missing, "doubt": doubt, "short": bool(short), "text": text}
-        if w == now and st["played"] and not skip_now:
-            row["partial"] = True
-            left = st["starters"] - st["played"]
-            if left:
-                row["note"] = (f"{st['played']} of your {st['starters']} starters have played; "
-                               f"Week {w} still counts for the {left} to come")
-            else:
-                n = st["open"]
-                row["note"] = (f"Every starter with a game has played; a player from a later game can "
-                               f"still fill {'an empty spot' if n == 1 else f'{n} empty spots'}")
         out_weeks.append(row)
     def rank_of(r: dict, week) -> dict:
         sc = sched_cell(tab, r.get("team"), r.get("pos"), week) or {}
@@ -301,9 +292,39 @@ def coming_block(board: dict, at: datetime | None = None) -> dict | None:
                 for r in rows]
     playoffs.sort(key=lambda x: (not x["starter"], BASE.index(x["pos"]) if x["pos"] in BASE else 9))
     first = next((x for x in out_weeks if x["short"]), None)
-    return {"weeks": out_weeks, "playoffs": playoffs, "slots": slots,
+    return score_note(board, {"weeks": out_weeks, "playoffs": playoffs, "slots": slots,
             "from_week": out_weeks[0]["week"] if out_weeks else None, "skipped": skipped,
             **({"no_game": no_game} if no_game else {}),
             "summary": (f"Week {first['week']}: {first['text']}" if first else
                         f"Every lineup spot is covered through Week {out_weeks[-1]['week']}." if out_weeks else
-                        "No games left this season.")}
+                        "No games left this season.")}, at)
+
+
+def score_note(board: dict, block: dict | None = None, at: datetime | None = None) -> dict | None:
+    """This week's "N of your M starters have played; Week W still counts for the K to come" (partial, note) from
+    board.score, the team score's own count (team_score.side: played_me, left_me; owner, 28 Dec 2026: "Is should
+    be pulled from one source"). No board.score, or none of my starters played: no note. Every starter with a
+    game played and the week not locked: the empty spots a later game can fill (week_state's open). Called by
+    coming_block and again by the build once board.score is written (model.build_board). block: default
+    board["coming"]; returned."""
+    block = board.get("coming") if block is None else block
+    row = next((r for r in (block or {}).get("weeks") or [] if r.get("week") == board.get("week")), None)
+    if row is None:
+        return block
+    row.pop("partial", None)
+    row.pop("note", None)
+    sc = board.get("score") or {}
+    played, left = sc.get("played_me") or 0, len(sc.get("left_me") or [])
+    if not played:
+        return block
+    row["partial"] = True
+    if left:
+        row["note"] = (f"{played} of your {played + left} starters have played; "
+                       f"Week {row['week']} still counts for the {left} to come")
+    else:
+        if at is None:
+            at = _ts((board.get("clock") or {}).get("built")) or _ts(board.get("generated_at"))
+        n = week_state(board, at)["open"]
+        row["note"] = (f"Every starter with a game has played; a player from a later game can "
+                       f"still fill {'an empty spot' if n == 1 else f'{n} empty spots'}")
+    return block

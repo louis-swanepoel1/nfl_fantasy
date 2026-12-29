@@ -730,9 +730,11 @@ async function startSitFlow(page, scheme, hasTrades) {
     if (ys.length === 2 && ys[0].some((y, i) => Math.abs(y - ys[1][i]) > 1)) fail.push(`${tag}/${lbl}: the table rows start at different heights (${ys.map(y => y.join(",")).join(" v ")})`);
     if (ys.length === 2 && ys[0].length && !(await page.textContent("#startsit")).includes("Matchup")) fail.push(`${tag}/${lbl}: the table has no Matchup band`);
     // Each number once: a half's own number shows one time (his next game's, when this week's is over).
-    for (const [R, H] of [[A, ha], [B, hb]]) { const v = ssEffV(S, R); if (typeof v === "number" && !R.lk && !R.why) {
-      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
-      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)} shows ${k} times`);
+    // A player in doubt reads as on his lineup row: his healthy number with the asterisk (the page's ssShown), once.
+    for (const [R, H] of [[A, ha], [B, hb]]) { const v0 = ssEffV(S, R); if (typeof v0 === "number" && !R.lk && !R.why) {
+      const dbt = !!R.d && typeof R.h === "number" && v0 === R.v, v = dbt ? R.h : v0;
+      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}${dbt ? "\\*" : ""}(?![\\d.])`, "g")) || []).length;
+      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)}${dbt ? "*" : ""} shows ${k} times`);
     } }
     // A game that is over is never the matchup in a half; his next game says its week; two weeks say so in one line.
     for (const [R, H] of [[A, ha], [B, hb]]) if (ssOver(S, R)) {
@@ -1328,7 +1330,20 @@ try {
         const rowSum = startRows.reduce((t, r) => t + counts(r), 0);
         const SUM_MARK = "* counts each player in doubt at his chance to play";
         if (totalTxt && !/^\d+\.\d pts(\*.*)?$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
-        if (Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051)
+        // The total is board.score.me (scripts/team_score.py), the one team score every view prints; the rows add up
+        // to it; a starter who kicked off after the build comes off it (the page's teamScore). No board.score: no total at all.
+        const SC = board.score && typeof board.score.me === "number" ? board.score : null;
+        if (!SC && totalTxt) fail.push(`${scheme}/week: the Starters band prints "${totalTxt}" with no board.score`);
+        // Week timing D2: a starter who has kicked off since the build stops counting what the build counted for him.
+        const since = startRows.reduce((t, r) => { const p = PL[r.id], sv = p && p.slot_value;
+          return !p || !played(p) || p.locked || p.game_state === "live" || p.game_state === "final" ? t : t + +f1(sv && sv.pts != null ? sv.pts : p.exp_pts || 0); }, 0);
+        const want = SC ? Math.max(0, +SC.me - since).toFixed(1) : null;
+        if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== want)
+          fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}${since ? ` less ${since.toFixed(1)} kicked off since the build` : ""}`);
+        // A scored row shows his points to 1 decimal while the total adds them exactly (a final score is Sleeper's):
+        // each scored starter may leave the rows 0.05 apart from the total, no more.
+        const nScored = startRows.filter(r => PL[r.id] && played(PL[r.id])).length;
+        if (SC && Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051 + 0.05 * nScored)
           fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
@@ -2085,6 +2100,75 @@ try {
       for (const [name, s] of Object.entries(attrs)) {
         const got = await page.$$eval(sel, (els, n) => els.map(e => e.getAttribute(n) || ""), name);
         if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
+      }
+    }
+    // ---- One team score, every view (owner, 28 Dec 2026: "Same data displaying differently depending on location
+    // is inexcusable") ----
+    // teamScore: {me, them, markMe, markThem, where?} the texts every view must print (board.score through one helper),
+    // or {none: true}: a board without board.score prints no team total anywhere. Each view's total is a .tscore
+    // (data-side me/them) and each side's to-play mark a .tmark; all copies must read the same.
+    if (expect.teamScore) {
+      const T = expect.teamScore;
+      const where = T.where || [["week", "#matchup"], ["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]];
+      for (const [view, sel] of where) {
+        await go(view);
+        if (!(await page.$(sel))) { fail.push(`${scheme}/${view}: no "${sel}" to read the team score in`); continue; }
+        const got = await page.$$eval(`${sel} .tscore, ${sel} .tmark`, els => els.map(e => [e.classList.contains("tscore") ? "n" : "m", e.dataset.side, e.textContent.replace(/\s+/g, " ").trim()]));
+        const of = (k, side) => got.filter(g => g[0] === k && g[1] === side).map(g => g[2]);
+        if (T.none) {
+          if (got.length) fail.push(`${scheme}/${view}: "${sel}" prints a team total with no board.score (${got.map(g => g[2]).join(", ")})`);
+          const txt = await page.$eval(sel, e => e.matches("#matchup") ? (e.querySelector("h2.score") || { textContent: "" }).textContent : "");
+          if (/\d+\.\d/.test(txt)) fail.push(`${scheme}/${view}: the hero prints "${txt.trim()}" with no board.score`);
+          continue;
+        }
+        const sides = sel.includes("grp-start") ? [["me", T.me, T.markMe]] : [["me", T.me, T.markMe], ["them", T.them, T.markThem]];
+        for (const [side, num, mark] of sides) {
+          const ns = of("n", side), ms = of("m", side);
+          if (num == null) { if (ns.length) fail.push(`${scheme}/${view}: "${sel}" prints a ${side} total (${ns.join(", ")}) where there is none`); }
+          else if (!ns.length || ns.some(x => x !== num)) fail.push(`${scheme}/${view}: "${sel}" ${side} total reads ${ns.length ? ns.join(" / ") : "nothing"}, board.score says ${num}`);
+          if (mark) { if (!ms.length || ms.some(x => x !== mark)) fail.push(`${scheme}/${view}: "${sel}" ${side} mark reads "${ms.join(" / ") || "nothing"}", expected "${mark}"`); }
+          else if (ms.length) fail.push(`${scheme}/${view}: "${sel}" carries a ${side} to-play mark "${ms.join(" / ")}" with nobody left`);
+        }
+      }
+    }
+    // ---- One source per number, every view (owner, 28 Dec 2026: "Check the entire site. Not allowed") ----
+    // same: [{q, value, not?, where: [[view, selector] | ["js", expression]]}]: every view of one quantity prints
+    // `value` (the one field's text) and none prints a `not` value (what a second source would say). A "js" entry
+    // is a page expression returning text (Start/Sit's half, drawn with the page's own ssHalf).
+    // Rest of season per week, one basis (audit row 7; "The page shows if-plays per week"): my K/DEF's "Yours ... ROS"
+    // and "Playoffs" and every Best adds "Drop" line read the lineup row's number (players[].ros.value_if_plays ??
+    // value); a spare K/DEF's weekly gain never prints as a value with "/wk".
+    {
+      const W = board.waivers || {}, ifp = (r, k) => r && (r[k + "_if_plays"] ?? r[k]);
+      const wv = (W.kicker || W.defense || (W.targets || []).length || (W.drop_candidates || []).length) ? await (async () => { await go("waivers"); return true; })() : false;
+      for (const k of wv ? ["kicker", "defense"] : []) {
+        const m = (W[k] || {}).mine, P = m && PL[String(m.id)], r = P && P.ros;
+        if (!r || ifp(r, "value") == null) continue;
+        const txt = await page.$$eval("#waivers .meta", els => els.map(e => e.textContent.replace(/\s+/g, " ")).filter(t => t.startsWith("Yours:")).join(" | "));
+        const want = `ROS ${one(ifp(r, "value"))}` + (ifp(r, "playoff_avg") != null ? ` · Playoffs ${one(ifp(r, "playoff_avg"))}` : "");
+        if (txt && !txt.includes(want)) fail.push(`${scheme}/waivers: ${k} "${txt.slice(0, 120)}" lacks "${want}" (the lineup row's rest of season)`);
+      }
+      const byName = Object.fromEntries((board.players || []).map(p => [String(p.name), p]));
+      const drops = wv ? await page.$$eval("#adds li[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")])) : [];
+      const spare = new Set((W.drop_candidates || []).filter(d => d && d.spare).map(d => String(d.name)));
+      for (const [nm, txt] of drops) {
+        const m = txt.match(/(\d+\.\d)\/wk/), r = (byName[nm] || {}).ros;
+        if (spare.has(nm)) { if (m) fail.push(`${scheme}/waivers: spare ${nm}'s drop line prints a gain as a value "${m[0]}"`); continue; }
+        if (m && r && ifp(r, "value") != null && m[1] !== one(ifp(r, "value"))) fail.push(`${scheme}/waivers: drop ${nm} reads ${m[0]}, his row's rest of season is ${one(ifp(r, "value"))}/wk`);
+      }
+      if (wv) {
+        const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
+        for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
+      }
+    }
+    for (const Q of expect.same || []) {
+      for (const [view, sel] of Q.where) {
+        let txt = "";
+        if (view === "js") txt = await page.evaluate(sel).catch(e => `JS error: ${e.message}`);
+        else { await go(view); txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()).join(" | ")).catch(() => ""); }
+        if (!txt) { fail.push(`${scheme}: ${Q.q}: nothing at "${sel}" (${view})`); continue; }
+        if (!txt.includes(Q.value)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" reads "${txt.slice(0, 160)}", the one field says "${Q.value}"`);
+        for (const x of Q.not || []) if (txt.includes(x)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" prints "${x}", a number shown in two views that differs`);
       }
     }
     await startSitFlow(page, scheme, hasTrades);
