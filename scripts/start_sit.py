@@ -34,7 +34,8 @@ should never happen"): a game this week that is over is never offered as the mat
   has for that game (ctx.next_values: the one Future lineups and Coming weeks start from, never worked
   out a second way): healthy (the median) x his chance for that week, the absence rule's
   (waivers.ros_priced -> ros.p_back, as coming.week_absence reads it) where it priced him, else the
-  model's p_play. wp = his points this week. Missing from next_values: no number, why "no projection
+  model's p_play; in a reserve (IR) spot or on a reserve list, 0 and out (week_value.no_game, the rule Future
+  lineups reads). wp = his points this week. Missing from next_values: no number, why "no projection
   yet"; no next_values in the build at all (a fast build with no full build's copy): why says so.
 Every row still to come or under way also carries nx, the same next-week fields, so the page moves a
 game its own clock sees end after the build to the next week too (index.html ssEff).
@@ -260,7 +261,9 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
             pb = None
     # The one per-week number (week_value: Future lineups reads the same): median x chance, 0 when ruled out.
     healthy = next_h(pid, sp, m, st) if next_h else m["healthy"]     # week_value.next_healthy: the card's too
-    v, h, pp, ruled_out = WV.number(healthy, WV.chance(pb, m.get("p_play", 1.0), st))
+    # No game for his fantasy team (a reserve list, an IR spot): 0 and out, Future lineups' rule (week_value.no_game).
+    no = WV.no_game(st, pid in reserve)
+    v, h, pp, ruled_out = WV.number(healthy, 0.0 if no else WV.chance(pb, m.get("p_play", 1.0), st))
     out = {"why": "ruled out"} if ruled_out else {}
     out.update(v=v, h=h, pp=round(pp, 3))
     if v or pp:
@@ -274,7 +277,7 @@ def _next_fields(pid: str, sp: dict, pos: str, team, wn: int, has_game: bool, nv
         plays = _three((rng or {}).get("plays"))
         if plays:
             out["rp"] = plays
-    if pp < coming.P_BACK_AVAILABLE or pid in reserve:
+    if pp < coming.P_BACK_AVAILABLE:
         out["x"] = 1                                      # the week's lineup wouldn't start him (coming.week_absence)
     if AV.in_doubt(None, pp, pos=pos):
         out["d"] = 1
@@ -424,7 +427,7 @@ def rows(ctx, inp, now: datetime | None = None, week: int | None = None, range_f
                 rng = range_fn(pos, mean if mean is not None else h, pp if pp is not None else 1.0, v, h)
             except Exception:  # noqa: BLE001  (no range rather than no row)
                 rng = None
-        row.update(v=v, h=h, pp=None if pp is None else round(float(pp), 3))
+        row.update(v=v, h=h, pp=None if pp is None else round(float(pp), 4))   # players[].p_play's 4 decimals: one rounding
         r3 = _three(rng) if (v or pp) else None           # ruled out: no range to draw
         if r3:
             row["r"] = r3

@@ -765,6 +765,10 @@ const abbr = name => { const parts = String(name ?? "").split(" "); return parts
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const isNum = x => x != null && x !== "" && !isNaN(x);
 const pct = x => isNum(x) ? Math.round(x * 100) + "%" : "–";
+// One wording for a chance to play (model.to_play): every view says "46% to play" through this.
+const toPlay = c => `${pct(c)} to play`;
+// League odds in words, one formatter for the League tab and the More line: "<1%", ">99%".
+const pOdds = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
 const n1 = x => isNum(x) ? (+x).toFixed(1) : "–";
 const n2 = x => isNum(x) ? (+x).toFixed(2) : "–";
 const plus = x => isNum(x) ? (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(+x).toFixed(1) : "–";
@@ -1437,19 +1441,14 @@ function accNote(pos, A) {
     ? ` (${Math.abs(g).toFixed(Math.abs(g) < 10 ? 1 : 0)}% ${g >= 0 ? "better" : "worse"})` : ""}`;
 }
 
-// What a starter counts in the Starters total (rowPts), always expected points: what he scored once his game
+// What a starter counts in the Starters total (scripts/team_score.row_pts, summed by the build into board.score;
+// the page sums nothing), always expected points: what he scored once his game
 // has kicked off; a starter with an auto-sub still to play, what his slot counts (rowSlot: players[].slot_value,
 // scripts/model.slot_value); otherwise our projection × his chance to play (exp_pts). A row shows that same
 // number, except a player in doubt, whose row shows his healthy number with an asterisk (shownPts); the total
 // then carries the mark too (AST_SUM) and a covered starter's small line gives what his slot counts. (Owner's board, 2 Dec 2026:
 // "Starters 105.6" stood over rows adding to 103.3, the slot's worth counted in the total and shown nowhere.)
 const rowSlot = p => (p && !playedP(p) && p.slot_value && isNum(p.slot_value.pts) ? p.slot_value : null);
-const rowPts = (p, starter) => {
-  if (!p) return 0;
-  const sv = starter ? rowSlot(p) : null;
-  const v = playedP(p) ? p.actual_pts : sv ? sv.pts : p.exp_pts;
-  return isNum(v) ? +n1(v) : 0;
-};
 
 // A player in doubt (owner, 2 Dec 2026: "Make it an asterisk or something if player is questionable"): his game is
 // still to come and the board says he is in doubt (players[].in_doubt, status.in_doubt: the one rule the auto-subs
@@ -1461,7 +1460,7 @@ const doubtCut = pos => { const c = DOUBT_P || {}; return isNum(c[pos]) ? c[pos]
 // The in-doubt rule in words for How this works, from the same cuts as doubtCut (the QB clause only when his cut
 // differs from the default), so the page never states a cut of its own.
 const doubtRule = () => { const d = doubtCut("default"), q = doubtCut("QB");
-  return `a listing, or under ${pct(d)} to play${q !== d ? `; a QB under ${pct(q)}` : ""}`; };
+  return `a listing, or under ${toPlay(d)}${q !== d ? `; a QB under ${pct(q)}` : ""}`; };
 const inDoubt = p => {
   if (!p || playedP(p)) return false;
   if (p.in_doubt !== undefined) return p.in_doubt === true;
@@ -1473,7 +1472,7 @@ const AST = `<span class="ast" title="In doubt">*<span class="sr"> in doubt</spa
 // each player"): his own chance and his starred number, "* 92% to play; 10.7 is his healthy number". The chance is
 // the one the row prices (p_play, or a later week's chance of being back); without one, his listing stands in.
 // (Never "if he plays": a number for a game he plays is "healthy", owner, 2 Dec.)
-const astWords = (chance, pts) => `* ${isNum(chance) ? `${Math.round(chance * 100)}% to play` : esc(chance || "In doubt")}${isNum(pts) ? `; ${n1(pts)} is his healthy number` : ""}`;
+const astWords = (chance, pts) => `* ${isNum(chance) ? toPlay(chance) : esc(chance || "In doubt")}${isNum(pts) ? `; ${n1(pts)} is his healthy number` : ""}`;
 // The number a row shows (owner, 3 Dec 2026: "Show healthy number with asterisk"): a player in doubt shows
 // what he scores if he plays (healthy_pts), a score he can post, not value × chance (Strange "3.7*" at 50%).
 // His chance stays in the opened row's one line. Everyone else, and a board without healthy_pts: exp_pts.
@@ -1675,6 +1674,39 @@ function noGameCard(b) {
       <h2 class="score">${esc(head)}</h2><div class="meta">${esc(text.trim())}</div></div></section>`;
 }
 
+// The team score, one source (owner, 28 Dec 2026: "Same data displaying differently depending on location is
+// inexcusable ... Is should be pulled from one source, should it not?"): board.score, written once per build by
+// scripts/team_score.py (scored points once kicked off, a covered starter's worth while his auto-sub is to play,
+// else projection × chance). teamScore is its only reader: This week's hero and bars, the Starters band and the
+// Wrap print these strings and nothing else; the page sums nothing and the simulation's mean is never a total.
+// No board.score (a board built before it): null, and no view prints a total. A starter who has kicked off since
+// the build (playedP by the page's clock, week timing D2) no longer counts his projection: the number the build
+// counted for him (team_score.row_pts: his spot's worth or exp_pts, 1 decimal) comes off and he leaves the
+// to-play mark, here, once, so every view still prints one number that the Starters rows add up to.
+const leftMark = a => !a || !a.length ? "" : `${a.length <= 2 ? a.join(", ") : a.length} to play`;
+// One side of the team score at the page's clock: the build's total less each starter still to play at the build
+// (board.score.rows_me / rows_them: name, kickoff, the row number counted) whose game has kicked off since
+// (week timing D2: never his projection), and the names still to play. The same code for both sides; a board
+// without rows (an older saved board) shows the build's total and names.
+function scoreSide(total, rows, names) {
+  if (!Array.isArray(rows)) return { v: +total, left: names || [] };
+  let v = +total; const left = [];
+  for (const r of rows) { if (kickedOff({ kickoff_utc: r.kickoff })) { if (isNum(r.pts)) v -= +r.pts; } else left.push(r.name); }
+  return { v: Math.max(0, Math.round(v * 10) / 10), left };
+}
+function teamScore(b) {
+  const s = b && b.score;
+  if (!s || !isNum(s.me)) return null;
+  const M = scoreSide(s.me, s.rows_me, s.left_me), O = isNum(s.them) ? scoreSide(s.them, s.rows_them, s.left_them) : null;
+  return { me: n1(M.v), them: O ? n1(O.v) : null, meV: M.v, themV: O ? O.v : null,
+    left: M.left.length, theirLeft: O ? O.left.length : (s.left_them || []).length,
+    markMe: s.final ? "" : leftMark(M.left), markThem: s.final || !O ? "" : leftMark(O.left) };
+}
+const tsNum = (T, side) => `<span class="tscore" data-side="${side}">${side === "me" ? T.me : T.them}</span>`;
+const tsMark = (T, side) => { const t = side === "me" ? T.markMe : T.markThem; return t ? `<span class="tmark" data-side="${side}">${esc(t)}</span>` : ""; };
+const tsMarks = T => { const a = [tsMark(T, "me"), T.them != null && T.markThem ? `Them: ${tsMark(T, "them")}` : ""].filter(Boolean); return a.length ? `<div class="meta tleft">${a.join(" · ")}</div>` : ""; };
+const tsLine = T => `${tsNum(T, "me")}${T.them != null ? ` <small>– ${tsNum(T, "them")}</small>` : ""}`;
+
 function matchupHero(m, team, week, b) {
   if (!m || m.win_prob == null) return "";
   const { built: builtS, now: nowS } = b ? matchStates(b) : { built: "projected", now: "projected" };
@@ -1683,7 +1715,7 @@ function matchupHero(m, team, week, b) {
     // The result is a fact only from the build's own points once it saw the matchup settled (matchup.result);
     // settled by the clock after the build, the page knows it's done but not the score (owner, 21 Dec 2026).
     const res = (builtS === "settled" || builtS === "over") && ["won", "lost", "tied"].includes(m.result) ? m.result : null;
-    const sc = res && isNum(m.my_points) && isNum(m.their_points) ? ` <small>${n1(m.my_points)} – ${n1(m.their_points)}</small>` : "";
+    const T = teamScore(b), sc = res && T && T.them != null ? ` <small>${tsLine(T)}</small>` : "";
     const head = res ? res[0].toUpperCase() + res.slice(1) : nowS === "over" ? "Week over" : "All played";
     const line = res && m.outcome_line ? `<div class="meta" id="outcome-line">${esc(m.outcome_line)}</div>` : "";
     return `<section class="card hero" id="matchup" data-state="${nowS}" aria-label="Matchup vs ${esc(m.opponent || "Opponent")}">
@@ -1698,16 +1730,19 @@ function matchupHero(m, team, week, b) {
   const x = v => Math.max(0, Math.min(100, ((v - axLo) / ((axHi - axLo) || 1)) * 100));
   const me = (team && team.name) || "You", them = m.opponent || "Opponent";
   const win = Math.round(m.win_prob * 100), C = 2 * Math.PI * 30;
-  const bar = (who, mean, lo, hi, cls) => `<div class="hbar ${cls}"><span class="who">${esc(who)}</span>
-      <div class="span" role="img" aria-label="${esc(who)}: ${n1(mean)} projected, ${n1(lo)} to ${n1(hi)}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i><b style="left:${x(mean)}%"></b></div>
-      <b class="num">${n1(mean)}</b></div>`;
-  note("Matchup odds", `Projected points with the 10th–90th percentile range as the bar (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together. A starter who may sit is covered by your best bench player who can fill his spot, as often as managers really make that swap; with no bench cover, by the best free agent you could still add, about a third of the time.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
+  // The bar is the simulation's 10th–90th; the number and the tick are the team score (teamScore), ticked inside the bar.
+  const T = teamScore(b);
+  const bar = (who, side, lo, hi, cls) => { const v = T && (side === "me" ? T.meV : T.themV);
+    return `<div class="hbar ${cls}"><span class="who">${esc(who)}</span>
+      <div class="span" role="img" aria-label="${esc(who)}: ${isNum(v) ? `${n1(v)} points, ` : ""}${n1(lo)} to ${n1(hi)}"><i style="left:${x(lo)}%;width:${Math.max(1, x(hi) - x(lo))}%"></i>${isNum(v) ? `<b style="left:${x(Math.max(lo, Math.min(hi, v)))}%"></b>` : ""}</div>
+      ${isNum(v) ? `<b class="num">${tsNum(T, side)}</b>` : ""}</div>`; };
+  note("Matchup odds", `The score is the one team score every view shows: what your starters have scored plus, for those still to play, our projection × their chance (a starter with an auto-sub to play counts his spot's worth). The bar is the 10th–90th percentile range (8 weeks in 10 land inside). From ${(m.n || 20000).toLocaleString()} simulated weeks of your suggested lineup against theirs as set; each player's spread is learned from 2020+ results at his projection level, and teammates and opponents in the same game move together. A starter who may sit is covered by your best bench player who can fill his spot, as often as managers really make that swap; with no bench cover, by the best free agent you could still add, about a third of the time.${m.unprojected && m.unprojected.length ? ` ${m.unprojected.length} of their starters had no projection and count as zero.` : ""}`);
   return `<section class="card hero" id="matchup" aria-label="Matchup vs ${esc(them)}">
       <div class="ring" role="img" aria-label="${win}% to win"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="bg" cx="38" cy="38" r="30"/><circle class="fg winbar" cx="38" cy="38" r="30" stroke-dasharray="${(C * win / 100).toFixed(1)} ${C.toFixed(1)}"/></svg><b>${win}%</b></div>
       <div style="min-width:0">
-        <h2 class="score">${n1(m.my_mean)} <small>– ${n1(m.their_mean)}</small></h2>
-        ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div></div>
-      <div class="hbars">${bar(me, m.my_mean, m.my_p10, m.my_p90, "")}${bar(them, m.their_mean, m.their_p10, m.their_p90, "them")}</div></section>`;
+        <h2 class="score">${T ? tsLine(T) : `vs ${esc(them)}`}</h2>
+        ${bracketLine(bracketNow(b))}<div class="meta">${stale ? `As of ${esc(localWhen(b.generated_at))}` : nowS === "decided" ? (win >= 50 ? "As good as won" : "As good as lost") : nowS === "live" ? "Live" : win >= 50 ? "Favoured" : "Underdog"}${m.beat_median_prob != null ? ` · ${pct(m.beat_median_prob)} to top the median` : ""}</div>${T ? tsMarks(T) : ""}</div>
+      <div class="hbars">${bar(me, "me", m.my_p10, m.my_p90, "")}${bar(them, "them", m.their_p10, m.their_p90, "them")}</div></section>`;
 }
 
 function renderWeek(b) {
@@ -1796,10 +1831,9 @@ function renderWeek(b) {
     .sort((a, c) => (POS_ORDER[a.pos] - POS_ORDER[c.pos]) || ((c.exp_pts ?? 0) - (a.exp_pts ?? 0)));
   const irPl = players.filter(p => !started.has(p.id) && (p.slot === "IR" || p.on_ir));
   const nClose = Object.values(target).filter(t => t.close).length;
-  // The total is the starters' expected points added up (rowPts): scored once his game has kicked off, the
-  // slot's worth for a starter with an auto-sub, our projection × his chance for the rest. A starter in doubt
-  // shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
-  const sumStart = lineup.reduce((s, l) => s + rowPts(P[l.player_id], true), 0);   // an unscored played starter counts 0, never his projection
+  // The total is the team score (teamScore: board.score, the starters' rowPts added up by the build). A starter in
+  // doubt shows his healthy number on his row, so the total says with one mark that it counts him at his chance.
+  const TS = teamScore(b);
   const sumMark = lineup.some(l => inDoubt(P[l.player_id]) && isNum(P[l.player_id].exp_pts)) ? AST_SUM : "";
   note("Lineup", "Big number = our projection; once his game kicks off, what he scored (green), with no more advice or injury notes for him. <b>*</b> on a number = in doubt (" + doubtRule() + "): it is his healthy number, what we expect in a game he plays, his bar is that game's range, and his chance is one tap away. <b>*</b> on the Starters total = it counts each player in doubt at his chance to play (his number × his chance, or his spot's worth with an auto-sub), so it is less than the rows added up; the lineup is chosen on those expected points. A starter in doubt with an auto-sub has a chip naming his sub, and his sub's bench row says who he covers. <b>Listed Out</b> = hurt in his last game and not ruled on yet for this one: he is in doubt, with the chance shown. With nobody in doubt the Starters total is the rows above it added up. Beside the name is his opponent (@ away, vs home). Opened: his team's implied points and the game's total (O/U), and the situation around him (game script, matchup, injuries around him, weather) as plain facts; what each input weighs isn't shown. The badge on the left is his lineup spot (a FLEX shows his position under it) or, on the bench, his position. Bars run from floor to ceiling (10th–90th percentile) on one scale, median ticked. Darker = more likely: the bar runs from a 1-in-10 bad week to a 1-in-10 big week, darkest at the median, and a side that fades slowly is a long tail; on bench rows the dashed line is the weakest starter he could replace (a starter with an auto-sub counts at his spot's worth). For a bench player in doubt the dashed line is the score he'd need in a game he plays for his expected points (his number × his chance) to match that starter, and his close-call chip says “exp”: the gap in expected points. <b>Close call</b> = a bench player within 10% of that starter, on expected points. QB, RB, WR and TE are ranked by the decision matrix; K and DEF kept as set in Sleeper unless unavailable (switching them is a waiver move). Check news before each lock.");
   note("Lineup", "“If Tuten sits … · plays …” in an opened row: when a teammate with 20%+ of the targets or 40%+ of the carries is in doubt, our model's number for this player with that teammate out and with him playing; display only, the row's number and the lineup stay as they are.");
@@ -1892,7 +1926,7 @@ function renderWeek(b) {
   const compare = `<section class="card" id="compare"><div class="ch"><h2>Your lineup</h2>
       <span class="meta">${nClose ? `${nClose} close call${nClose > 1 ? "s" : ""}` : ""}</span></div>
     <div class="list cmp">
-      <div class="grp" id="grp-start"><span>Starters</span>${sumStart ? `<span class="tn">${n1(sumStart)} pts${sumMark}</span>` : ""}</div>${startRows}
+      <div class="grp" id="grp-start"><span>Starters${TS && TS.markMe ? ` · ${tsMark(TS, "me")}` : ""}</span>${TS ? `<span class="tn">${tsNum(TS, "me")} pts${sumMark}</span>` : ""}</div>${startRows}
       ${benchPl.length ? `<div class="grp" id="grp-bench"><span>Bench</span><span>${benchPl.length}</span></div>${benchPl.map(p => row("BN", p, "bench")).join("")}` : ""}
       ${irPl.length ? `<div class="grp" id="grp-ir"><span>IR</span><span>${irPl.length}</span></div>${irPl.map(p => row("IR", p, "ir")).join("")}` : ""}
     </div></section>`;
@@ -1958,7 +1992,7 @@ function playerDetail(p) {
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).
   const starred = !done && inDoubt(p) && isNum(p.exp_pts);
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
-    : !done && inDoubt(p) && isNum(p.p_play) ? `${Math.round(p.p_play * 100)}% to play` : "";
+    : !done && inDoubt(p) && isNum(p.p_play) ? toPlay(p.p_play) : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
   // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
   const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
@@ -1967,11 +2001,11 @@ function playerDetail(p) {
   const line = lineTile(p);
   const tiles = (skill ? [[pct(p.share_l4), "Target share L4"], [n1(p.exp_targets), "Exp targets"], line]
     : p.pos === "QB" ? [[n1(p.recent_pts), "Avg pts L4"], line]
-    : [[n1(p.ros?.value_if_plays ?? p.ros?.value), "Rest of season/wk"], [n1(p.ros?.playoff_avg_if_plays ?? p.ros?.playoff_avg), "Playoff avg"], line]).filter(Boolean);
+    : [[n1(rosOf(p.ros)), "Rest of season/wk"], [n1(rosOf(p.ros, "playoff_avg")), "Playoff avg"], line]).filter(Boolean);
   // The rest-of-season numbers are his healthy level (the weeks Future lineups shows). No factor table, weight
   // or factor's points anywhere (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically
   // gives our entire weighting system away"); an old board's factor table and expert ranks are never read.
-  const extra = skill && p.ros ? `Rest of season ${n1(p.ros.value_if_plays ?? p.ros.value)}/wk, playoffs ${n1(p.ros.playoff_avg_if_plays ?? p.ros.playoff_avg)}` : "";
+  const extra = skill && p.ros ? `Rest of season ${n1(rosOf(p.ros))}/wk, playoffs ${n1(rosOf(p.ros, "playoff_avg"))}` : "";
   // Played: the game's result and the projection; flags and injury notes are stale, so they go.
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
@@ -2166,7 +2200,7 @@ function fwRow(l, kind) {
   const body = [
     star ? `<div class="meta doubt"><span class="astx">${astWords(chance, isNum(l.healthy) ? l.healthy : null)}</span></div>` : "",
     l.out ? `<div class="meta">${outWhy}: counts 0 this week.</div>` : "",
-    isNum(r.value_if_plays ?? r.value) ? `<div class="meta">Rest of season ${n1(r.value_if_plays ?? r.value)}/wk${isNum(r.playoff_avg_if_plays ?? r.playoff_avg) ? `, playoffs ${n1(r.playoff_avg_if_plays ?? r.playoff_avg)}` : ""}</div>` : "",
+    isNum(rosOf(r)) ? `<div class="meta">Rest of season ${n1(rosOf(r))}/wk${isNum(rosOf(r, "playoff_avg")) ? `, playoffs ${n1(rosOf(r, "playoff_avg"))}` : ""}</div>` : "",
     p.news_url ? `<div style="margin-top:6px"><a class="btn" href="${esc(p.news_url)}" target="_blank" rel="noopener">News for ${esc(l.name)} ↗</a></div>` : "",
   ].filter(Boolean).join("") || `<div class="meta">Nothing more for this week.</div>`;
   return `<details class="row fw-row${kind === "ir" ? " ir" : ""}${l.out ? " out" : ""}" data-pid="${esc(l.id)}" data-kind="${kind}"><summary>${badge}
@@ -2368,6 +2402,13 @@ const addGone = id => koGone(KO[String(id)]);
 // then the first week that still counts, "Wk 14 9.1", never "this wk"; a board that didn't know says nothing.
 const hasPlayed = (x, id) => (x && x.this_week_played === true) || addGone(id) || koGone(((x || {}).availability || {}).kickoff_utc);
 const fromWk = x => isNum(x && x.value_from) && isNum(x.value_from_week) ? `Wk ${x.value_from_week} ${n1(x.value_from)}` : "";
+// One shown rest-of-season week (audit row 7; "The page shows if-plays per week"; owner, 28 Dec 2026: "Is should be
+// pulled from one source"): the lineup row's players[].ros.value_if_plays ?? value, looked up by id; a player not on
+// the board keeps the row's own number (fb). Gains and costs stay the build's (delivered).
+let ROS_P = {};
+const rosOf = (r, k = "value") => r ? (r[k + "_if_plays"] ?? r[k]) : undefined;
+const rosWk = (id, fb, k = "value") => { const v = rosOf((ROS_P[String(id)] || {}).ros, k); return isNum(v) ? +v : fb; };
+const spareIds = w => new Set(((w && w.drop_candidates) || []).filter(d => d && d.spare).map(d => String(d.player_id)));
 const weekOnly = s => !!s.this_week_only || !(isNum(s.gain_ros) && s.gain_ros > 0.05);
 // A plan step that only helps this week and can't any more: his game, or my K/DEF slot, has kicked off.
 const streamStale = (a, pos) => a.kind === "stream" && (addGone(a.player_id) || koGone(SLOT_KO[pos]));
@@ -2486,7 +2527,8 @@ function addsCard(w) {
   // A stand-out stash has its own block (stashNextCard): one fact, one place.
   const stashIds = new Set((w.stash_next || []).filter(Boolean).map(r => String(r.id)));
   const tg = (w.targets || []).filter(Boolean).filter(x => !stashIds.has(String(x.player_id)));
-  const dc = (w.drop_candidates || []).filter(Boolean);
+  const dc = (w.drop_candidates || []).filter(Boolean), spare = spareIds(w);
+  const dropWk = (id, fb) => spare.has(String(id)) ? "spare" : isNum(rosWk(id, fb)) ? n1(rosWk(id, fb)) + "/wk" : "suggested";
   const rows = tg.map(x => ({ id: x.player_id, name: x.name, pos: x.pos, team: x.team, gain: x.gain, unit: "/wk", bid: (x.importance && isNum(x.importance.suggested)) ? x.importance.suggested : x.bid && x.bid.suggested,
     run: runOf(x.availability, w), x, step: stepOf(x.player_id), gone: addGone(x.player_id) || koGone((x.availability || {}).kickoff_utc) }))
     .filter(r => !(r.step && stepStale(r.step)));
@@ -2518,10 +2560,10 @@ function addsCard(w) {
   const rowHtml = (r, i) => {
     const x = r.x, d = r.d;
     const drops = [];
-    if (x.drop && x.drop.name) drops.push(`<li data-drop="${esc(x.drop.name)}"><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${isNum(x.drop.ros) ? n1(x.drop.ros) + "/wk" : "suggested"}</span>${schedStrip(x.drop.sched_sum)}</li>`);
+    if (x.drop && x.drop.name) drops.push(`<li data-drop="${esc(x.drop.name)}"><span>Drop <b>${esc(x.drop.name)}</b></span><span class="meta">${dropWk(x.drop.player_id, x.drop.ros)}</span>${schedStrip(x.drop.sched_sum)}</li>`);
     if (!r.kdef) for (const c of dc) {
       if (drops.length >= 3 || !c.name || (x.drop && c.name === x.drop.name) || !(isNum(c.ros) && isNum(x.ros) && c.ros < x.ros)) continue;
-      drops.push(`<li data-drop="${esc(c.name)}"><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${n1(c.ros)}/wk · ${plus(x.ros - c.ros)}</span>${schedStrip(c.sched_sum)}</li>`);
+      drops.push(`<li data-drop="${esc(c.name)}"><span>or drop ${esc(c.name)} <span class="meta">${esc(c.pos || "")}</span></span><span class="meta">${dropWk(c.player_id, c.ros)} · ${plus(x.ros - c.ros)}</span>${schedStrip(c.sched_sum)}</li>`);
     }
     // His opponents sit right above his drop's, week under week, so the two schedules compare by eye.
     const strip = schedStrip(x.sched_sum);
@@ -2712,7 +2754,7 @@ function planCard(P, w, b) {
         ${(r.alternatives || []).length ? `<div class="meta">Or instead: ${r.alternatives.map(x => `${esc(x.name)} ${esc(x.pos || "")} ${money(x.bid)} (drop ${esc(x.drop)})`).join(", ")}</div>` : ""}</div>`).join("")}</details>` : "";
   note("Waivers", "Daily waivers: every add is a claim at a daily run until the week's last game. On a player's game day, after that day's run, he's a free add until his kickoff. " + (P.notes || []).map(esc).join(" "));
   return `<section class="card" id="plan"><div class="ch"><h2>Your moves</h2><span class="meta">${steps.length ? `${steps.length} claim${steps.length > 1 ? "s" : ""} · ` : ""}run ${esc(runShort(P.run_sast || (w.timing && w.timing.next_run_sast) || "–"))}</span></div>
-    <div class="tiles t3"><div class="tile"><b>${money(P.faab_left ?? w.faab_left)}</b><span>FAAB now</span></div>
+    <div class="tiles t3"><div class="tile"><b>${money(w.faab_left)}</b><span>FAAB now</span></div>
       <div class="tile"><b>${money(P.spend)}</b><span>Bid in total</span></div>
       <div class="tile"><b>${money(P.left_after)}</b><span>Left if all win</span></div></div>
     ${decidedLine(P, w, b)}
@@ -2738,6 +2780,7 @@ function renderWaivers(w, b) {
   if (!w) { el.innerHTML = `<section class="card" id="adds"><h2>Best adds</h2><p class="empty">No waiver data in this build.</p></section>`; return; }
   [KO, SLOT_KO] = waiverKickoffs(w, b);
   BOARD_WEEK = b && b.week;
+  ROS_P = Object.fromEntries(((b && b.players) || []).map(p => [String(p.id), p]));
   const t = w.timing || {};
   const lg = w.league || [];
   const me = lg.find(x => x.me) || {};
@@ -2753,7 +2796,7 @@ function renderWaivers(w, b) {
   // A hold waits for his game and ends with it (ends_utc, waivers.held_rows): a board read after that shows none.
   const heldNow = (w.held || []).filter(h => !(h.ends_utc && Date.parse(h.ends_utc) <= nowMs()));
   const drops = fold("Drop candidates", dc.length ? dc.slice(0, 2).map(d => esc(abbr(d.name))).join(", ") : "none", (dc.length ? dc.map(d =>
-    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : `${n1(d.ros)}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
+    `<div class="item" data-drop="${esc(d.name)}"><b>${esc(d.name)}</b> <span class="meta">${esc(d.pos)} · ${isNum(d.cost_wk) ? `${n1(d.cost_wk)}/wk from W${d.cost_from}` : d.spare ? "spare" : `${n1(rosWk(d.player_id, d.ros))}/wk`}${hasPlayed(d, d.player_id) ? (fromWk(d) && !isNum(d.cost_wk) ? ` · ${fromWk(d)}` : "") : ` · ${n1(d.this_week)} this wk`}${(d.byes || []).length ? ` · bye W${d.byes.join(", W")}` : ""}</span>
       ${d.reason ? `<div class="meta">${esc(d.reason)}</div>` : ""}${schedStrip(d.sched_sum)}</div>`).join("") : `<p class="empty">No drop candidates.</p>`)
     + (heldNow.length ? `<h3>Held this week</h3>` + heldNow.map(h => `<div class="item"><b>${esc(h.name)}</b> <span class="meta">${esc(h.pos)}</span><div class="meta">${esc(h.why)}</div></div>`).join("") : ""));
 
@@ -2762,7 +2805,7 @@ function renderWaivers(w, b) {
     // Marks, in the tables' own column words (Wk · ROS · Playoffs).
     const mp = k.mine && (k.mine.this_week_played === true || koGone(SLOT_KO[pos]) || koGone(k.mine.game_utc));
     const mwk = !k.mine ? "" : mp ? fromWk(k.mine) : `Wk ${n1(k.mine.this_week)}`;
-    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(k.mine.ros)} · Playoffs ${n1(k.mine.playoff_avg)}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
+    const mine = k.mine ? `<div class="meta">Yours: <b>${esc(k.mine.name)}</b>${mwk ? " · " + mwk : ""} · ROS ${n1(rosWk(k.mine.id, k.mine.ros))} · Playoffs ${n1(rosWk(k.mine.id, k.mine.playoff_avg, "playoff_avg"))}${k.mine.bye ? " · <b>on bye</b>" : ""}</div>` : "";
     const live = (k.advice || []).filter(a => !streamStale(a, pos));
     const advice = live.filter(a => noSleeper(a.text)).map(a => `<div class="flag ${a.kind === "hold" ? "info" : "medium"}">${esc(a.text)}</div>`).join("");
     // The matchup a row names is the week his numbers count from (opp_week): this week's only while his game is to
@@ -2856,7 +2899,7 @@ const wvNum = (v, fmt) => !isNum(v) ? "–" : fmt === "pct" ? Math.round(v * 100
 const wvSeen = p => (p.state === "final" || p.state === "live") && p.pts != null;
 const wvGap = p => p.pre && isNum(p.pre.exp_pts) ? Math.abs(p.pts - p.pre.exp_pts) : -1;
 // The running score by kickoff window: you, them, and our number for you (dashed).
-function wvWorm(wins, M) {
+function wvWorm(wins, M, me, them) {
   const pts = [{ t: "", me: 0, them: 0, exp: 0 }];
   wins.forEach(w => pts.push({ t: String(w.name || w.label || "").split(" ")[0], me: w.state === "to come" ? null : w.cum_me, them: w.state === "to come" ? null : w.cum_them, exp: w.cum_me_exp }));
   const W = 360, H = 156, padL = 4, padR = 30, padT = 18, padB = 22;
@@ -2866,7 +2909,7 @@ function wvWorm(wins, M) {
   const line = k => pts.map((p, i) => p[k] == null ? null : [X(i), Y(p[k])]).filter(Boolean).map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
   let lastI = 0; pts.forEach((p, i) => { if (p.me != null) lastI = i; });
   const last = pts[lastI], tail = lastI < pts.length - 1 ? pts[pts.length - 1].exp - last.exp : 0;
-  const label = `Running score: you ${n1(M.me)}${isNum(M.them) ? `, them ${n1(M.them)}` : ""}`;
+  const label = me == null ? "Running score" : `Running score: you ${me}${them != null ? `, them ${them}` : ""}`;
   return `<div class="wv-worm"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${W - padR + 4}" y="${Y(v) + 4}">${v}</text>`).join("")}
     <text x="${W - padR + 4}" y="${padT - 8}">pts</text>
@@ -2913,7 +2956,10 @@ function wrapLive(L, prev, b) {
   const mineBy = {}, theirsBy = {};
   ps.forEach(p => (mineBy[key(p)] = mineBy[key(p)] || []).push(p));
   (L.opponent_players || []).forEach(p => (theirsBy[key(p)] = theirsBy[key(p)] || []).push(p));
-  const prob = M.win_prob_now, left = (M.my_left || []).length, theirLeft = (M.their_left || []).length;
+  // This week's Wrap prints the team score (teamScore) and reads who is left from it; a kept block of an earlier
+  // week (frozen, board.week has moved on) is that week's final, shown only here, from its own points.
+  const T = L.week === (b && b.week) ? teamScore(b) : null, past = !!b && L.week !== b.week;
+  const prob = T ? (b.matchup || {}).win_prob : M.win_prob_now, left = T ? T.left : (M.my_left || []).length, theirLeft = T ? T.theirLeft : (M.their_left || []).length;
   // The week's games are over and the block is kept (L.frozen) or finished: it reads as a result, not as live.
   const over = !!L.frozen || (!left && !theirLeft && (M.state === "won" || M.state === "lost" || M.state === "tied"));
   // A kept block read before the last game's final (L.final_in false: no build ran after the final whistle yet;
@@ -2927,13 +2973,13 @@ function wrapLive(L, prev, b) {
     M.state === "leading" ? (isNum(prob) && prob >= 0.99 ? "As good as won." : "Ahead, and still live.") :
     M.state === "trailing" ? (isNum(prob) && prob <= 0.01 ? "As good as lost." : "Behind, and still live.") : M.state === "level" ? "Dead level." : "Week " + esc(L.week) + " under way.";
   const odds = isNum(M.win_prob_before) ? (over ? `Before kickoff we gave you ${pct(M.win_prob_before)}.` : isNum(prob) ? `Before kickoff we gave you ${pct(M.win_prob_before)}; now ${pct(prob)}.` : "") : "";
-  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${med.my_left && !over ? `, ${med.my_left} to play` : ""}.` : "";
+  const medLine = med && isNum(med.margin) ? `Median: ${kOrd(med.rank)} of ${med.teams}, ${n1(Math.abs(med.margin))} ${med.above ? "clear of" : "short of"} the cut${left && !over ? `, ${left} to play` : ""}.` : "";
   const hero = `<section class="wv-lede"><div class="eyebrow">Week ${esc(L.week)}${M.opponent ? " · vs " + esc(M.opponent) : ""}${!cut && (over || (!(left + theirLeft) && ["won", "lost", "tied"].includes(M.state))) ? " · final" : ""}</div>
     <h2>${headline}</h2>
-    <div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>
+    ${T ? `<div class="sc">${tsLine(T)}</div>${tsMarks(T)}` : past ? `<div class="sc">${n1(M.me)}${isNum(M.them) ? ` <small>– ${n1(M.them)}</small>` : ""}</div>` : ""}
     ${odds ? `<div class="meta">${odds}</div>` : ""}${medLine ? `<div class="meta">${medLine}</div>` : ""}
     ${cut ? `<div class="meta">Final scores aren't in yet${L.final_next === false ? "." : "; they land after the next build."}</div>` : over || (!behind && b && b.generated_at && short(L.as_of) === short(b.generated_at)) ? "" : `<div class="meta">Scores as of ${esc(short(L.as_of))}.</div>`}
-    ${wins.length ? wvWorm(wins, M) : ""}</section>`;
+    ${wins.length ? wvWorm(wins, M, T ? T.me : past ? n1(M.me) : null, T ? T.them : past && isNum(M.them) ? n1(M.them) : null) : ""}</section>`;
   const misses = wvMisses(L);
   // Your calls: the starters I picked over what the Model suggested, what each was worth.
   const LU = L.lineup || {}, ch = (LU.changes || []).filter(c => c.started_name);
@@ -3090,7 +3136,7 @@ function renderLeague(L, b) {
   document.querySelector('[data-go="league"]').hidden = false;
   const me = L && (L.teams || []).find(x => x.me);
   if (me) document.getElementById("mi-league").textContent = L.bracket
-    ? (me.bracket === "winners" ? `title ${Math.round((me.title_prob || 0) * 100)}%` : me.bracket === "losers" ? `last place ${Math.round((me.last_prob || 0) * 100)}%` : "Season settled")
+    ? (me.bracket === "winners" ? `title ${pOdds(me.title_prob || 0)}` : me.bracket === "losers" ? `last place ${pOdds(me.last_prob || 0)}` : "Season settled")
     : `#${me.rank_now} · playoffs ${Math.round((me.playoff_prob || 0) * 100)}%`;
   el.innerHTML = odds;
 }
@@ -3228,7 +3274,7 @@ function bracketWeekLine(me, sw) {
   return `${win}; ${lose}.`;
 }
 function bracketOdds(L, b) {
-  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const p0 = pOdds;
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
   const wk = (L.playoff_swing || []).find(x => x.week === L.week) || (L.playoff_swing || [])[0];
@@ -3264,7 +3310,7 @@ const oddsUnder = st => st === "live" || st === "decided";
 const ODDS_UNDER = "Under way: odds at the last update · ";
 function leagueOdds(L, b) {
   if (L.bracket) return bracketOdds(L, b);
-  const p0 = x => x == null ? "–" : x >= 0.995 && x < 1 ? ">99%" : x > 0 && x < 0.005 ? "<1%" : Math.round(x * 100) + "%";
+  const p0 = pOdds;
   const w1 = x => x == null ? "?" : x % 1 ? x.toFixed(1) : String(x);
   const me = L.teams.find(x => x.me);
   const rows = L.teams.map(x => `<tr class="${x.me ? "me" : ""}"><td class="lt"><span class="rkn">${esc(x.rank_now)}</span> ${esc(x.team)}
@@ -3448,6 +3494,11 @@ function ssPlan(rs) {
   }
   return plan;
 }
+// A player in doubt reads as on his row (shownPts, rangeOf): his healthy number with the asterisk and his if-plays
+// range; the verdict still compares expected points (r.v), as the lineup does.
+const ssDoubt = r => !!r.d && isNum(r.h);
+const ssShown = r => ssDoubt(r) ? `${n1(r.h)}${AST}` : n1(r.v);
+const ssRange = r => ssDoubt(r) && r.rp && isNum(r.rp.p10) && isNum(r.rp.p50) && isNum(r.rp.p90) ? r.rp : r.r;
 function ssHalf(side, r, win, max, plan) {
   const num = side === "a" ? 1 : 2, n = 3 + plan.length;
   if (!r) return `<div class="ss-half" data-side="${side}" data-empty="1" style="--n:${n}">${SS_PH}<div class="ss-lbl">Player ${num}</div>
@@ -3459,15 +3510,15 @@ function ssHalf(side, r, win, max, plan) {
   // His points in this week's game, small; never the matchup (that is his next game).
   const wp = isNum(r.wp) ? `<div class="meta ss-wp">Week ${esc(SS.S.week)}: ${n1(r.wp)} pts${r.wpl ? " at the last update" : ""}</div>` : "";
   const inj = r.st ? ` · ${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}` : "";
-  const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${pct(r.pp)} to play${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
+  const chance = (k === "ok" || k === "doubt") && r.d && isNum(r.pp) ? `<div class="meta">${toPlay(r.pp)}${inj}</div>` : k === "ok" && r.st ? `<div class="meta">${esc(r.st)}${r.bp ? " (" + esc(r.bp) + ")" : ""}</div>` : "";
   const sst = played ? scoreState(ssRowGame(r)) : null;
   const scored = played ? `<div class="meta">${isNum(r.pts) ? `${n1(r.pts)} so far · ` : ""}${sst === "final" ? "Final" : sst === "asof" ? esc(asOfText()) : "Game on"}</div>` : "";
   const hasNum = k === "ok" || k === "doubt";
   const lines = k === "bye" || k === "none" ? {} : ssCtx(r);
   const rows = plan.map(x => x.band ? `<div class="ss-band">${esc(x.band)}</div>`
     : `<div class="ss-row" data-k="${x.key}"><span class="lab">${esc(x.label)}</span><b class="val">${lines[x.key] ? esc(lines[x.key]) : "–"}</b></div>`).join("");
-  const big = hasNum ? `<div class="ss-pts">${n1(r.v)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
-  const bar = hasNum ? spanMini(r.r, max) : "";
+  const big = hasNum ? `<div class="ss-pts">${ssShown(r)}</div>` : `<div class="meta">${esc(ssWhy(r))}</div>`;
+  const bar = hasNum ? spanMini(ssRange(r), max) : "";
   return `<div class="ss-half filled${win ? " win" : ""}" data-side="${side}" data-id="${esc(r.id)}"${win === null ? "" : ` data-verdict="${win ? "start" : "sit"}"`} style="--n:${n}">
     <div class="ss-head">${photo(r.id, r.p, r.t, r.n, 40)}<div class="ss-name">${esc(r.n)}</div><div class="meta">${esc(r.t || "–")} | ${esc(r.p || "")}</div><div class="meta">${esc(opp)}${game ? (opp ? " · " : "") + game : ""}</div></div>
     <div class="ss-top">${big}${bar}${chance}${scored}${wp}${tag}</div>${rows}
@@ -3591,6 +3642,15 @@ function pickHuntBody(H) {
 const favChip = f => f === "you" ? chip("Leans to you", "good") : f === "them" ? chip("Leans to them", "warn") : f === "even" ? chip("Fair") : "";
 const gcls = x => !isNum(x) ? "" : x > 0.05 ? "pos-g" : x < -0.05 ? "neg" : "";
 
+// A player's keeper worth: the Keepers tab's option (keepers.option_fields) wherever Keepers lists him, so the
+// Trades chart's Keep column and the Keepers row print one number; the chart's own value only for players Keepers
+// doesn't list.
+function keepVal(c, K) {
+  const id = String(c.id);
+  K = K || {};
+  for (const v of Object.values(K)) if (Array.isArray(v)) { const x = v.find(y => y && String(y.id) === id && isNum(y.option)); if (x) return x.option; }
+  return c.keeper_value;
+}
 function renderTrades(T, b) {
   const btn = document.querySelector('#sheet [data-go="trades"]');   // Trades sits in More (owner, 14 Dec 2026)
   const el = document.getElementById("trades");
@@ -3668,7 +3728,7 @@ function renderTrades(T, b) {
 
   if (chart.length) {
     const body = el.querySelector("#tc-body"), more = el.querySelector("#tc-more");
-    const KEY = { value: c => +c.value, ros: c => +c.ros_value, keeper: c => +c.keeper_value, trend: c => trendNum(c.trend) };
+    const KEY = { value: c => +c.value, ros: c => +c.ros_value, keeper: c => +keepVal(c, b && b.keepers), trend: c => trendNum(c.trend) };
     const draw = () => {
       const q = tradeChart.q.trim().toLowerCase();
       let rows = chart.filter(c => (tradeChart.pos === "ALL" || c.pos === tradeChart.pos) &&
@@ -3687,7 +3747,7 @@ function renderTrades(T, b) {
         const kr = c.keepable === false ? "not keepable" : isNum(c.keep_round) ? "keep rd " + c.keep_round : "";
         return `<tr class="pr${mine ? " me" : ""}"><td class="lt"><span class="n">${esc(c.name)}</span>
             <div class="meta">${esc(c.pos || "")}${c.team ? " " + esc(c.team) : ""} · ${esc(who)}${kr ? " · " + esc(kr) : ""}</div></td>
-          <td class="num"><b>${n1(c.value)}</b></td><td class="num">${n1(c.ros_value)}</td><td class="num">${n1(c.keeper_value)}</td><td class="num hs">${trendHtml(c.trend)}</td></tr>
+          <td class="num"><b>${n1(c.value)}</b></td><td class="num">${n1(c.ros_value)}</td><td class="num">${n1(keepVal(c, b && b.keepers))}</td><td class="num hs">${trendHtml(c.trend)}</td></tr>
 `;
       }).join("") || `<tr><td colspan="5" class="meta">No players match.</td></tr>`;
       more.innerHTML = total > cap ? (tradeChart.all ? `Showing all ${total}. <button type="button" class="btn" data-tm="less">Show top ${cap}</button>`

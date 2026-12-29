@@ -1,0 +1,10 @@
+{
+ "id": "onesource-r2-t1-both-sides",
+ "status": "done",
+ "commits": [
+  "b46c76e6",
+  "ad82fa19",
+  "1b55b80c"
+ ],
+ "summary": "Display only; MAE and pick-right do not apply (no projection or decision moves). Step 0: appended the two 28 Dec 2026 owner lines from origin/claude/derive-constants byte for byte (b46c76e6). Tests first (ad82fa19): page test opponent kicked off since the build (hero and Wrap) fails on round-1 index.html (them reads 104.2, mark 'Smith, Jones to play'; want 91.9, 'Jones to play') and on origin/main (no team score at all); test_team_score: one side function for both sides (replace/break moves both totals), rows_me/rows_them shape, clock kickoff fallback; ComingNote: note reads board.score (Sleeper slot differs from the board lineup: round-1/main code gives no note, branch gives '1 of your 2 starters have played; Week 13 still counts for the 1 to come'), deliberate break (extra score row) moves the note. Build (1b55b80c): team_score.side scores a side from normalised entries, my_side/opponent_side only build entries; board.score adds rows_me/rows_them {name, kickoff, pts} and played_me/played_them (survive display.public_board, blacklist strip); index.html scoreSide one helper for both sides, old my-side lineup loop deleted, older boards show build totals; coming.score_note sets the note from board.score, called by coming_block and by model.build_board after the score. pr_ready: gate PASS (numpy 486 OK, no numpy 486 OK), docs PASS, merge PASS. Page cases (6) pass; cards_absence/sched_view/bracket/switch_views 115 OK. Left: 12-board build diff, renders and audit re-run (task 3); smoke.mjs has no generic opponent-side D2 check (targeted test only)."
+}
