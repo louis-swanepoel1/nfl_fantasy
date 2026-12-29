@@ -159,7 +159,7 @@ Sleeper does not publish these rules; they are this league's house rules. `grep 
 | D13 | Warnings | `scripts/league_boards.py:82` | All | The shared ones only | Nothing |
 | D14 | ADP record, ledger grading | `scripts/draft_board.py:565`; `scripts/ledger.py:113` | Yes | No (no page effect) | Nothing |
 
-Cost of the same schedule, from the workflow's own measured figures (`.github/workflows/board.yml:94`: about 3.5 minutes locally for 11 teams, "at most ~10 more minutes" in CI): 19 regular builds a week instead of 8 is 11 more a week, about 48 a month, so about 170 to 480 more Actions minutes a month on top of today's ~345. Team-news builds are not in that figure: the fast path for 11 more boards has never been timed. `board.yml:9` budgets 2,000 minutes for a private repo; `board.yml:92` says the repo is public and minutes are free. The two lines disagree (see I4).
+Cost of the same schedule, from the workflow's own measured figures (`.github/workflows/board.yml:94`: about 3.5 minutes locally for 11 teams, "at most ~10 more minutes" in CI): 19 regular builds a week instead of 8 is 11 more a week, about 48 a month, so about 170 to 480 more Actions minutes a month on top of today's ~345. Team-news builds are not in that figure: the fast path for 11 more boards has never been timed. `.github/workflows/board.yml:9` budgets 2,000 minutes for a private repo; `.github/workflows/board.yml:92` says the repo is public and minutes are free. The two lines disagree (see I4).
 
 ### 1.13 GitHub Pages URL and repo name
 
@@ -566,3 +566,23 @@ Already answered and not asked again: any Sleeper league; same look, same schedu
 
 **Carried from section 3.2 into the work list:** waiver day and hour 0 (items 3, 14), league `type` as the keepers switch (items 3, 11), the repo's visibility (question 1, item 7), exports refused in a new season (item 7).
 **Not done in round 1:** no whole board for a second league; no step of the guide run outside this league; GitHub's and Sleeper's rules marked "assumed" were not fetched; the sizes of the PPR lean and of the 12-board fast path are unmeasured.
+
+## Project manager's review (29 Dec 2026)
+
+**Verdict of the pre-registered primary `inventory_design_plan_r1`: PASS on all of (a) to (h).** This is a pass/fail test on this report, registered before any work (commit `26fba515`). `protocol.verdict` was not called and gives no verdict here: it judges paired scores, and this round has none. Miss size (MAE) and pick-right: not scored, nothing in the model changed. Variants: none; the one primary is the only arm.
+
+Re-run in this review:
+- Branch against `origin/main`: 6 files, all under `reports/` (this report, the registry file, four run records). No code, data, workflow, page or switch file.
+- `scripts/dev/pr_ready.py --only tests.test_protocol tests.test_ci_gate`: `gate: PASS | numpy: Ran 108 tests OK | no numpy: Ran 108 tests OK (skipped=4)`; `docs: PASS | missing lines and tokens: 0`; `merge: PASS | no conflicts with origin/main`.
+- Repo visibility: `gh api` returns `"private":false,"visibility":"public"`, and `git ls-remote --heads origin` lists `ledger` and `blend-train`. So section 2.5's first row holds: the ledger CLAUDE.md calls private can be read by anyone today. This is the one finding that touches the live setup now, not next year (owner question 1).
+- Minutes: the rows of the 2.2 table add up as stated (19 builds a week x 4.33 x 3.5 to 10 minutes = ~290 to ~820, and so on). The "All" line is today's ~1,740 to ~1,970 less today's ~345 for other teams plus the three new other-team rows (~425 to ~1,215): ~1,820 to ~2,840, written as ~1,800 to ~2,850. An estimate; only the regular-build part rests on a measured figure.
+- CLAUDE.md says "about 1,650 of 2,000" in all; `.github/workflows/board.yml:97` says ~1,740 to ~1,970. The workflow's figure is the later one (it includes the post-game and wait-out crons). Row A1 quotes CLAUDE.md; section 2.2 uses the workflow. A docs fix for the chief of staff, not made here.
+
+Fixed in this review: two references in 1.12b written as bare `board.yml` now carry the full path (the checker's script could not open them; the lines were right).
+
+Fresh checker: no gaps. Its re-run of the 1b greps gave 1, 1, 1, 31, 26, 16 hits with 0 uncovered, and 413 file:line references with none past the end of its file; its full gate without numpy ran 4,551 tests, OK.
+
+Switches: none touched. `data/blend_switch.json`, `data/own_switch.json` and every constant stand as on `origin/main`.
+Steps that ran on Opus because Fable was limited: none. Commit trailers follow the session's attribution line (Claude Fable 5.2), not the brief's.
+
+Limits, as the workers said: no board was built for a second league and no guide step was run outside this league; GitHub's rules (free minutes and Pages on public repos, crons stopping after 60 idle days, what a template copy carries) are assumed, not fetched; the size of the PPR lean and the time for 12 boards on a team-news build are unmeasured. The three owner answers of 29 Dec still need lines in `reports/owner_decisions.jsonl` (chief of staff; table above).
