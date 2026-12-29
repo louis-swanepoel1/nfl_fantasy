@@ -506,6 +506,11 @@ def later(pad: Path, rec: bool):
     r = readings(M, cl, season, grid, 0.5, kept=kept, labels=labels, all_cl=sorted(all_cl),
                  sound="a move kept for its later weeks is worth the later lineup points it scores less its bid",
                  entry=reg.entry("later_value", "later_min_nested"))
+    r["as_written_note"] = ("scored as registered: every candidate row of a team-week is counted as its own move "
+                            f"({len(M)} moves over 48 team-seasons). A team makes one RB/WR/TE step a week, so this "
+                            "sum is not a policy's result and its verdict is not used: see later_value_v2")
+    r["verdict"] = dict(r["verdict"], used=False, verdict_as_scored=r["verdict"].get("verdict"),
+                        verdict="not computable as a policy (see later_value_v2)")
     show("later_value / later_min_nested", r)
     bands = [(0, 0.25), (0.25, 0.5), (0.5, 0.75), (0.75, 1.0), (1.0, 1.5), (1.5, 2.0), (2.0, 3.0), (3.0, 4.0),
              (4.0, 6.0), (6.0, 8.0), (8.0, 12.0), (12.0, 16.0), (16.0, 24.0), (24.0, 999.0)]
@@ -522,6 +527,95 @@ def later(pad: Path, rec: bool):
     write(pad, "later_value", r)
     if rec:
         reg.record("later_value", "later_min_nested", r)
+
+
+def register_later2():
+    reg = protocol.Registry(REG)
+    reg.register("later_value_v2", "later_min_plan_step", primary=True, spec=(
+        "PRIMARY of later_value_v2, registered after later_value's primary was scored as written and found to sum "
+        "an infeasible policy (every candidate row of a team-week counted as its own move: 22,104 moves over 48 "
+        "team-seasons; a team makes one RB/WR/TE step a week, waivers.plan_top). Seen before this registration: "
+        "that per-row table. The same idea on the plan's one step: per regular-season team-week (Weeks 2-14) the "
+        "add-bar world's top row (most points over the drop, rank 0); in the frame only when this week does not "
+        "keep it (|week_help(g_now)| < stakes.MIN_HELP at today's 0.005). Kept iff its projected later gain >= L "
+        "or its later gain a weighted week > 0.1 x L (LATER_ROS_MIN, the same ratio). Realised = later-weeks "
+        "lineup points scored with him in the drop's place less without (roster frozen, lineup re-picked weekly, "
+        "Weeks 15-17 x 1.5) - bid x 0.39 when the claim is won (the add-bar world's bid against the real winning "
+        "bid), 0 when lost. Grid L: 0, 0.25, 0.5 (today), 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, never. Outcome: "
+        "net points a team-season against 0.5. The common rule of the registration applies (three readings, "
+        "protocol.verdict with season_check, 30 team-seasons with a changed decision or 'not derivable'); no seeds."))
+    reg.register("later_value_v2", "later_min_plan_step_bid1", primary=False, spec=(
+        "Diagnostic of later_value_v2: the same, the bid at $1 (CLAUDE.md rule 8: a bench-depth step bids $1). "
+        "No adoption."))
+
+
+def later2(pad: Path, rec: bool, bid1=False):
+    variant = "later_min_plan_step_bid1" if bid1 else "later_min_plan_step"
+    W, H = setup(pad)
+    T, ppp, _, _ = team_weeks(W, H)
+    grid = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 99.0]
+    labels = [str(g) for g in grid[:-1]] + ["never"]
+    ratio = stakes.LATER_ROS_MIN / stakes.LATER_MIN
+    rows, kept, meta = [], [], []
+    all_cl, n_tw, n_top = set(), 0, 0
+    for s in SEASONS:
+        for w in REG_WEEKS:
+            ro = W.rost.get((s, w - 1))
+            if not ro:
+                continue
+            held = set().union(*ro.values())
+            for rid in sorted(ro):
+                t = T.get((s, w, rid))
+                if t is None or t.get("slope") is None or t["n"] < 6:
+                    continue
+                all_cl.add(f"{s}-{rid}")
+                n_tw += 1
+                roster = t["roster"]
+                d, cands = W.evaluate(s, w, roster, held)
+                if not cands:
+                    continue
+                n_top += 1
+                c = cands[0]
+                if abs(c["g_now"] * t["slope"]) >= stakes.MIN_HELP:
+                    continue                               # this week keeps the step: LATER_MIN is not read
+                span = sum(A.wt(k) for k in range(w + 1, A.last_week(s) + 1))
+                lat = c["pts"] - A.wt(w) * c["g_now"]
+                bid = 1 if bid1 else W.bid(c["cls"], c["pts"] if c["cls"] == "later" else c["g_now"])
+                rp = W.rival_price(s, w, c["id"], rid)
+                won = rp is None or bid > rp
+                new = (roster - {d}) | {c["id"]}
+                real = later_real(W, s, w, new, roster, weighted=True)
+                val = (real - bid * FAAB) if won else 0.0
+                k_row = [bool(lat >= L or (span and lat / span > ratio * L)) for L in grid]
+                rows.append([val if k else 0.0 for k in k_row])
+                kept.append(k_row)
+                meta.append((s, f"{s}-{rid}", lat, val, won, bid, real))
+    M = np.array(rows)
+    season = np.array([m[0] for m in meta])
+    cl = np.array([m[1] for m in meta])
+    print(f"team-weeks {n_tw}; with a top row {n_top}; top rows this week does not keep {len(M)}; mean bid "
+          f"${np.mean([m[5] for m in meta]):.1f}; claims won {sum(m[4] for m in meta)}; mean projected later gain "
+          f"{np.mean([m[2] for m in meta]):.2f}, scored {np.mean([m[6] for m in meta]):.2f}")
+    reg = protocol.Registry(REG)
+    r = readings(M, cl, season, grid, 0.5, kept=kept, labels=labels, all_cl=sorted(all_cl),
+                 sound="a move kept for its later weeks is worth the later lineup points it scores less its bid",
+                 entry=reg.entry("later_value_v2", variant))
+    show("later_value_v2 / " + variant, r)
+    bands = [(0, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 4.0), (4.0, 8.0), (8.0, 16.0), (16.0, 999.0)]
+    bt = []
+    for lo, hi in bands:
+        k = [m for m in meta if lo <= m[2] < hi]
+        if k:
+            bt.append({"later_proj": f"{lo}-{hi}", "rows": len(k), "won": int(sum(m[4] for m in k)),
+                       "bid": round(float(np.mean([m[5] for m in k])), 1),
+                       "scored_later": round(float(np.mean([m[6] for m in k])), 2),
+                       "net_per_row": round(float(np.mean([m[3] for m in k])), 2)})
+    r["bands"] = bt
+    r["frame"] = {"team_weeks": n_tw, "top_rows": n_top, "units": len(M)}
+    print("by band of projected later gain:", json.dumps(bt))
+    write(pad, "later_value_v2" + ("_bid1" if bid1 else ""), r)
+    if rec:
+        reg.record("later_value_v2", variant, r)
 
 
 # ------------------------------------------------------------------ claim_shape
@@ -598,7 +692,7 @@ def claims(pad: Path, rec: bool):
     print(f"won claims scored {len(M)} of {len(rows)}; by season { {s: int((season == s).sum()) for s in SEASONS} }; "
           f"contested {sum(1 for m in meta if m[3])}")
     reg = protocol.Registry(REG)
-    r = readings(M, cl, season, grid, 12, kept=(WON * 1000 + np.round(OVER)).tolist(), labels=labels,
+    r = readings(M, cl, season, grid, 12, kept=None, labels=labels,
                  sound="a bid read from more or fewer past claims wins or loses real seats at real prices",
                  entry=reg.entry("claim_shape", "neighbours_nested"))
     show("claim_shape / neighbours_nested (net points: seat value less the bid, x 0.39)", r)
@@ -715,4 +809,5 @@ if __name__ == "__main__":
     rec = "--record" in sys.argv
     cost = next((a.split("=")[1] for a in sys.argv if a.startswith("--cost=")), "frozen")
     {"world": lambda: world(pad), "prune": lambda: prune(pad, rec, cost), "register-extra": register_extra, "later": lambda: later(pad, rec),
-     "claims": lambda: claims(pad, rec), "skip": lambda: skip(pad, rec)}[cmd]()
+     "claims": lambda: claims(pad, rec), "register-later2": register_later2,
+     "later2": lambda: later2(pad, rec, "--bid1" in sys.argv), "skip": lambda: skip(pad, rec)}[cmd]()
