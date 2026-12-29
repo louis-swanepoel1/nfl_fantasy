@@ -36,6 +36,10 @@ on:
 permissions:
   contents: write   # the exports and stores are pushed to the "blend-train" branch
 
+# The private prediction ledger repo (owner/name), set once here as in board.yml; read with the LEDGER_TOKEN secret.
+env:
+  LEDGER_REPO: louis-swanepoel1/nfl_fantasy_ledger
+
 concurrency:
   group: train-blend
   cancel-in-progress: false
@@ -156,15 +160,20 @@ jobs:
           fi
 
       # The prediction ledger's recorded expert-rank scrapes, read only (an archive of its signals files: no worktree,
-      # nothing here can push to it). The rank member's training rows after the history pack's last scrape
+      # nothing here can push to it), from the private $LEDGER_REPO with the LEDGER_TOKEN secret (owner, 29 Dec 2026:
+      # "Move the ledger private"); never this public repo. The rank member's training rows after the history pack's last scrape
       # (data/training/ecr_hist.json.gz, 27 Nov 2026) read the same scrapes the live build served
       # (ecr_hist.add_ledger through ranks/feats.source, LEDGER_DIR below). Without them those rows are unranked,
       # and `extend` would keep that gap, so a missing ledger fails the job.
       - name: Expert-rank scrapes from the prediction ledger (read only)
         if: steps.pre.outputs.todo == 'true'
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
           rm -rf ../ledger && mkdir -p ../ledger
-          git fetch -q --depth 1 origin ledger || { echo "::error::no ledger branch: training ranks would stop at the history pack"; exit 1; }
+          [ -n "$LEDGER_TOKEN" ] || { echo "::error::LEDGER_TOKEN secret missing: training ranks would stop at the history pack"; exit 1; }
+          git -c http.https://github.com/.extraheader= fetch -q --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger 2>/dev/null \
+            || { echo "::error::no ledger branch in $LEDGER_REPO (or LEDGER_TOKEN can't read it): training ranks would stop at the history pack"; exit 1; }
           git archive FETCH_HEAD -- ':(glob)*/signals_week_*.json' > ../ledger.tar
           tar -x -C ../ledger -f ../ledger.tar
           ls ../ledger/*/signals_week_*.json

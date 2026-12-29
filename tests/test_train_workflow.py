@@ -385,10 +385,12 @@ class Board(unittest.TestCase):
 
     def test_board_permissions_unchanged(self):
         self.assertEqual(self.wf["permissions"], {"contents": "read", "pages": "write", "id-token": "write"})
+        # contents: read since the ledger moved to its private repo (29 Dec 2026): nothing pushes to this repo.
         self.assertEqual(self.wf["jobs"]["build"]["permissions"],
-                         {"contents": "write", "pages": "write", "id-token": "write"})
+                         {"contents": "read", "pages": "write", "id-token": "write"})
         pushes = re.findall(r"git\b[^\n]*\bpush\b[^\n]*", BOARD.read_text())
-        self.assertEqual(pushes, ["git push -q origin ledger"])
+        self.assertEqual(pushes, ['git -c http.https://github.com/.extraheader= push -q '
+                                  '"https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger:ledger'])
 
     def test_the_switch_step_reads_the_switch_as_the_build_does(self):
         """Only JSON true is on (blend_live.load_switch); a string "true" or 1 would run the blend steps for nothing."""
@@ -539,11 +541,121 @@ class Train(unittest.TestCase):
         i_run, run = step_named(self.wf, "train", "Train")
         self.assertLess(i_l, i_run)
         self.assertEqual(run["env"]["LEDGER_DIR"], "../ledger")
-        self.assertIn("git fetch -q --depth 1 origin ledger", led["run"])
+        self.assertIn("fetch -q --depth 1 \"https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git\" ledger",
+                      led["run"])
+        self.assertEqual(led["env"]["LEDGER_TOKEN"], "${{ secrets.LEDGER_TOKEN }}")
+        self.assertIn('[ -n "$LEDGER_TOKEN" ] || { echo "::error::LEDGER_TOKEN secret missing', led["run"])
         self.assertIn("git archive FETCH_HEAD", led["run"])
         self.assertIn("exit 1", led["run"])                 # no ledger: fail, never train unranked weeks
         self.assertNotIn("worktree", led["run"])
         self.assertNotRegex(self.text, r"git\b[^\n]*\bpush[^\n]*\bledger")
+
+class PrivateLedger(unittest.TestCase):
+    """The prediction ledger lives in a private repo (owner, 29 Dec 2026: "Move the ledger private"): the workflows
+    read and push it only through LEDGER_REPO with the LEDGER_TOKEN secret, never this public repo's branch, and a
+    missing secret records nothing, says so on the page and keeps the build green."""
+
+    REPO = "louis-swanepoel1/nfl_fantasy_ledger"
+
+    @staticmethod
+    def _code(text: str) -> str:
+        return "\n".join(_strip_comment(l) for l in text.splitlines())
+
+    def test_never_the_public_ledger_branch(self):
+        for path in (BOARD, TRAIN):
+            code = self._code(path.read_text())
+            self.assertNotRegex(code, r"\borigin\b[^\n]*\bledger\b", path.name)
+            self.assertNotIn("origin/ledger", code, path.name)
+            self.assertNotIn("github.repository", code.replace("github.repository_owner", ""), path.name)
+            # Plain git lines; board.yml's lgit helper carries the URL in its definition, checked below and run in
+            # test_with_secret_reads_the_private_repo_only.
+            for line in re.findall(r"(?<![\w-])git(?:\s+-c\s+\S+)*\s+(?:fetch|push|ls-remote)\b[^\n]*", code):
+                if "ledger" in line:
+                    self.assertIn("${LEDGER_REPO}", line, line)
+                    self.assertIn("${LEDGER_TOKEN}", line, line)
+            self.assertEqual(workflow(path)["env"]["LEDGER_REPO"], self.REPO, path.name)
+        helper = re.search(r"lgit\(\) \{[^\n]*", self._code(BOARD.read_text())).group(0)
+        self.assertIn('"https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger', helper)
+
+    def test_secret_wired_where_the_ledger_is_touched(self):
+        wf = workflow(BOARD)
+        for name in ("Check out the prediction ledger", "Record predictions in the ledger"):
+            _, s = step_named(wf, "build", name)
+            self.assertEqual(s["env"]["LEDGER_TOKEN"], "${{ secrets.LEDGER_TOKEN }}", name)
+            self.assertTrue(s.get("continue-on-error"), name)
+        gate = [s for s in steps(wf, "gate") if s.get("id") == "gate"][0]
+        self.assertEqual(gate["env"]["LEDGER_TOKEN"], "${{ secrets.LEDGER_TOKEN }}")
+
+    def _run(self, name: str, token: str):
+        """Run a board.yml ledger step's script in a scratch repo with a logging fake git; (exit, git calls, env)."""
+        _, step = step_named(workflow(BOARD), "build", name)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "repo").mkdir()
+            (d / "bin").mkdir()
+            log, genv = d / "git.log", d / "github_env"
+            fake = d / "bin" / "git"
+            fake.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n'
+                            'case "$*" in *ls-remote*) echo "cdc7d849 refs/heads/ledger";; esac\nexit 0\n')
+            fake.chmod(0o755)
+            env = {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "GITHUB_ENV": str(genv),
+                   "LEDGER_REPO": self.REPO, "LEDGER_TOKEN": token, "HOME": str(d)}
+            r = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=d / "repo", env=env,
+                               capture_output=True, text=True, timeout=60)
+            calls = log.read_text().splitlines() if log.exists() else []
+            return r.returncode, calls, (genv.read_text() if genv.exists() else ""), (d / "ledger").exists(), r.stdout
+
+    def test_missing_secret_checks_nothing_out_and_warns(self):
+        code, calls, genv, ledger_dir, out = self._run("Check out the prediction ledger", "")
+        self.assertEqual(code, 0)
+        self.assertFalse(ledger_dir)
+        self.assertFalse([c for c in calls if re.search(r"\b(fetch|ls-remote|push|worktree)\b", c)], calls)
+        self.assertFalse([c for c in calls if "origin" in c or "https://" in c], calls)
+        self.assertIn("LEDGER_UNRECORDED=LEDGER_TOKEN secret missing", genv)
+        self.assertIn("::warning::", out)
+
+    def test_missing_secret_records_nothing(self):
+        code, calls, _, _, out = self._run("Record predictions in the ledger", "")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        self.assertIn("::warning::prediction ledger not recorded", out)
+
+    def test_with_secret_reads_the_private_repo_only(self):
+        code, calls, genv, _, _ = self._run("Check out the prediction ledger", "tok")
+        self.assertEqual(code, 0)
+        remote = [c for c in calls if re.search(r"\b(fetch|ls-remote|push)\b", c)]
+        self.assertTrue(remote)
+        for c in remote:
+            self.assertIn(f"https://x-access-token:tok@github.com/{self.REPO}.git", c)
+            self.assertIn("http.https://github.com/.extraheader=", c)   # checkout's own credential cleared
+        self.assertNotIn("LEDGER_UNRECORDED", genv)
+
+    def test_page_warning(self):
+        import ledger as LG
+        self.assertIsNone(LG.unrecorded_warning({}))
+        self.assertEqual(LG.unrecorded_warning({LG.UNRECORDED_ENV: "LEDGER_TOKEN secret missing"}),
+                         "Prediction ledger not recorded this build (LEDGER_TOKEN secret missing)")
+        self.assertIn("ledger.unrecorded_warning()", (ROOT / "scripts" / "build_board.py").read_text())
+        self.assertEqual(LG.LEDGER_REPO, self.REPO)
+        with mock.patch.dict(os.environ, {"LEDGER_REF": "x/y", "LEDGER_REPO": "a/b"}):
+            self.assertEqual(LG.ledger_ref(), "x/y")
+            self.assertEqual(LG.fetch_command(), "git fetch https://github.com/a/b ledger:refs/remotes/ledger/ledger")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(LG.ledger_ref(), "ledger/ledger")
+
+    def test_gate_never_reads_this_repo_for_the_ledger(self):
+        import ci_gate
+        seen = []
+        with mock.patch.object(ci_gate, "_get", lambda url, accept="", token=None: seen.append((url, token)) or b"[]"):
+            with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "louis-swanepoel1/nfl_fantasy", "GITHUB_TOKEN": "g",
+                                              "LEDGER_REPO": self.REPO}, clear=True):
+                with self.assertRaises(RuntimeError):
+                    ci_gate._ledger_read("")
+                self.assertEqual(seen, [])
+                os.environ["LEDGER_TOKEN"] = "t"
+                ci_gate._ledger_read("")
+        self.assertEqual(seen, [(f"https://api.github.com/repos/{self.REPO}/contents/?ref=ledger", "t")])
+
 
 # ---------------------------------------------------------------------------------------------- the driver
 def _games(path, rows):

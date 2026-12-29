@@ -277,13 +277,19 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
     if not replay:
-        # The prediction ledger (LEDGER_DIR; CI checks the ledger branch out next to the repo): a
+        # The prediction ledger (LEDGER_DIR; CI checks the private ledger repo out next to the repo): a
         # player whose game has kicked off shows the projection published before kickoff.
         try:
             import ledger
             inputs.published = ledger.pregame_entries(os.environ.get("LEDGER_DIR"), season, wk)
         except Exception as e:  # noqa: BLE001  (then a point-in-time recomputation)
             warnings.append(f"Prediction ledger unreadable ({type(e).__name__})")
+        try:  # CI couldn't check the private ledger out (no LEDGER_TOKEN, unreachable): nothing is recorded
+            note = ledger.unrecorded_warning()
+            if note:
+                warnings.append(note)
+        except Exception:  # noqa: BLE001
+            pass
         import features
         inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
         # The play-caller list (scripts/caller_changes.py): the New play caller alert and its dated copy in the
@@ -370,7 +376,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay and inputs.matrix is not None and done and done >= 2:
         try:
             import wrap
-            # The ledger branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
+            # The private ledger repo's branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
             # what was published, and challenger decisions are logged there.
             ledger_dir = os.environ.get("LEDGER_DIR")
             ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
