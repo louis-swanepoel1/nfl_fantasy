@@ -1,0 +1,9 @@
+{
+ "id": "onesource3-t2-cost-words-proof",
+ "status": "partial",
+ "summary": "NOT PASSING YET: PASS 2 (built owner's board differs at main vs HEAD beyond the new keys). Owner sees: a drop candidate's cost reads 'costs 1.2 a week from Week 16' (no week clause when it starts this week) instead of '1.2/wk from W16'. PASS 1 pass (test_drop_cost_reads_as_a_cost fails on main's page, passes here; break test with the old label fails with 'prints his cost as a value'). PASS 3 pass (smoke drop-row check; built HEAD owner board passes smoke, 0 FA rows print delivered; Week 17 so if-plays = delivered on all 45 FA rows). PASS 4 pass (13 live boards, main vs branch page: 10 changed texts, all drop costs on teams 1,4,5,12; 0 over caps, 0 slot, 0 if he plays, 0 old cost labels (10 before), 0 JS errors, 0 FA numbers changed via fallback). PASS 5 pass (label table in reports/one_source_audit.md). PASS 6 pass (pr_ready: gate PASS numpy 4579 OK / no numpy 4579 OK; docs PASS 0 missing; merge PASS; 0 forbidden files). PASS 2: owner's board built from one snapshot at origin/main and HEAD differs in 3779 old-key values; each side deterministic (twice each, plus clean HEAD checkout); main's blend fast rebuild fails ('registry changed since the previous result', registry_changed RB/TE/WR) while HEAD reuses fast rows (registry_changed RB) and falls back WR/TE on drift guards; branch code does not reach blend_live; cause unpinned. Left: pin PASS 2 cause; K/DEF and usage whys in waivers.py (2157, 2159, 2241, 2329, 3861, 4083) still print delivered numbers beside if-plays tiles (rewording moves existing keys); tests.test_page/test_week_timing_page full runs not done in budget.",
+ "commits": [
+  "6505f2fc",
+  "2964cf17"
+ ]
+}
