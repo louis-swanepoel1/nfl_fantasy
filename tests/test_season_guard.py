@@ -708,8 +708,9 @@ class ReturnsLeadGuard(unittest.TestCase):
 
 class LaterDeliveryGuard(unittest.TestCase):
     """data/season_guard.json's later_delivery (owner, 29 Dec 2026, option card job 7: "Switch on anyway" = the six
-    derived delivery settings served, with delivery.TABLE refitted to 15 horizons). It remembers 2022, z -2.24
-    (joint_nested_delivered's one season clearly worse, reports/derived_later.md)."""
+    derived delivery settings served, with delivery.TABLE refitted to 15 horizons). Since 29 Dec 2026 ("Rest-of-season
+    totals (Recommended)") it watches rest-of-season totals and remembers 2023 (z -3.35) and 2024 (z -2.31), the
+    served arm's sum seasons clearly worse (reports/delivery_on.json; tests/test_season_guard_ros.py)."""
 
     SIX = ["delivery.PRIOR", "delivery.STARTER_SNAP", "delivery.RETURN_GAMES", "delivery.MIN_LEVEL",
            "delivery.MIN_P_PLAY", "delivery.HORIZONS"]
@@ -720,8 +721,10 @@ class LaterDeliveryGuard(unittest.TestCase):
         self.assertEqual(warns, [])
         e = next(x for x in doc["changes"] if x["id"] == "later_delivery")
         self.assertNotIn("state", e)                    # evaluated, not refused
-        self.assertEqual((e["pos"], e["adopted"], e["remembers"]), ("all", "2026-12-29", {"season": 2022, "z": -2.24}))
-        self.assertEqual(e["rule"], {"kind": "monitor", "min_weeks": SG.GUARD_MIN_WEEKS,
+        self.assertEqual((e["pos"], e["adopted"], e["remembers"]),
+                         ("all", "2026-12-29", {"measure": "ros_sum", "seasons": [{"season": 2023, "z": -3.35},
+                                                                                  {"season": 2024, "z": -2.31}]}))
+        self.assertEqual(e["rule"], {"kind": "monitor", "measure": "ros_sum", "min_weeks": SG.GUARD_MIN_WEEKS,
                                      "z": "protocol.SEASON_BLOCK_Z", "rows": "all"})
         self.assertEqual(e["switch"], {"kind": "derived_later_value", "remove": self.SIX})
         self.assertIn("Switch on anyway", e["owner"][0])

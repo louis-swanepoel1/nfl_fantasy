@@ -207,14 +207,25 @@
       "pos": "all",
       "adopted": "2026-12-29",
       "owner": [
-        "Switch on anyway (option chosen, 29 Dec 2026)"
+        "Switch on anyway (option chosen, 29 Dec 2026)",
+        "Rest-of-season totals (Recommended) (option chosen, 29 Dec 2026)"
       ],
       "remembers": {
-        "season": 2022,
-        "z": -2.24
+        "measure": "ros_sum",
+        "seasons": [
+          {
+            "season": 2023,
+            "z": -3.35
+          },
+          {
+            "season": 2024,
+            "z": -2.31
+          }
+        ]
       },
       "rule": {
         "kind": "monitor",
+        "measure": "ros_sum",
         "min_weeks": 6,
         "z": "protocol.SEASON_BLOCK_Z",
         "rows": "all"
