@@ -36,7 +36,8 @@ anything.
 ## 4. Objectives
 - **Use the quantity the constant decides:**
   - model inputs: served MAE (plus Base MAE where only Base reads it);
-  - lineup and close-call constants: pick-right (`scripts/pairwise.py`) and win points;
+  - lineup and close-call constants: pick-right (`protocol.pick_right`: close pairs from the control's numbers,
+    every arm on the same pairs) and win points;
   - waiver, bid and drop constants: realised net points or the owner's goals (`config.json` goals, through
     league_sim/stakes), counting every cost (FAAB at its measured point value, the drop's later value, the roster
     spot);
@@ -61,5 +62,6 @@ anything.
 ## 7. Hygiene
 - Pre-register with `protocol.Registry` before any score. The control scores 0; report every variant run.
 - A derivation that refits trees or boosted models registers 3 seeds (`Registry.register(..., refits=True)`, `protocol.DEFAULT_SEEDS`), merges them with `protocol.seed_merge` and reports the spread beside each season's z; a season blocks only below z −2 on every seed (owner, 27 Dec 2026: "Build both (Recommended)").
+- Every new pick-right figure uses `protocol.pick_right`: close pairs set once from the control's numbers, every arm scored on that identical set (owner, 29 Dec 2026: "One version + re-check (Recommended)"); a figure from per-arm close sets is not evidence.
 - Research jobs don't edit `BACKLOG.md` or `reports/constants_inventory.md`; the chief of staff integrates. Commit
   after every step; never push.
