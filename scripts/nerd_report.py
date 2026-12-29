@@ -15,7 +15,8 @@ None of them compares with Sleeper ("each one except vs sleeper"); the existing 
 separate labelled line. Nothing here is read by the page or the board: the report is written only where --out says
 (reports/nerd/ by convention), never under data/, and a test checks the page and the public board never carry the names.
 
-    python scripts/nerd_report.py --git-ref origin/ledger --out reports/nerd/nerd_2026_w14.html --json
+    python scripts/nerd_report.py --out reports/nerd/nerd_2026_w14.html --json   # --git-ref: ledger.ledger_ref()
+    (fetch the private ledger first: git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger)
 
 Standard library only. Reads the private ledger (git show <ref>:<season>/week_WW.json, scripts/grade_ledger.py) and
 the Blend exports (git show origin/blend-train:models/blend_<pos>/export.json); stat lines from Sleeper.
@@ -499,11 +500,14 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--week", type=int, default=None, help="default: the last graded week")
-    ap.add_argument("--git-ref", default="origin/ledger")
+    ap.add_argument("--git-ref", default=None, help="the ledger's git ref (default: ledger.ledger_ref())")
     ap.add_argument("--export-ref", default=EXPORT_REF)
     ap.add_argument("--out", required=True, help="the HTML file to write (reports/nerd/ by convention)")
     ap.add_argument("--json", action="store_true", help="also write the numbers beside it (.json)")
     a = ap.parse_args(argv)
+    if not a.git_ref:
+        import ledger as LG
+        a.git_ref = LG.ledger_ref()
     import blend_model as BM
     from actuals import week_stats
     from sources import Fetcher

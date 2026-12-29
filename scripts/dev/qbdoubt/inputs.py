@@ -37,6 +37,7 @@ LEAGUE = DUR / "league_inputs.json.gz"
 FLAGS = DUR / "board_flags.json"
 FRAME = BIG / "frame.json"
 LEDGER = BIG / "ledger_2026_week_16.json"
+# NOTE: the ledger moved to the private repo louis-swanepoel1/nfl_fantasy_ledger (29 Dec 2026): fetch it as ledger/ledger (scripts/ledger.py fetch_command) and pass that ref for origin/ledger
 LEDGER_REF = "origin/ledger:2026/week_16.json"
 LEDGER_BLOB = "5ca0c6b5bb955ff97e2cc78a2d6d5e141b3a9031"
 # season -> (league id, the weeks the round-1 replay could read: 2023-25 sim_matchups 2-14, 2026 matchups 2-15)

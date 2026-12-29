@@ -5,8 +5,8 @@ on:
     # All times UTC (cron days are UTC days). ET + 5h in US standard time (EDT copies below).
     # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST).
     #
-    # Regular builds (minute 10), where news lands rather than every 3 hours, to fit the
-    # free Actions minutes (private repo: 2,000 a month):
+    # Regular builds (minute 10), where news lands rather than every 3 hours, sized to the
+    # 2,000 free Actions minutes a month of a private repo (this repo is public, so they aren't billed):
     #   04:10 every day       morning build (06:10 SAST)
     #   16:10 Mon-Sat         an hour after each waiver run (Sunday's comes with the early window)
     #   01:10 Thu, Sat, Sun   the previous US evening's practice reports and final statuses
@@ -211,6 +211,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The private prediction ledger repo (owner/name), set once here; a template copy changes it (owner, 29 Dec
+  # 2026: "Move the ledger private"). Read and pushed with the LEDGER_TOKEN secret, never through this public
+  # repo (scripts/ledger.py LEDGER_REPO is the scripts' default).
+  LEDGER_REPO: louis-swanepoel1/nfl_fantasy_ledger
   # The offline test modules, written once: the deploy gate (build job, no numpy) and the
   # numpy job run this same list.
   OFFLINE_TESTS: >-
@@ -259,6 +263,7 @@ jobs:
       - id: gate
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}   # decide_ranks reads the private ledger's signals; none -> skips
           GATE_SCHEDULE: ${{ github.event.schedule }}
         run: python3 scripts/ci_gate.py
 
@@ -270,7 +275,7 @@ jobs:
       # Fast path (team-news windows): the weekly wrap comes from the cache whatever its age.
       FAST_BUILD: ${{ (needs.gate.outputs.fast == 'true' || inputs.fast) && '1' || '0' }}
     permissions:
-      contents: write   # the prediction ledger is pushed to the "ledger" branch
+      contents: read    # the prediction ledger is pushed to the private LEDGER_REPO with LEDGER_TOKEN, not here
       pages: write
       id-token: write
     steps:
@@ -411,14 +416,27 @@ jobs:
           fi
           python3 scripts/season_guard.py take ../guard-state/season_guard_state.json
 
-      # The prediction ledger (branch "ledger"), checked out next to the repo: the
-      # weekly wrap grades what was published and logs challenger decisions there.
+      # The prediction ledger: branch "ledger" of the PRIVATE repo $LEDGER_REPO (owner, 29 Dec 2026: "Move the
+      # ledger private"; this code repo is public), checked out next to the repo with the LEDGER_TOKEN secret (a
+      # fine-grained token, Contents read and write on that repo only). The weekly wrap grades what was published
+      # and logs challenger decisions there. No secret, or the repo unreachable: no ../ledger, LEDGER_UNRECORDED
+      # names why at the top of the page (ledger.unrecorded_warning) and nothing is recorded; never the public repo
+      # (tests/test_train_workflow.py). A ledger repo without a "ledger" branch yet starts one (a new copy).
       - name: Check out the prediction ledger
         continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
           git config user.name "board-bot"
           git config user.email "board-bot@users.noreply.github.com"
-          if git fetch -q origin ledger:ledger; then
+          skip() { echo "::warning::$1: the prediction ledger is not recorded this build"; echo "LEDGER_UNRECORDED=$1" >> "$GITHUB_ENV"; exit 0; }
+          [ -n "$LEDGER_TOKEN" ] || skip "LEDGER_TOKEN secret missing"
+          # The token rides in the URL (masked as a secret, never printed); checkout's credential for this repo is
+          # cleared per command so it isn't sent instead.
+          lgit() { git -c http.https://github.com/.extraheader= "$@" "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger 2>/dev/null; }
+          heads=$(lgit ls-remote --heads) || skip "ledger repo unreachable"
+          if [ -n "$heads" ]; then
+            lgit fetch -q && git branch -f ledger FETCH_HEAD || skip "ledger fetch failed"
             git worktree add -q ../ledger ledger
           else
             git worktree add -q --detach ../ledger
@@ -452,20 +470,26 @@ jobs:
         run: python -m unittest tests.test_page tests.test_week_timing_page -v
 
       # 4. Prediction ledger: freeze what we published before each kickoff, on the
-      #    "ledger" branch (not main, so no extra deploys). Graded in the weekly wrap,
+      #    "ledger" branch of the private $LEDGER_REPO (not this public repo, so no extra deploys and no
+      #    factor tables in public). Without LEDGER_TOKEN or a checkout: a warning, nothing pushed, the build green. Graded in the weekly wrap,
       #    which also logs champion/challenger decisions there (challenger_log.json).
       - name: Record predictions in the ledger
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
-          test -d ../ledger
+          if [ -z "$LEDGER_TOKEN" ] || [ ! -d ../ledger ]; then
+            echo "::warning::prediction ledger not recorded (${LEDGER_UNRECORDED:-no ledger checkout})"
+            exit 0
+          fi
           # The full board (data/ledger_board.json): the published board.json carries no factor
           # tables or weights (owner, 5 Dec 2026), the ledger keeps them for grading.
           python scripts/ledger.py update data/ledger_board.json ../ledger
           cd ../ledger
           git add -A
           git commit -qm "Ledger update $(date -u +%Y-%m-%dT%H:%MZ)" || exit 0
-          git push -q origin ledger
+          git -c http.https://github.com/.extraheader= push -q "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger:ledger
 
       - name: Assemble site
         run: |

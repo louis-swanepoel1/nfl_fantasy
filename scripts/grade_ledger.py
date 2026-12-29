@@ -22,7 +22,9 @@ Sleeper's weekly stat lines, scripts/actuals.py):
     the ledger's "league"), by roster group (owner, other teams, free agents), and every game's frozen win
     and median-game chance against the result (reports/ledger_wide.md). The owner tables keep their meaning.
 
-    python scripts/grade_ledger.py --git-ref origin/ledger          # reads the branch, writes reports/
+    git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger   # the private repo
+    python scripts/grade_ledger.py                  # reads ledger.ledger_ref() (env LEDGER_REF, else ledger/ledger)
+    python scripts/grade_ledger.py --git-ref ledger/ledger          # the same ref, named
     python scripts/grade_ledger.py --ledger ../ledger               # a checked-out ledger
 
 Standard library only. Games not yet final are listed as pending and left out.
@@ -724,14 +726,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--ledger", default=None, help="a checked-out ledger directory")
-    ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (e.g. origin/ledger)")
+    ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (default: ledger.ledger_ref(), "
+                                                    "the private repo's branch fetched as ledger/ledger)")
     ap.add_argument("--out", default=str(ROOT / "reports" / "scorecard_{season}"))
     ap.add_argument("--guard", default=None,
                     help="the season guard's state file (default: $SEASON_GUARD_STATE, else .cache/season_guard.json "
                          "if present, else data/season_guard.json), merged with data/season_guard.json's entries")
     a = ap.parse_args()
     if not a.ledger and not a.git_ref:
-        a.git_ref = "origin/ledger"
+        import ledger as LG
+        a.git_ref = LG.ledger_ref()
+        if subprocess.run(["git", "rev-parse", "--verify", "-q", a.git_ref], capture_output=True, cwd=ROOT).returncode:
+            raise SystemExit(LG.missing_ref_message(a.git_ref))
     from actuals import _proj_files, week_projections, week_stats
     from sources import Fetcher
     now = datetime.now(timezone.utc)
