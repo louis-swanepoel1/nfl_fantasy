@@ -5,8 +5,8 @@ on:
     # All times UTC (cron days are UTC days). ET + 5h in US standard time (EDT copies below).
     # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST).
     #
-    # Regular builds (minute 10), where news lands rather than every 3 hours, sized to the
-    # 2,000 free Actions minutes a month of a private repo (this repo is public, so they aren't billed):
+    # Regular builds (minute 10), where news lands rather than every 3 hours (this repo is public, so Actions
+    # minutes aren't billed; they were first sized to a private repo's 2,000 a month):
     #   04:10 every day       morning build (06:10 SAST)
     #   16:10 Mon-Sat         an hour after each waiver run (Sunday's comes with the early window)
     #   01:10 Thu, Sat, Sun   the previous US evening's practice reports and final statuses
@@ -16,7 +16,13 @@ on:
     # timer (docs/timer_setup.md) dispatches this workflow at each regular cron time with input slot=<that cron's
     # exact text>. The slot job (scripts/slot_gate.py) makes GitHub's own late cron for a slot already built build
     # nothing; with no dispatch the late cron still builds, so the site never depends on the timer. A slot run
-    # builds exactly like the slot's schedule run (same OTHER_TEAMS_BUDGET, FAST_BUILD 0, no gate, no live tests).
+    # builds exactly like the slot's schedule run (same build step, FAST_BUILD 0, no gate, no live tests).
+    #
+    # Every board on every build (owner, 29 Dec 2026: "Same look, same schedule (Recommended)", "Two publishes
+    # (Recommended)"): this workflow builds and deploys the owner's board only, exactly as before; when a run ends,
+    # .github/workflows/others.yml builds the other 11 boards from its data cache and deploys the site a second time.
+    # Other teams' boards (others.yml): one run after each build that reaches the build step, ~2,510 runner minutes
+    # in the busiest month (not billed; tests/test_ci_gate.py BoardParity counts them).
     #
     # Team-news windows (any minute but 10; the gate job decides, scripts/ci_gate.py).
     # Inactives come out ~90 minutes before kickoff; a build must start after them and
@@ -203,7 +209,7 @@ on:
         type: boolean
         default: false
       others:
-        description: "Also rebuild every other league member's board (after the owner's)"
+        description: "No longer used (kept for old dispatches): every build rebuilds every board (others.yml)"
         type: boolean
         default: false
       slot:
@@ -512,19 +518,15 @@ jobs:
           fi
 
       # 2. Build from live data. If this fails nothing deploys and the last
-      #    good board stays up (the page warns when it's over 8 hours old).
-      # The owner's board is built and written first, always; then the other league members'
-      # boards (data/boards/, data/teams.json) best effort within OTHER_TEAMS_BUDGET seconds
-      # (scripts/league_boards.py). To keep the Actions minutes for the owner, the others are
-      # rebuilt only on the 04:10 morning build, Wednesday's 16:10 (after the main waiver
-      # run) and every merge to main (owner, 3 Dec 2026: a fix shows on every team's page at once),
-      # (and an on-time slot run of those two crons), or on a manual run asking for them; every other build serves their last good
-      # board (kept in .cache/boards) and teams.json marks it stale.
+      #    good board stays up (How this works' build status turns orange, then red).
+      # The owner's board only (--owner-only, on the shared path), on every build; this run's deploy publishes it
+      # with the other league members' last good boards (.cache/boards) and teams.json marking them queued. Then
+      # .github/workflows/others.yml, started when this run ends, builds the 11 others (the same budget and trade
+      # search on every build) from this run's data cache and deploys the site a second time.
       - name: Build data/board.json
         env:
           LEDGER_DIR: ../ledger
-          OTHER_TEAMS_BUDGET: ${{ (github.event.schedule == '10 4 * * *' || github.event.schedule == '10 16 * * 3' || inputs.slot == '10 4 * * *' || inputs.slot == '10 16 * * 3' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.others) && '600' || '0' }}
-        run: python scripts/build_board.py
+        run: python scripts/build_board.py --owner-only
 
       # 3. Render the page in a real browser with the fresh board and with
       #    degraded boards: any JS error, missing section or sideways scroll fails.
@@ -626,6 +628,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # The other teams' boards on a pull request (others.yml, no deploy), so CI measures the second build on the PR's
+  # own run. On main the same file runs as its own workflow after this run ends (workflow_run), outside this run's
+  # pages-<ref> group; here the job is skipped at once, so it never holds the group.
+  others:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/others.yml
+    with:
+      run_id: ${{ github.run_id }}
+    secrets:
+      LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
 
   # 5. Live-data checks (Week 11 replay, waivers), off the deploy path: they need the build
   #    (its data cache) but deploy doesn't wait for them. Real data changes week to week, so

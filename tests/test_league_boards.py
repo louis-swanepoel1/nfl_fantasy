@@ -151,9 +151,10 @@ class OwnerFirst(unittest.TestCase):
         self.assertEqual([t["roster_id"] for t in idx["teams"]], [1, 2])
         self.assertEqual(idx["owner_roster_id"], 1)
 
-    def test_fast_build_gives_others_no_time(self):
+    def test_fast_build_gives_others_the_full_time(self):
+        # Reversed by board parity round 2 (was test_fast_build_gives_others_no_time): fast builds build every board.
         with mock.patch.dict(os.environ, {"FAST_BUILD": "1", "OTHER_TEAMS_BUDGET": ""}):
-            self.assertEqual(LB.budget(), 0.0)
+            self.assertEqual(LB.budget(), LB.FULL_BUDGET)
         with mock.patch.dict(os.environ, {"FAST_BUILD": "0", "OTHER_TEAMS_BUDGET": ""}):
             self.assertEqual(LB.budget(), LB.FULL_BUDGET)
         with mock.patch.dict(os.environ, {"FAST_BUILD": "1", "OTHER_TEAMS_BUDGET": "120"}):

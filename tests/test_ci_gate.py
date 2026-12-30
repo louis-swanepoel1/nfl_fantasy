@@ -1064,7 +1064,8 @@ class BoardParity(unittest.TestCase):
         # Every board.yml run that ends (any trigger) starts the others workflow; it builds whenever the owner's
         # board was built, with an unconditional budget: no cron, slot or input decides it.
         self.assertRegex(self.others, r"workflow_run:\n\s+workflows: \[\"Build board and deploy Pages\"\]\n\s+types: \[completed\]")
-        self.assertNotRegex(self.others, r"workflow_run:[^\n]*\n(\s+.*\n)*?\s+branches:")
+        on = self.others[self.others.index("workflow_run:"):self.others.index("workflow_call:")]
+        self.assertNotIn("branches", on)
         line = next(ln for ln in self.others.splitlines() if "OTHER_TEAMS_BUDGET:" in ln)
         self.assertRegex(line, r'OTHER_TEAMS_BUDGET: "\d+"$')
         self.assertIn("scripts/build_board.py --others-only", self.others)

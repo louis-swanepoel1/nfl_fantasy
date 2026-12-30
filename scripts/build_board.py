@@ -458,13 +458,24 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--others-budget", type=float,
                     help="seconds for the other teams' boards (default: OTHER_TEAMS_BUDGET, else "
-                         "league_boards.FULL_BUDGET, or 0 on FAST_BUILD); 0 builds the owner's only")
+                         "league_boards.FULL_BUDGET on every build); 0 builds the owner's only")
+    # Two publishes (owner, 29 Dec 2026: "Two publishes (Recommended)"): CI's build step runs --owner-only and deploys;
+    # .github/workflows/others.yml then runs --others-only on that run's data cache and deploys the site again.
+    split = ap.add_mutually_exclusive_group()
+    split.add_argument("--owner-only", action="store_true",
+                       help="the owner's board and everything it writes, on the shared path (all_teams), no other team")
+    split.add_argument("--others-only", action="store_true",
+                       help="the 11 other boards (data/boards, teams.json, .cache/boards) from the cache; never writes "
+                            "the owner's board, the ledger's copy, signals or usage; exits 0 whatever fails")
     args = ap.parse_args()
+    if args.others_only:
+        return others_only(args)
     t0 = time.monotonic()
     inputs = gather(week=args.week, replay=args.replay)
     t_gather = time.monotonic() - t0
     out = args.out or ROOT / "data" / ("board.json" if not args.replay else f"replay_week{args.replay}.json")
-    others = 0.0 if args.replay else (args.others_budget if args.others_budget is not None else LB.budget())
+    others = 0.0 if args.replay or args.owner_only else (
+        args.others_budget if args.others_budget is not None else LB.budget())
     others = others if LB.rosters_of(inputs) else 0.0
     # 1. The owner's board, first and complete (owner, 30 Nov). With other teams to follow, the
     #    league odds simulation also keeps every team's swing (same draws, same owner numbers).
@@ -486,7 +497,9 @@ def main() -> None:
         inputs.warnings.extend(season_guard.owner_warnings(inputs.season))
     except Exception as e:  # noqa: BLE001
         print(f"season guard (build log only): not evaluated ({type(e).__name__})")
-    inputs.all_teams = others > 0
+    # --owner-only keeps the shared path (row 18): the owner's league odds read the same draws as when the others
+    # followed in this step, so his board's bytes don't change.
+    inputs.all_teams = others > 0 or (args.owner_only and bool(LB.rosters_of(inputs)))
     ctx = Ctx(inputs)
     board = board_with_clock(inputs, ctx)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -523,12 +536,16 @@ def main() -> None:
     status = {}
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
-        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
-                                  build=board_with_clock,
-                                  on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
+        if args.owner_only:     # the others follow in their own run (others.yml); until then they keep their last board
+            status = {r["roster_id"]: {"built": False, "reason": LB.QUEUED}
+                      for r in LB.rosters_of(inputs) if r["roster_id"] != inputs.roster_id}
+        else:
+            status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
+                                      build=board_with_clock,
+                                      on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
-    if wide is not None and status:
+    if wide is not None and status and not args.owner_only:
         try:
             wide.write(out.parent / LW.LEDGER_WIDE)
         except Exception as e:  # noqa: BLE001
@@ -541,6 +558,40 @@ def main() -> None:
               f"(budget {others:.0f}s); {sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
     except Exception as e:  # noqa: BLE001
         print(f"teams.json not written: {type(e).__name__}: {e}")
+
+
+
+def others_only(args) -> None:
+    """The second publish's build (.github/workflows/others.yml, after the owner's deploy): rebuild the shared Ctx from
+    the cache the owner's run left, then the other 11 boards into data/boards, .cache/boards and data/teams.json.
+    Never writes data/board.json, data/ledger_board.json, signals, usage or the wide ledger (the owner's step
+    published those), never the owner's data/boards file. Exits 0 whatever fails: the owner's board is already live,
+    and a team not built keeps its last good board with the reason in teams.json."""
+    t0 = time.monotonic()
+    out = args.out or ROOT / "data" / "board.json"
+    boards_dir = out.parent / "boards"
+    try:
+        inputs = gather(week=args.week)
+        owner_id = inputs.roster_id
+        if not LB.rosters_of(inputs):
+            print("others-only: no league rosters, nothing to build")
+            return
+        # Every board's warnings start from the same list as the owner's step's snapshot (before the season guard,
+        # which stays on the owner's board only).
+        base_warnings = list(inputs.warnings)
+        inputs.all_teams = True
+        ctx = Ctx(inputs)
+        t_ctx = time.monotonic() - t0
+        seconds = args.others_budget if args.others_budget is not None else LB.budget()
+        status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock)
+        idx = LB.teams_index(inputs, owner_id, status, boards_dir)
+        (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
+        built = sum(1 for s in status.values() if s.get("built"))
+        print(f"others-only: {built} of {len(status)} built; data and Ctx {t_ctx:.0f}s, boards "
+              f"{time.monotonic() - t0 - t_ctx:.0f}s (budget {seconds:.0f}s); "
+              f"{sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
+    except Exception as e:  # noqa: BLE001 - the owner's board is already published; this never fails the run
+        print(f"others-only: stopped ({type(e).__name__}: {e}); every other team keeps its last good board")
 
 
 if __name__ == "__main__":

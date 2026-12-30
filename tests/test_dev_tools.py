@@ -671,5 +671,46 @@ class OneSourceAudit(unittest.TestCase):
         self.assertIn('Array.from({ length: 12 }', self.src)      # all 12 boards by default
 
 
+class DeployLag(unittest.TestCase):
+    """scripts/dev/parity/deploy_lag.py on round 1's saved runs (board parity round 2, conditions 1 and 2)."""
+
+    def test_on_the_saved_round_1_runs(self):
+        import importlib.util
+        import io
+        import tarfile
+        from contextlib import redirect_stdout
+        path = DEV / "parity" / "deploy_lag.py"
+        spec = importlib.util.spec_from_file_location("dev_deploy_lag", path)
+        DL = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(DL)
+        base = DL.baseline()
+        self.assertGreater(base["main"]["n"], 50)
+        self.assertGreater(base["pull_request"]["n"], 50)
+        self.assertGreater(base["main"]["hold_p90"], base["main"]["upload_p90"])
+        with tarfile.open(DL.BASELINE) as tf, tempfile.TemporaryDirectory() as d:
+            # the first saved run whose owner deploy succeeded (a main run)
+            jobs = next(j for j in (json.load(tf.extractfile(m)) for m in tf.getmembers()
+                                    if "/jobs/" in m.name and m.name.endswith(".json"))
+                        if any(x["name"] == "deploy" and x["conclusion"] == "success" for x in j["jobs"]))
+            (Path(d) / "j.json").write_text(json.dumps(jobs))
+            r = DL.report(jobs, base=base)
+            self.assertEqual(r["hold_change_s"], 0)          # round 1: no others job
+            self.assertIsNone(r["B_min"])
+            # A same-workflow others job of 6 minutes after the deploy holds the group 6 minutes longer.
+            dep = next(j for j in jobs["jobs"] if j["name"] == "deploy")
+            t = DL.ts(dep["completed_at"])
+            extra = {"name": "deploy-others", "status": "completed", "conclusion": "success",
+                     "started_at": dep["completed_at"],
+                     "completed_at": (t + __import__("datetime").timedelta(minutes=6)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            r2 = DL.report({"jobs": jobs["jobs"] + [extra]}, base=base)
+            self.assertEqual(r2["B_min"], 6.0)
+            self.assertFalse(r2["hold_ok"])
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(DL.main([str(Path(d) / "j.json")]), 0)
+        self.assertIn("owner's deploy", buf.getvalue())
+        self.assertIn("checks:", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

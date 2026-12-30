@@ -8,9 +8,15 @@ display.public_board (no weights or factor contributions, owner 5 Dec 2026).
 Owner first, always (owner, 30 Nov: "My profile must be prioritised ... I am the one paying and
 the main user"):
 - The owner's board is built and written, complete, before any other team's work starts.
-- Other teams' boards are best effort, within a time budget (OTHER_TEAMS_BUDGET seconds; 0 on the
-  fast team-news builds unless set). A failure or timeout never fails the build: that team keeps
-  its last good board (.cache/boards, kept between CI runs) and teams.json marks it stale.
+- Other teams' boards are best effort, within a time budget (OTHER_TEAMS_BUDGET seconds, else
+  FULL_BUDGET on every build, fast team-news builds included; owner, 29 Dec 2026: "Same look, same
+  schedule (Recommended)"). A failure or timeout never fails the build: that team keeps its last good
+  board (.cache/boards, kept between CI runs) and teams.json marks it stale with the reason (a fault,
+  never the schedule).
+- In CI they are a second publish (owner, 29 Dec 2026: "Two publishes (Recommended)"): board.yml's
+  build step runs `build_board.py --owner-only` and deploys the owner's board exactly as before; then
+  .github/workflows/others.yml runs `build_board.py --others-only` on that run's data cache and deploys
+  the site a second time (scripts/others_gate.py: never over a newer owner board).
 
 League-wide work (data, model fits, matrix values for every player, next week, league odds, the
 trade universe's contention, kicker/defense models) is computed once on the shared Ctx during the
@@ -31,14 +37,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import trade_tools  # noqa: E402
 from display import public_board  # noqa: E402
 from model import Ctx, Inputs, build_board  # noqa: E402
 from sources import CACHE, iso  # noqa: E402
 
-FULL_BUDGET = 900.0     # seconds for the other teams on a regular build (~11 boards at ~20-40 s each)
-FAST_BUDGET = 0.0       # team-news builds (FAST_BUILD=1) must finish before kickoff: owner only
+# Seconds for the 11 other boards on every build (one number; others.yml sets the same): CI measured the 11 at
+# 92 s median, 134 s p90, 192 s max with 8 s of trade search each (reports/board_parity.md 2.2); the same 25 s
+# search as the owner's adds at most 11 x 17 = 187 s, so 134 + 187 = 321 s at p90, with ~1.9x headroom.
+FULL_BUDGET = 600.0
 PER_TEAM_MAX = 180.0    # one team's board may not take longer than this
-OTHER_TRADE_BUDGET = 8.0   # seconds of trade search per other team (the owner's keeps trade_tools' default)
+OTHER_TRADE_BUDGET = trade_tools.TIME_BUDGET   # the same trade search as the owner's (owner, 29 Dec 2026, parity point 4)
+QUEUED = "queued: built after the owner's board"   # --owner-only's teams.json rows until the second publish
 STORE = CACHE / "boards"   # last good board per roster (the Actions cache keeps .cache between runs)
 _STORE = object()          # default store: STORE read at call time, so a test that patches STORE never writes the real one
 
@@ -47,16 +57,15 @@ def _store(store):
     return STORE if store is _STORE else store
 
 
-def budget(fast: bool | None = None) -> float:
-    """Seconds for the other teams' boards: OTHER_TEAMS_BUDGET if set, else by build type."""
+def budget(fast: bool | None = None) -> float:  # noqa: ARG001  (`fast` kept for callers: every build is the same)
+    """Seconds for the other teams' boards: OTHER_TEAMS_BUDGET if set, else FULL_BUDGET on every build type."""
     env = os.environ.get("OTHER_TEAMS_BUDGET")
     if env not in (None, ""):
         try:
             return max(float(env), 0.0)
         except ValueError:
             pass
-    fast = os.environ.get("FAST_BUILD") == "1" if fast is None else fast
-    return FAST_BUDGET if fast else FULL_BUDGET
+    return FULL_BUDGET
 
 
 def team_name(roster: dict, users: dict) -> str:
@@ -188,10 +197,10 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
             w = W.for_roster(league_wrap if league_wrap is not None else inp.wrap, rid, owner_id) \
                 if (league_wrap or inp.wrap) else None
             board = build(team_inputs(inp, r, users, base_warnings, w), ctx)
-            # Only the crons that rebuild other teams make this board's next build (build_due.OTHERS_CRONS).
+            # Every board is rebuilt on every build: one cron list, the owner's due time (build_due).
             if isinstance(board, dict):
                 import build_due
-                build_due.stamp(board, getattr(inp, "schedule", None) or [], others=True,
+                build_due.stamp(board, getattr(inp, "schedule", None) or [],
                                 warnings=board.get("warnings") if isinstance(board.get("warnings"), list) else None)
             _clear(old)
             old = None

@@ -1,0 +1,228 @@
+name: Other teams' boards (second publish)
+
+# Board parity round 2 (owner, 29 Dec 2026: "Other teams' boars should look the same as mine. Work it as a template";
+# "Same look, same schedule (Recommended)", "Two publishes (Recommended)"; reports/board_parity.md 7.1).
+# board.yml builds, smoke-tests and deploys the owner's board exactly as before (owner first, 30 Nov 2026: "I am the
+# one paying and the main user"). When a board.yml run ends, this workflow builds the other 11 boards from that
+# run's data cache (scripts/build_board.py --others-only) and deploys the site a second time, with that run's owner
+# board byte for byte. It never runs inside board.yml's pages-<ref> concurrency group, so a queued owner build never
+# waits for it. A failure here never touches the owner's board: the site keeps the owner's deploy, and each team
+# keeps its last good board (.cache/boards, saved below for the next owner run's Assemble site).
+# Pull requests: board.yml calls this file (workflow_call, no deploy) so CI measures it on the PR's own run.
+
+on:
+  workflow_run:
+    workflows: ["Build board and deploy Pages"]
+    types: [completed]
+  workflow_call:
+    inputs:
+      run_id:
+        description: "The board.yml run whose data cache and Pages artifact to read"
+        type: string
+        required: true
+    secrets:
+      LEDGER_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  actions: read      # the board.yml run's jobs and its Pages artifact
+  pages: write
+  id-token: write
+
+env:
+  # The private repo (assets, blend-train), as in board.yml.
+  LEDGER_REPO: louis-swanepoel1/nfl_fantasy_ledger
+  OWNER_RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
+
+jobs:
+  # Did the board.yml run build the owner's board? A gate stop, a slot already built or a failed build: nothing to do.
+  # Main runs only (pull requests come through workflow_call). No concurrency group here, so a gated run's check
+  # never cancels a running others build.
+  check:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.built.outputs.built }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/others_gate.py
+          sparse-checkout-cone-mode: false
+      - name: Did the owner's build run?
+        id: built
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_run" ]; then echo "built=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 scripts/others_gate.py built --run-id "$OWNER_RUN"
+
+  others:
+    needs: check
+    if: needs.check.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A newer owner run's others replace an older one still running (its owner board is newer).
+    concurrency:
+      group: others-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
+    env:
+      # The others read what the owner's run saved (fits, next week, the blend's fast-build state, the wrap):
+      # the fast path, whatever the owner's build was, so no league-wide number is recomputed from newer data.
+      FAST_BUILD: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Private assets, as in board.yml (scripts/assets.py; reports/private_assets.md).
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Blend switch
+        id: blend
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import sys
+          sys.path.insert(0, "scripts")
+          try:
+              import blend_live
+              on = any(blend_live.load_switch().values())
+          except Exception:
+              on = False
+          print(f"on={'true' if on else 'false'}")
+          EOF
+      # That run's own data cache, exactly (saved at the end of its build job).
+      - name: Restore the owner's run's data cache
+        id: data
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache
+          key: data-${{ env.OWNER_RUN }}
+      - name: Restore the blend's fast-build state (blend on)
+        if: steps.data.outputs.cache-hit == 'true' && steps.blend.outputs.on == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .blend_facts
+          key: blend-facts-${{ env.OWNER_RUN }}
+          restore-keys: blend-facts-
+      - name: Put the fast-build state in the cache folder
+        if: steps.data.outputs.cache-hit == 'true' && steps.blend.outputs.on == 'true'
+        run: |
+          if ls .blend_facts/blend_facts_*.pkl >/dev/null 2>&1; then mv .blend_facts/blend_facts_*.pkl .cache/; fi
+      # The blend exports and line params the owner's run took from the private blend-train branch (same steps).
+      - name: Training branch from the private repo
+        if: steps.data.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: |
+          if [ -z "$LEDGER_TOKEN" ]; then echo "no LEDGER_TOKEN: no blend-train branch this build"; exit 0; fi
+          git -c http.https://github.com/.extraheader= fetch -q --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" +blend-train:refs/private/blend-train 2>/dev/null \
+            || echo "no blend-train branch in the private repo"
+      - name: Blend exports from the training branch (blend on)
+        if: steps.data.outputs.cache-hit == 'true' && steps.blend.outputs.on == 'true'
+        continue-on-error: true
+        run: |
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null; then
+            rm -rf ../blend-train && mkdir -p ../blend-train
+            git archive "$BT" models | tar -x -C ../blend-train
+            python3 scripts/dev/train_weekly.py overlay ../blend-train/models
+          else
+            echo "no blend-train branch yet: data/models as fetched"
+          fi
+      - name: Line-estimate params from the training branch
+        if: steps.data.outputs.cache-hit == 'true'
+        continue-on-error: true
+        run: |
+          mkdir -p ../line-params
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null \
+              && git cat-file -e "$BT:line_estimate/line_estimate_params.json" 2>/dev/null; then
+            git show "$BT:line_estimate/line_estimate_params.json" > ../line-params/line_estimate_params.json
+            python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
+          fi
+      # The 11 other boards, the same budget on every build (league_boards.FULL_BUDGET); exits 0 whatever fails.
+      - name: Build the other teams' boards
+        if: steps.data.outputs.cache-hit == 'true'
+        env:
+          OTHER_TEAMS_BUDGET: "600"
+        run: python scripts/build_board.py --others-only
+      # The site: that run's own Pages artifact (the owner's board as deployed), with the other boards and the
+      # picker's index from this build on top. The owner's files are never replaced.
+      - name: Download the owner's run's site
+        if: steps.data.outputs.cache-hit == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ env.OWNER_RUN }}
+          github-token: ${{ github.token }}
+          path: ../owner-site
+      - name: Assemble site
+        if: steps.data.outputs.cache-hit == 'true'
+        run: |
+          rm -rf _site && mkdir -p _site
+          tar -xf ../owner-site/artifact.tar -C _site
+          cp _site/data/board.json ../owner-board.json
+          owner=$(python3 -c "import json; print(json.load(open('_site/data/teams.json'))['owner_roster_id'])")
+          mkdir -p _site/data/boards
+          for f in data/boards/*.json; do
+            [ -e "$f" ] || continue
+            [ "$(basename "$f" .json)" = "$owner" ] && continue
+            cp "$f" _site/data/boards/
+          done
+          if [ -f data/teams.json ]; then cp data/teams.json _site/data/; fi
+          cmp _site/data/board.json ../owner-board.json
+      # Main only, and only while no newer owner board is coming (scripts/others_gate.py waits out a newer run's gate).
+      - name: May the site be deployed a second time?
+        id: gate
+        if: steps.data.outputs.cache-hit == 'true' && github.event_name == 'workflow_run'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/others_gate.py deploy --run-id "$OWNER_RUN"
+      # The data cache with the new .cache/boards, so the next owner run's Assemble site publishes these boards. The
+      # blend's state and source files stay out of it, as board.yml does.
+      - name: Keep the blend's files out of the data cache
+        if: steps.gate.outputs.deploy == 'true'
+        run: |
+          rm -f .cache/blend_facts_*.pkl
+          rm -rf .cache/pbp_raw .cache/fs_role .cache/fs_scheme .cache/pbp_participation_* .cache/ftn_charting_* \
+                 .cache/ngs_* .cache/qbr_week_level.csv* .cache/all_playcallers.csv*
+      - name: Save data cache
+        if: steps.gate.outputs.deploy == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: data-${{ env.OWNER_RUN }}-others-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.gate.outputs.deploy == 'true'
+        with:
+          path: _site
+
+  deploy-others:
+    needs: others
+    if: ${{ !cancelled() && needs.others.result == 'success' && needs.others.outputs.deploy == 'true' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/others_gate.py
+          sparse-checkout-cone-mode: false
+      # Asked again just before deploying, no waiting: a newer owner build that started since skips this deploy.
+      - name: Still no newer owner board?
+        id: again
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/others_gate.py deploy --run-id "$OWNER_RUN" --wait 0
+      - id: deployment
+        if: steps.again.outputs.deploy == 'true'
+        uses: actions/deploy-pages@v4

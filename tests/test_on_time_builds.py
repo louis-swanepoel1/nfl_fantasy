@@ -230,33 +230,30 @@ class Workflow(unittest.TestCase):
         for ctx, want in cases:
             self.assertEqual(bool(ev(cond, ctx)), want, ctx)
 
-    def _budget_expr(self):
+    def _build_run(self):
         step = next(s for s in self.jobs["build"]["steps"] if s.get("name") == "Build data/board.json")
-        return step["env"]["OTHER_TEAMS_BUDGET"]
+        return step
 
-    def test_the_budget_names_the_same_crons_for_schedule_and_slot(self):
-        line = next(ln for ln in WF.splitlines() if "OTHER_TEAMS_BUDGET:" in ln)
-        self.assertEqual(tuple(re.findall(r"github\.event\.schedule == '([^']+)'", line)), BD.OTHERS_CRONS)
-        self.assertEqual(tuple(re.findall(r"inputs\.slot == '([^']+)'", line)), BD.OTHERS_CRONS)
+    def test_the_build_step_is_the_same_for_schedule_and_slot(self):
+        # Board parity round 2: no budget expression names crons; every build runs the owner's step alone and
+        # others.yml builds every other board after it (one cron list, build_due).
+        step = self._build_run()
+        self.assertEqual(step["run"].strip(), "python scripts/build_board.py --owner-only")
+        self.assertNotIn("OTHER_TEAMS_BUDGET", step.get("env") or {})
+        self.assertFalse(hasattr(BD, "OTHERS_CRONS"))
 
     def test_a_slot_run_builds_like_its_schedule_run(self):
-        budget = self._budget_expr()
         fast = self.jobs["build"]["env"]["FAST_BUILD"]
         gate = self.jobs["gate"]["if"]
         live = self.jobs["live-tests"]["if"]
         after = {"needs.gate.result": "skipped", "needs.build.result": "success"}
         for c in TODAY_REGULAR:
             s, d = schedule_ctx(c, **after), slot_ctx(c, **after)
-            self.assertEqual(ev(budget, s), ev(budget, d), c)
-            self.assertEqual(ev(budget, d), "600" if c in BD.OTHERS_CRONS else "0", c)
             self.assertEqual((ev(fast, s), ev(fast, d)), ("0", "0"), c)
             self.assertEqual((bool(ev(gate, s)), bool(ev(gate, d))), (False, False), c)
             self.assertEqual((bool(ev(live, s)), bool(ev(live, d))), (False, False), c)
-        # the ordinary manual run and the push are unchanged
+        # the ordinary manual run is unchanged
         self.assertTrue(ev(live, slot_ctx("", **after)))
-        self.assertEqual(ev(budget, slot_ctx("", **after)), "0")
-        self.assertEqual(ev(budget, slot_ctx("", **after, **{"inputs.others": True})), "600")
-        self.assertEqual(ev(budget, {"github.event_name": "push", "github.ref": "refs/heads/main"}), "600")
 
     def test_the_regular_prefix_is_still_one_place(self):
         self.assertEqual(BD.regular_prefix(WF), "10 ")

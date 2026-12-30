@@ -35,6 +35,9 @@ import build_due  # noqa: E402
 REPO = "louis-swanepoel1/nfl_fantasy"
 ON_TIME_MIN = 60
 MIN_RUNS = 10
+# The regular builds that also rebuilt the other boards before board parity round 2 (December 2026 history; since
+# then every build does, through .github/workflows/others.yml).
+OTHERS_CRONS_BEFORE_PARITY = ("10 4 * * *", "10 16 * * 3")
 MAX_OK_H = 3.0
 STEP_H = 0.25
 
@@ -101,7 +104,7 @@ def analyse(runs: list[dict], jobs: dict, workflow_text: str) -> list[dict]:
                 continue
             d = (start - fire[0]).total_seconds() / 60
             row.update(kind="regular", cron=fire[1], firing=build_due.iso(fire[0]), d=d, lag=d + D,
-                       on_time=d <= ON_TIME_MIN, others=fire[1] in build_due.OTHERS_CRONS)
+                       on_time=d <= ON_TIME_MIN, others=fire[1] in OTHERS_CRONS_BEFORE_PARITY)
         elif gate.get("conclusion") == "success" and js.get("build", {}).get("conclusion") == "success":
             row.update(kind="gated")
         else:
