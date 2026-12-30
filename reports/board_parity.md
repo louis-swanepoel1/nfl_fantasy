@@ -1055,3 +1055,12 @@ Extra runner minutes: ~2,510 in the busiest month (Oct), not billed (public repo
    snapshot it fails on the three wrap paths for want of the network (CI has it).
 3. `scripts/dev/parity/render.mjs` (round 1's render probe) still reports the old notice's fields, now always empty;
    research only, run by no test.
+
+**Checks (task 3).** Browser (local Playwright): `python3 -m unittest tests.test_page`, Ran 132 tests in 2475 s, OK
+(skipped=2). `scripts/dev/pr_ready.py` (full gate list, no `--only`: the round's last task):
+
+```text
+gate: PASS | numpy: Ran 4805 tests in 551.065s OK (skipped=3) | no numpy: Ran 4805 tests in 566.703s OK (skipped=104)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
