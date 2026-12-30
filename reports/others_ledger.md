@@ -60,7 +60,7 @@ record without `others` (no merge yet) is written exactly as main writes it.
 | (b) league (timestamps aside), derive and weights equal one combined build | pass | `CombinedEquivalent.test_owner_then_others_equals_one_combined_build`; after the owner's next build and the next merge: `test_next_owner_build_keeps_the_others_marks_then_the_next_merge_matches` |
 | (c) players, signals, decisions, owner's derive row, weights and marks unchanged | pass | the same, `test_signals_file_untouched_and_merge_is_idempotent`, `OwnerKeyed.test_owner_rows_in_the_others_doc_are_never_written` |
 | (d) point in time: nothing at or after kickoff written, frozen stays | pass | `PointInTime.test_kicked_off_rows_never_written_and_frozen_stays` |
-| (e) owner's data/board.json bytes, main vs branch | see below | scripts/dev/boards.py build, owner's board alone, same snapshot |
+| (e) owner's data/board.json bytes, main vs branch | pass: board.json, boards/11.json, teams.json, signals.json, ledger_board.json and ledger_wide.json byte-identical (board.json md5 ab46517e...) | scripts/dev/boards.py build --teams 11, FAST_BUILD=1, snapshot of 29 Dec, clock 2026-12-29T18:00Z, origin/main 7618b016 vs this branch |
 
 The others-only file test fails on origin/main 7618b016's build_board.py ("data/ledger_wide_others.json not written").
 No record -> nothing written, warning (`NoRecord`); broken or missing doc -> exit 0 (`NoRecord.test_cli_exits_zero_on_broken_or_missing_doc`);
