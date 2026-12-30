@@ -240,6 +240,13 @@ class SharedPieces(unittest.TestCase):
         self.assertNotIn("by_roster", own)
         other = W.for_roster(w, 2, 1)
         self.assertEqual((other["lineup"], other["players"], other["accuracy"]), ({"result": "lost"}, [2], {"WR": 1}))
+        # The owner's goes through for_roster too (board parity row 10): no other team's part, his guard notes kept.
+        w["scorecard"] = {"warnings": [{"message": "Guard: switch it off?", "guard": "x"}, {"message": "other"}]}
+        own = W.for_roster(w, 1, 1)
+        self.assertNotIn("by_roster", own)
+        self.assertEqual(len(own["scorecard"]["warnings"]), 2)
+        self.assertEqual(W.for_roster(w, 2, 1)["scorecard"]["warnings"], [{"message": "other"}])
+        self.assertIn("by_roster", w, "the league's wrap itself is untouched")
         none = W.for_roster(w, 3, 1)   # missing from an older cache: the league part only
         self.assertEqual((none["lineup"], none["players"], none["scenarios"]), (None, [], []))
         self.assertIsNone(W.for_roster(None, 2, 1))
@@ -309,3 +316,157 @@ class Parity(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def key_tree(v, depth: int = 4):
+    """A board's shape: dict keys to `depth`, lists merged over their dict elements, every scalar one leaf."""
+    if depth == 0:
+        return "."
+    if isinstance(v, dict):
+        return {k: key_tree(x, depth - 1) for k, x in v.items()}
+    if isinstance(v, list):
+        merged = {}
+        for x in v:
+            t = key_tree(x, depth - 1)
+            if isinstance(t, dict):
+                merged.update({k: merged.get(k) if merged.get(k) not in (None, ".") else t[k] for k in t})
+        return ["list", merged] if merged else ["list"]
+    return "."
+
+
+def tree_diff(a, b, path=""):
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for k in sorted(set(a) | set(b), key=str):
+            if k not in a or k not in b:
+                out.append(f"{path}.{k}")
+            else:
+                out += tree_diff(a[k], b[k], f"{path}.{k}")
+        return out
+    if isinstance(a, list) and isinstance(b, list):
+        return tree_diff(a[1] if len(a) > 1 else {}, b[1] if len(b) > 1 else {}, path + "[]")
+    return [] if a == b else [path]
+
+
+class SameFields(unittest.TestCase):
+    """Board parity round 2, task 2 (reports/board_parity.md 3.2 tests 10, 12, 13; owner, 29 Dec 2026: "Other teams'
+    boars should look the same as mine. Work it as a template"; the parity set's two owner-only items: season-guard
+    lines and a config.json trade watch list). One build of the fixture league through build_board.main."""
+    SHARED_CTX = "Shared: raised while building the league's Ctx."
+    SHARED_LAZY = "Shared: later-week lines use today's estimate."
+    ROSTER_ONLY = "Roster only: the owner's roster note."
+    GUARD = "Season guard: a change ran below z -2. Switch it off?"
+    SAME_ROSTER = False
+
+    @classmethod
+    def setUpClass(cls):
+        import build_board as BB
+        import season_guard
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = Path(cls.tmp.name)
+        out = d / "board.json"
+        wrap = {"season": 2026, "week": 12, "lineup": {"result": "won"}, "players": [{"name": "A"}],
+                "scenarios": ["owner's"], "accuracy": {"WR": {"n": 1}},
+                "scorecard": {"warnings": [{"message": cls.GUARD, "guard": "g1"}]},
+                "by_roster": {"2": {"lineup": {"result": "lost"}, "players": [{"name": "B"}], "scenarios": ["rival's"]}}}
+
+        def gather(**kw):
+            inp = fixtures.league_inputs()
+            if cls.SAME_ROSTER:      # the same roster state on both boards: roster 2 holds the owner's players
+                r1 = next(r for r in inp.rosters if r["roster_id"] == OWNER)
+                r2 = next(r for r in inp.rosters if r["roster_id"] == 2)
+                r2.update(players=list(r1.get("players") or []), starters=list(r1.get("starters") or []),
+                          reserve=list(r1.get("reserve") or []))
+            inp.wrap = json.loads(json.dumps(wrap))
+            return inp
+        real_init, real_build = Ctx.__init__, BB.board_with_clock
+
+        def init(self, inp, *a, **k):
+            real_init(self, inp, *a, **k)
+            inp.warnings.append(cls.SHARED_CTX)
+
+        def build(inp, ctx):
+            w = ctx.inp.warnings              # like line_estimate: the shared Ctx's inputs, once (deduped)
+            if cls.SHARED_LAZY not in w:
+                w.append(cls.SHARED_LAZY)
+            if inp.roster_id == OWNER:
+                inp.warnings.append(cls.ROSTER_ONLY)
+            return real_build(inp, ctx)
+        with mock.patch.object(BB, "gather", gather), mock.patch.object(LB, "STORE", d / "store"), \
+                mock.patch.object(Ctx, "__init__", init), mock.patch.object(BB, "board_with_clock", build), \
+                mock.patch.object(season_guard, "owner_warnings", lambda *a, **k: [cls.GUARD]), \
+                mock.patch.object(sys, "argv", ["build_board.py", "--out", str(out), "--others-budget", "60"]), \
+                mock.patch("builtins.print"):
+            BB.main()
+        cls.owner = json.loads(out.read_text())
+        cls.other = json.loads((d / "boards" / "2.json").read_text())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_owner_board_carries_no_other_teams_wrap(self):
+        self.assertNotIn("by_roster", json.dumps(self.owner.get("wrap")))
+        self.assertEqual(self.owner["wrap"]["scenarios"], ["owner's"])
+        self.assertEqual(self.other["wrap"]["scenarios"], ["rival's"])
+
+    def test_shared_work_warnings_reach_every_board(self):
+        for b in (self.owner, self.other):
+            self.assertIn(self.SHARED_CTX, b["warnings"])
+            self.assertIn(self.SHARED_LAZY, b["warnings"])
+        self.assertIn(self.ROSTER_ONLY, self.owner["warnings"])
+        self.assertNotIn(self.ROSTER_ONLY, self.other["warnings"])
+
+    def test_season_guard_line_stays_on_the_owners_board(self):
+        self.assertIn(self.GUARD, self.owner["warnings"])
+        self.assertNotIn(self.GUARD, self.other["warnings"])
+        notes = lambda b: [w.get("message") for w in (b["wrap"].get("scorecard") or {}).get("warnings") or []]
+        self.assertEqual((notes(self.owner), notes(self.other)), ([self.GUARD], []))
+
+
+class SameFieldsSameRoster(SameFields):
+    SAME_ROSTER = True
+
+    def test_same_sections_and_fields_on_every_board(self):
+        """3.2 test 13: the key tree to depth 4 is the owner's for the same roster state; the parity set's two
+        owner-only items (season-guard lines, a config.json trade watch list) are values, not keys."""
+        a, b = key_tree(self.owner), key_tree(self.other)
+        self.assertEqual(tree_diff(a, b), [])
+
+
+class WatchList(unittest.TestCase):
+    def test_trade_watch_list_is_the_owners_only(self):
+        """Parity point 2 (owner, 29 Dec 2026, "All four as recommended"): config.json's trade_targets only on the
+        board of config.json's roster_id."""
+        import trades
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "config.json").write_text(json.dumps({"roster_id": 11, "trade_targets": ["Some One"]}))
+            self.assertEqual(trades.watch_targets(11, root=Path(d)), ["Some One"])
+            self.assertEqual(trades.watch_targets(2, root=Path(d)), list(trades.DEFAULT_TARGETS))
+            self.assertEqual(trades.watch_targets(None, root=Path(d)), list(trades.DEFAULT_TARGETS))
+
+
+class FastWrap(unittest.TestCase):
+    def test_every_board_gets_its_wrap_review_on_fast_builds(self):
+        """Row 24 (reports/board_parity.md 7.1): on the fast path a cached wrap without every team's part gets it
+        added (without the experiments), so each other board has its own lineup, players and scenarios."""
+        import types
+        cached = {"version": W.WRAP_VERSION, "week": 12, "lineup": {"result": "won"}, "players": [1],
+                  "scenarios": ["x"], "experiments": ["slow"]}
+        part = {"2": {"lineup": {"result": "lost"}, "players": [2], "scenarios": ["y"]}}
+        calls = []
+        real = W._build
+        with tempfile.TemporaryDirectory() as d:
+            f = types.SimpleNamespace(cache_dir=Path(d))
+            (Path(d) / "wrap_2026_12.json").write_text(json.dumps(cached))
+
+            def inner(*a, **k):
+                calls.append(k)
+                return {"by_roster": part}
+            with mock.patch.object(W, "_build", inner):
+                out = real(None, f, "L", OWNER, {}, {}, 2026, 12, any_age=True, all_rosters=[1, 2])
+            again = json.loads((Path(d) / "wrap_2026_12.json").read_text())
+        self.assertEqual(W.for_roster(out, 2, OWNER)["players"], [2])
+        self.assertEqual(out["experiments"], ["slow"])
+        self.assertEqual([(k.get("run_experiments"), k.get("use_cache")) for k in calls], [(False, False)])
+        self.assertEqual(again.get("by_roster"), part, "kept, so the next fast build reads it")
