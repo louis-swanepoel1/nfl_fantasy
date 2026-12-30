@@ -1064,3 +1064,47 @@ gate: PASS | numpy: Ran 4805 tests in 551.065s OK (skipped=3) | no numpy: Ran 48
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## 8. Project manager's review (round 2, 30 Dec 2026)
+
+This PM step and round 2's PM plan ran on Opus, because the Fable call failed (owner, 26 Dec 2026: "Carry on on
+Opus (Recommended)"). Owner decisions used: the 29 Dec brief (same look, same schedule; two publishes; all four parity
+points; not yet a line in `reports/owner_decisions.jsonl`, whose worktree and `origin/main` copies are identical),
+26 Dec "Do all three", 24 Dec seasons equal (not exercised: no model arm).
+
+**Primary `two_publishes`: not scored yet, so no verdict (inconclusive).** It has no model arm and no refit (1 seed),
+so `protocol.verdict` has no MAE arm to judge: miss size (MAE) and pick-right on close pairs are unchanged by
+construction, checked as byte-identical boards. Task 1: the owner's `board.json` from `--owner-only` and all 11 of 11
+other boards from `--others-only` matched a plain build byte for byte. Task 2 matched 12 of 12 before and after.
+Task 3: the owner's board matched at both clocks, and the other 11 differ only as intended. Conditions (3)-(6) are met
+offline (7.3). Conditions (1) (owner's start to upload at most today's p90, `pages-<ref>` hold at most +60 s) and (2)
+(B at most 10 min median) are measured only on the PR's own CI run (`scripts/dev/parity/deploy_lag.py`). This branch
+has no PR or CI run yet, so the registry holds no primary result. The diagnostics `separate_workflow`,
+`same_workflow_job` and `one_deploy` are recorded as diagnostics (7.1).
+
+**Fresh checker's gaps and how they were answered.**
+
+1. *The second publish was skipped whenever any board.yml job failed.* **Closed.** `others.yml`'s `check` job
+   filtered on `workflow_run.conclusion == 'success'`. A run ends 'failure' when `numpy-tests` fails on a push, or
+   when the fail-open `slot` job fails on a schedule run, even though the owner's board still deploys. That filter is
+   removed. `others_gate.py built` already reads the build job, and the deploy gate reads the deploy job. New test
+   `tests.test_ci_gate.BoardParity.test_a_failed_side_job_never_skips_the_others` failed before the fix and passes
+   after it. *Related, still open (to measure under condition 2):* `workflow_run` fires only when the whole run ends.
+   So B on a push includes any part of `numpy-tests` (parallel to build, timeout 20 min) that outlasts build plus
+   deploy, and B on a manual dispatch includes `live-tests` (after build, timeout 30 min). The 6.5 min estimate
+   counts build plus deploy only. If the PR's CI run puts B over 10 min on those classes, start others.yml from a job
+   after `deploy` (`workflow_dispatch` with the run id) instead of `workflow_run`.
+2. *Conditions (1) and (2) are not measured.* **Open.** This step can't push or open a PR. The chief of staff opens
+   the PR and runs `deploy_lag.py` on its run: owner's start to upload and hold against round 1's p90, B per class
+   (push and manual counted apart, see 1), and row 24's one-off wrap rebuild time under `WRAP_MAX` 300 s. The
+   primary's result line goes into the registry then.
+3. *The private ledger records fewer free agents.* **Open (a decision).** On `origin/main`, the 04:10 build,
+   Wednesday's 16:10 build and every push to main added the other boards' free agents to `data/ledger_wide.json`
+   before the ledger step. With `--owner-only`, the ledger step runs before the other boards exist, so their free
+   agents (other teams' waiver rows) are frozen on no build. All rostered players and the owner's free agents are
+   still recorded. Restoring this means a ledger write from `others.yml`, and the brief forbids touching the private
+   ledger steps. Raised for the chief of staff and owner below.
+
+**Checks (PM).** Changed: `.github/workflows/others.yml` (the `check` job's condition and its comment),
+`tests/test_ci_gate.py` (one test). Nothing under `data/`, the model code, switches, `scripts/assets.py` or the
+ledger steps.

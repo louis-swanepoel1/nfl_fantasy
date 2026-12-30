@@ -37,10 +37,12 @@ env:
 
 jobs:
   # Did the board.yml run build the owner's board? A gate stop, a slot already built or a failed build: nothing to do.
-  # Main runs only (pull requests come through workflow_call). No concurrency group here, so a gated run's check
-  # never cancels a running others build.
+  # Never filtered on the run's conclusion: a run ends 'failure' when numpy-tests (pushes) or a fail-open slot job
+  # (schedule) fails while the owner's board still deployed; others_gate.py reads the build job itself, and the
+  # deploy gate the deploy job. Main runs only (pull requests come through workflow_call). No concurrency group
+  # here, so a gated run's check never cancels a running others build.
   check:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     outputs:
       built: ${{ steps.built.outputs.built }}

@@ -1079,6 +1079,14 @@ class BoardParity(unittest.TestCase):
         self.assertIn("needs: build", m.group(1))
         self.assertIn("github.event_name == 'pull_request'", m.group(1))
 
+    def test_a_failed_side_job_never_skips_the_others(self):
+        # A board.yml run can end 'failure' while the owner's board deployed (numpy-tests on a push, a fail-open slot
+        # job on a schedule run). The others still build: the check job never filters on the run's conclusion, it
+        # asks others_gate.py whether the build job succeeded (and the deploy gate whether the deploy did).
+        check = re.search(r"\n  check:\n((?:    .*\n|\n)+)", self.others).group(1)
+        self.assertNotIn("workflow_run.conclusion", check)
+        self.assertIn("others_gate.py built", check)
+
     def test_owner_is_deployed_before_the_others_are_built(self):
         # board.yml: one build step for the owner, then the deploy job, unchanged (needs: build only).
         self.assertNotIn("--others-only", self.board)
