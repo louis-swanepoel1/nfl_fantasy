@@ -7,6 +7,15 @@ Compares the owner's published board with every other team's published board:
 Writes audit.json and audit.md to --out (default: <data dir>/../audit) and prints the Markdown.
 Exits 0 when the comparison ran (differences are the result, not a failure); 2 on unreadable input.
 
+--strict (board parity round 2, test 17; owner, 29 Dec 2026: "Same look, same schedule") also exits 1 when any
+path differs by ownership: present, filled or typed one way on the owner's board and the other way on every
+other board (a key one board has and another lacks follows that roster, not who owns it), unless it is a
+roster-state key (ROSTER_STATE) or named with --allow. It also fails on a teams.json row "skipped:" or
+"queued:" (the schedule, never a failure), a missing board, wrap.prev.by_roster on the owner's board, a warning
+on every other board but not his, or one only he has that is not the season guard's (OWNER_ONLY_WARNING: the
+parity set's owner-only lines). A failed team ("failed:", "timed out:") keeps its last good board: listed,
+not a fault.
+
 What it separates:
 - SHAPE differences: a key, field, section or card kind present on one side and absent (or of another
   type) on the other. These are what "same look" is about.
@@ -17,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -24,6 +34,12 @@ from pathlib import Path
 
 SAST = timezone(timedelta(hours=2))
 KIND_KEYS = ("kind", "type", "action", "state")   # short fields that name a card kind (labels and verdicts hold names)
+# Optional keys that follow a roster's state (reports/board_parity.md 7.2: a late swap, a QB change touching his
+# team, a held or demoted waiver row, an absence's priced weeks, a week suggestion): one team can be the only one.
+ROSTER_STATE = ("late_swap", "qb_changes", "waivers.held", "waivers.returns_demoted", "players[].ros",
+                "suggestions.week")
+# The parity set's owner-only lines (point 1): the season guard's page lines (scripts/season_guard.py page_line).
+OWNER_ONLY_WARNING = re.compile(r"see the Wrap\.$|off on the owner's word")
 
 
 def load(path: Path):
@@ -183,11 +199,48 @@ def compare(owner: dict, other: dict, depth: int) -> dict:
             "null_on_owner": null_owner, "type_differs": typ}
 
 
+def under(path: str, prefixes) -> bool:
+    return any(path == x or path.startswith(x + ".") or path.startswith(x + "[") or path.startswith(x + "{") for x in prefixes)
+
+
+def strict_faults(res: dict, owner: dict, rows: dict, n: int, allow=()) -> list:
+    """Every way the set differs by ownership (see --strict in the module notes); [] means it passes."""
+    faults = []
+    keep = tuple(ROSTER_STATE) + tuple(allow)
+    if n:
+        for kind, items in res["shape"].items():
+            for r in items:
+                if r["boards"] == n and not under(r["path"].split(":")[0], keep):
+                    faults.append(f"ownership path ({kind}, all {n} other boards): {r['path']}")
+    for rid, r in sorted(rows.items()):
+        if rid == res["owner_roster_id"]:
+            continue
+        reason = str(r.get("reason") or "")
+        if reason.startswith(("skipped", "queued")):
+            faults.append(f"teams.json roster {rid}: {reason} (the schedule, not a failure)")
+        if r.get("board") is False:
+            faults.append(f"teams.json roster {rid}: no board")
+    for u in res["unreadable"]:
+        faults.append(f"board unreadable: {u}")
+    if res["owner_wrap_prev_by_roster"]["teams"]:
+        faults.append(f"owner's board carries wrap.prev.by_roster ({res['owner_wrap_prev_by_roster']['teams']} teams)")
+    w = res["warnings"]
+    for line in w["owner_only"]:
+        if not OWNER_ONLY_WARNING.search(line):
+            faults.append(f"warning on the owner's board only: {line}")
+    for line, c in w["others_only"].items():
+        if c == n:
+            faults.append(f"warning on every other board, not the owner's: {line}")
+    return faults
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("data", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--depth", type=int, default=4, help="key-tree depth (default 4: sections, their lists, row fields)")
+    ap.add_argument("--strict", action="store_true", help="exit 1 when any path differs by ownership (module notes)")
+    ap.add_argument("--allow", default="", help="more paths to leave out of --strict, comma-separated (say why in the report)")
     a = ap.parse_args(argv)
     try:
         owner = load(a.data / "board.json")
@@ -350,12 +403,18 @@ def main(argv=None) -> int:
            f"- Owner's board carries every team's wrap part (`wrap.prev.by_roster`): {res['owner_wrap_prev_by_roster']}.",
            f"- Same as the owner's: goals {goals_same}, sources {src_same}, model {model_same}, accuracy {acc_same}, week {week_same} (of {n}).",
            "- Strings holding the word 'owner': " + ("; ".join(f"\"{x['text'][:120]}\" ({x['boards']})" for x in res["strings_with_word_owner"][:8]) or "none")]
+    faults = strict_faults(res, owner, rows, n, [x for x in a.allow.split(",") if x]) if a.strict else None
+    if faults is not None:
+        res["strict"] = {"pass": not faults, "faults": faults, "roster_state": list(ROSTER_STATE),
+                         "allowed": [x for x in a.allow.split(",") if x]}
+        md += ["", "## Strict parity", "", f"strict: {'PASS' if not faults else 'FAIL'} ({len(faults)} faults)"]
+        md += [f"- {f}" for f in faults]
     out = a.out or (a.data.parent / "audit")
     out.mkdir(parents=True, exist_ok=True)
     (out / "audit.json").write_text(json.dumps(res, indent=1, default=str))
     (out / "audit.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
-    return 0
+    return 1 if faults else 0
 
 
 if __name__ == "__main__":

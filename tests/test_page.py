@@ -3580,8 +3580,8 @@ class Page(unittest.TestCase):
                   ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
                   ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
                   ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
-                      "  }   // the build's own status is the first line of How this works",
-                      '  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`);\n  //'))]
+                      "  // the build's own status is the first line of How this works",
+                      '  { const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000; if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`); }\n  //'))]
         for name, b, want, page in breaks:
             with self.subTest(name):
                 out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
