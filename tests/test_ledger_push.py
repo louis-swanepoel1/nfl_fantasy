@@ -299,7 +299,7 @@ class PushRetry(unittest.TestCase):
 TOKEN_STEPS = {
     "board.yml": {("gate", "gate"), ("build", "Fetch private assets"), ("build", "Training branch from the private repo"),
                   ("build", "Check out the prediction ledger"), ("build", "Record predictions in the ledger"),
-                  ("live-tests", "Fetch private assets"), ("numpy-tests", "Fetch private assets"),
+                  ("live-tests", "Fetch private assets"), ("numpy-tests", "Fetch private assets"), ("smoke-breaks", "Fetch private assets"),
                   ("others", "secrets")},
     "others.yml": {("others", "Fetch private assets"), ("others", "Training branch from the private repo"),
                    ("others", "Check out the prediction ledger"), ("others", "Record the other teams' rows in the ledger")},
