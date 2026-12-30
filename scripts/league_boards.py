@@ -47,6 +47,9 @@ from sources import CACHE, iso  # noqa: E402
 # search as the owner's adds at most 11 x 17 = 187 s, so 134 + 187 = 321 s at p90, with ~1.9x headroom.
 FULL_BUDGET = 600.0
 PER_TEAM_MAX = 180.0    # one team's board may not take longer than this
+# Every team's wrap part (wrap_fn): on a cache without it, the wrap's matchups, lineups and reviews are rebuilt once
+# (no experiments; board parity row 24, 30 Dec 2026), so it may take longer than one board. Kept in the cache after.
+WRAP_MAX = 300.0
 OTHER_TRADE_BUDGET = trade_tools.TIME_BUDGET   # the same trade search as the owner's (owner, 29 Dec 2026, parity point 4)
 QUEUED = "queued: built after the owner's board"   # --owner-only's teams.json rows until the second publish
 STORE = CACHE / "boards"   # last good board per roster (the Actions cache keeps .cache between runs)
@@ -184,7 +187,7 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
         return status
     league_wrap = None
     if seconds > 0 and others and inp.wrap_fn is not None:
-        old = _alarm(min(per_team, seconds))
+        old = _alarm(min(max(per_team, WRAP_MAX), seconds))
         try:
             league_wrap = inp.wrap_fn()
         except (Exception, _Timeout) as e:  # noqa: BLE001  (others then get the league part of the wrap)

@@ -891,3 +891,58 @@ minutes are counted by the new test instead.
 5. CI measures still to take on the PR's own run: the others job's seconds, B, start to upload and hold
    (`deploy_lag.py` on `gh api .../runs/<id>/jobs`), and that the `github-pages` environment accepts a
    `workflow_run` deploy from main.
+
+### 7.2 Task 2: the same fields on every board (r2-t2-fields)
+
+**No number changes (miss size and pick-right unchanged by construction).** One cache snapshot (`deliveryon/snap`,
+taken from the `nextw` worktree's `.cache` on 29 Dec), clock frozen at 2026-12-29T18:00Z (the snapshot's
+nflverse schedule is fresh only to 18:42Z), network blocked, `FAST_BUILD=1`, `scripts/dev/boards.py build`
+(a plain build: owner, then the others in the same process; label: local). Before = the branch head before task 2
+(`bd236a4c`), after = this task's code. Result:
+
+- The owner's `board.json` is **byte-identical** (548,792 bytes both). On this snapshot the owner's wrap carried
+  no `by_roster` (the fast path's cached wrap was written without it), so 0 bytes were saved here; on a board whose
+  wrap cache has every team's part, `wrap.prev.by_roster` (106,837 bytes compact in the round 1 audit) now leaves
+  it. No shared warning fired on this build, so none was added.
+- All **11 of 11** other boards are **byte-identical** before and after (0 changed paths).
+- No model file, switch, fit or `config.json` value was touched; no refit; deterministic, 1 seed;
+  `protocol.verdict` does not apply (no model arm). Nothing recorded in the registry (no diagnostic is this task's).
+
+**Key tree of the 12 boards (depth 4, local).** Every difference between the owner's and another board is an
+optional key that follows roster state (`late_swap`, `qb_changes`, `waivers.held`, `waivers.returns_demoted`,
+`players[].ros.*` of an absence, `suggestions.week`), plus `wrap.lineup` and `wrap.players` missing on the others:
+on this offline snapshot every team's wrap part cannot be built ("wrap for other teams unavailable: network
+blocked: Sleeper stat lines, Week 16"); in CI it has the network. The fixture test
+`test_same_sections_and_fields_on_every_board` (same roster state, one `build_board.main`) finds no difference but
+the two owner-only items.
+
+**What changed.**
+
+| Row | Change | Where |
+|---|---|---|
+| 6 | Every roster's pre-kickoff win chance: the private ledger's `matchups.last.league_games` (read through `LEDGER_DIR` only, published before the first kickoff), else a per-week store `pregame_matchups/pregame_<season>_<week>.json` beside `.cache/boards`, written by a build before the week's first lock from its board's one simulation and never after; `team_inputs` hands each team its own; the live state keeps it for every team (no `inp.primary` gate). The owner keeps the ledger's `decisions.matchup` first. | `wrap_live.pregame_from_ledger`, `keep_pregame`, `read_pregame`; `build_board.live_wrap_inputs`, `main`; `league_boards.team_inputs`, `pregame_dir` |
+| 10 | The owner's wrap goes through `wrap.for_roster` before his board is built (his guard notes kept); the league's wrap is restored for the others. A frozen block kept before today with `by_roster` in its `prev` is stripped when read. | `build_board.main`, `wrap_for`; `wrap_live.attach` |
+| 12 | "Week N's final scores unavailable" goes on the board of the team it concerns (no `primary` gate). | `wrap_live.refresh_frozen` |
+| 13 | Warnings raised while building the shared `Ctx` join `base_warnings` (counted after the season guard's line); warnings the shared `Ctx`'s inputs are told during a team's build (e.g. `line_estimate`'s later-week lines, deduped against that list) are collected on a fresh list for that build and added to that team's board. Roster-only lines stay with their roster; the season guard stays the owner's (parity point 1). `--others-only` does the same. | `build_board.main`, `others_only`; `league_boards.build_others` |
+| 15 | `config.json` `trade_targets` only on the board of `config.json`'s `roster_id` (parity point 2). | `trades.watch_targets`, `trades_block` |
+| 24 | On the fast path a cached wrap without every team's part gets it added once (no experiments) and kept, so each other board has its own lineup, players and scenarios on every build type. `wrap_fn` gets `WRAP_MAX` 300 s (one board keeps 180 s). | `wrap._build`; `league_boards.WRAP_MAX` |
+
+**Tests (written first, seen failing in `5a40484e`: 8 failures and 1 error; passing in `392d99eb`).** 9
+`test_wrap_live.EveryTeam.test_every_team_keeps_its_pre_kickoff_win_chance`; 10
+`test_league_boards.SameFields.test_owner_board_carries_no_other_teams_wrap`; 11
+`test_wrap_live.FinalWhistle.test_frozen_scores_warning_reaches_every_team`; 12
+`SameFields.test_shared_work_warnings_reach_every_board`; 13
+`SameFieldsSameRoster.test_same_sections_and_fields_on_every_board`; `WatchList.test_trade_watch_list_is_the_owners_only`;
+`FastWrap.test_every_board_gets_its_wrap_review_on_fast_builds` (row 24);
+`SameFields.test_season_guard_line_stays_on_the_owners_board` passed before the change too (it guards today's
+owner-only rule, so it could not fail first). Changed: `test_wrap_for_roster` (extended to the owner),
+`test_season_guard_tell`'s two source-reading tests (follow the new structure, still assert owner-only).
+
+**Open points.**
+
+1. Row 24's one-off rebuild of every team's wrap part could not be timed offline (it needs Sleeper's stat lines);
+   it runs in the others' step only, once per wrap cache, inside `WRAP_MAX` 300 s. Measure it on the PR's CI run;
+   if it ever passes 300 s, the others get the league part only and the next run tries again.
+2. In the two-publish split, the per-roster store is written by the owner's step and read by the others' step from
+   that run's data cache; the ledger is the first source wherever `LEDGER_DIR` is set.
+3. `team_usage`'s warning is raised only in the owner's step, so `--others-only` boards do not carry it.
