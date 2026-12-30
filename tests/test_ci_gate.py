@@ -1029,5 +1029,114 @@ class FinalFollowUp(unittest.TestCase):
         print("\n" + "\n".join(lines))
 
 
+OTHERS_WF = ROOT / ".github" / "workflows" / "others.yml"
+# Board parity round 2 (test 8): builds a month that reach the build step besides the regular crons, from round 1's
+# saved runs (scripts/dev/parity/minutes.py: fast builds est. at most 36.3 a month; 118 pushes to main in 29 days).
+PARITY_GATED_BUILDS = 37
+PARITY_PUSHES = 127
+
+
+def others_minutes_a_month() -> dict[str, int]:
+    """Runner minutes the others workflow adds a month: one run per build that reaches the build step
+    (every regular cron, the gated builds, pushes to main), at OTHERS_RUN_MIN minutes each (billed rounding)."""
+    sys.path.insert(0, str(ROOT / "scripts" / "dev" / "parity"))
+    import deploy_lag
+    regular = [c for c, _ in WF_ROWS() if c.startswith("10 ")]
+    out = {}
+    for name, (y, m) in zip(("Sep", "Oct", "Nov", "Dec", "Jan"), ((2026, 9), (2026, 10), (2026, 11), (2026, 12), (2027, 1))):
+        t0 = datetime(y, m, 1, tzinfo=UTC)
+        t1 = datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=UTC)
+        builds = sum(len(firings(c, t0, t1)) for c in regular) + PARITY_GATED_BUILDS + PARITY_PUSHES
+        out[name] = builds * deploy_lag.OTHERS_RUN_MIN
+    return out
+
+
+class BoardParity(unittest.TestCase):
+    """Board parity round 2 (reports/board_parity.md 3.2 tests 1, 6, 8 and the second deploy's guard; owner,
+    29 Dec 2026: "Same look, same schedule (Recommended)", "Two publishes (Recommended)")."""
+
+    def setUp(self):
+        self.board = WORKFLOW.read_text()
+        self.assertTrue(OTHERS_WF.exists(), "no others workflow")
+        self.others = OTHERS_WF.read_text()
+
+    def test_every_build_builds_every_board(self):
+        # Every board.yml run that ends (any trigger) starts the others workflow; it builds whenever the owner's
+        # board was built, with an unconditional budget: no cron, slot or input decides it.
+        self.assertRegex(self.others, r"workflow_run:\n\s+workflows: \[\"Build board and deploy Pages\"\]\n\s+types: \[completed\]")
+        self.assertNotRegex(self.others, r"workflow_run:[^\n]*\n(\s+.*\n)*?\s+branches:")
+        line = next(ln for ln in self.others.splitlines() if "OTHER_TEAMS_BUDGET:" in ln)
+        self.assertRegex(line, r'OTHER_TEAMS_BUDGET: "\d+"$')
+        self.assertIn("scripts/build_board.py --others-only", self.others)
+        # The owner's step no longer has a budget expression: it builds the owner's board only, on the shared path.
+        self.assertNotIn("OTHER_TEAMS_BUDGET", self.board)
+        self.assertIn("python scripts/build_board.py --owner-only", self.board)
+        # Pull requests run it too (no deploy), so CI measures it.
+        m = re.search(r"\n  others:\n((?:    .*\n|\n)+)", self.board)
+        self.assertIsNotNone(m, "board.yml's pull-request others job")
+        self.assertIn("uses: ./.github/workflows/others.yml", m.group(1))
+        self.assertIn("needs: build", m.group(1))
+        self.assertIn("github.event_name == 'pull_request'", m.group(1))
+
+    def test_owner_is_deployed_before_the_others_are_built(self):
+        # board.yml: one build step for the owner, then the deploy job, unchanged (needs: build only).
+        self.assertNotIn("--others-only", self.board)
+        dep = re.search(r"\n  deploy:\n((?:    .*\n|\n)+)", self.board).group(1)
+        self.assertIn("needs: build\n", dep)
+        self.assertIn("actions/deploy-pages@v4", dep)
+        # others.yml starts only after a board.yml run completed (its deploy done), builds, then deploys a second time.
+        self.assertIn("types: [completed]", self.others)
+        i_build = self.others.index("scripts/build_board.py --others-only")
+        i_deploy = self.others.index("actions/deploy-pages@v4")
+        self.assertLess(i_build, i_deploy)
+        self.assertIn("scripts/others_gate.py", self.others[i_build:i_deploy])
+
+    def test_minutes_count_the_other_boards_on_every_build(self):
+        total = others_minutes_a_month()
+        worst = max(total.values())
+        m = re.search(r"Other teams' boards \(others\.yml\)[^\n]*?~([\d,]+) runner minutes", self.board)
+        self.assertIsNotNone(m, "board.yml's header note on the others' minutes")
+        self.assertEqual(int(m.group(1).replace(",", "")), worst, total)
+
+    def test_second_deploy_never_replaces_a_newer_owner_board(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import others_gate as OG
+
+        def run(n, status="completed", conclusion="success"):
+            return {"id": 1000 + n, "run_number": n, "status": status, "conclusion": conclusion,
+                    "head_branch": "main", "event": "schedule"}
+
+        def job(name, status="completed", conclusion="success"):
+            return {"name": name, "status": status, "conclusion": conclusion}
+        mine_ok = [job("gate", conclusion="skipped"), job("build"), job("deploy")]
+        cases = [
+            ("no newer run", [run(5)], {1005: mine_ok}, "deploy"),
+            ("owner's deploy failed", [run(5)], {1005: [job("build"), job("deploy", conclusion="failure")]}, "skip"),
+            ("newer build running", [run(5), run(6, "in_progress", None)],
+             {1005: mine_ok, 1006: [job("build", "in_progress", None)]}, "skip"),
+            ("newer owner deployed", [run(5), run(6)], {1005: mine_ok, 1006: [job("build"), job("deploy")]}, "skip"),
+            ("newer run stopped in the gate", [run(5), run(6)],
+             {1005: mine_ok, 1006: [job("gate"), job("build", conclusion="skipped"), job("deploy", conclusion="skipped")]},
+             "deploy"),
+            ("newer run still in its gate", [run(5), run(6, "in_progress", None)],
+             {1005: mine_ok, 1006: [job("gate", "in_progress", None), job("build", "queued", None)]}, "wait"),
+            ("newer run queued, no jobs yet", [run(5), run(6, "queued", None)], {1005: mine_ok, 1006: []}, "wait"),
+            ("older run running", [run(4, "in_progress", None), run(5)],
+             {1004: [job("build", "in_progress", None)], 1005: mine_ok}, "deploy"),
+            ("newer pull request", [run(5), dict(run(6, "in_progress", None), head_branch="x", event="pull_request")],
+             {1005: mine_ok, 1006: [job("build", "in_progress", None)]}, "deploy"),
+        ]
+        for why, runs, jobs, want in cases:
+            got, said = OG.decide(1005, runs, lambda rid: jobs.get(rid, []))
+            self.assertEqual(got, want, f"{why}: {said}")
+        # Any API failure: no second deploy (the next build's others publish).
+        def broken(rid):
+            raise OSError("api down")
+        self.assertEqual(OG.decide(1005, [run(5), run(6)], broken)[0], "skip")
+        # The workflow deploys only on the guard's word.
+        dep = self.others[self.others.index("actions/deploy-pages@v4") - 400:self.others.index("actions/deploy-pages@v4")]
+        self.assertIn("deploy == 'true'", dep)
+
+
 if __name__ == "__main__":
     unittest.main()

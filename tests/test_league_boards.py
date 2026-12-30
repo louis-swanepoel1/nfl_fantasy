@@ -244,5 +244,67 @@ class SharedPieces(unittest.TestCase):
         self.assertIsNone(W.for_roster(None, 2, 1))
 
 
+class Parity(unittest.TestCase):
+    """Board parity round 2 (reports/board_parity.md 3.2, tests 2-4 and 7; owner, 29 Dec 2026: "Same look, same
+    schedule (Recommended)", "Two publishes (Recommended)"): every board on every build, the same trade search."""
+
+    def test_fast_build_builds_the_others(self):
+        with mock.patch.dict(os.environ, {"OTHER_TEAMS_BUDGET": ""}):
+            fast, full = LB.budget(fast=True), LB.budget(fast=False)
+        self.assertGreater(full, 0)
+        self.assertEqual(fast, full)
+
+    def test_a_skipped_team_is_a_fault_not_the_schedule(self):
+        """A default build (no replay, no --others-budget 0), fast or full, leaves no row stale or 'skipped:'."""
+        for fast in ("1", "0"):
+            with mock.patch.dict(os.environ, {"FAST_BUILD": fast, "OTHER_TEAMS_BUDGET": ""}), \
+                    tempfile.TemporaryDirectory() as d:
+                _, _, _, _, status, idx = run_league(Path(d), seconds=LB.budget())
+            rows = [t for t in idx["teams"] if t["roster_id"] != OWNER]
+            self.assertTrue(rows)
+            for t in rows:
+                self.assertFalse(t["stale"], (fast, t))
+                self.assertFalse(str(t.get("reason") or "").startswith("skipped:"), (fast, t))
+
+    def test_other_teams_get_the_same_trade_search_time(self):
+        import trade_tools
+        inp = fixtures.league_inputs()
+        users = {u["user_id"]: u for u in (inp.users or (inp.waiver or {}).get("users") or [])}
+        other = next(r for r in LB.rosters_of(inp) if r["roster_id"] != OWNER)
+        self.assertEqual(LB.team_inputs(inp, other, users, [], None).trade_budget, trade_tools.TIME_BUDGET)
+
+    def test_others_only_run_never_rewrites_the_owners_board(self):
+        """--others-only (CI's second step, after the owner's deploy) never writes data/board.json, the ledger's
+        copy, the owner's data/boards file or the signals; exits 0 even when every other team fails."""
+        import build_board as BB
+
+        def fails(*a, **k):
+            raise RuntimeError("every other team fails")
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "boards").mkdir()
+            owner_files = {d / "board.json": b'{"owner": "board"}\n', d / BB.LEDGER_BOARD: b'{"ledger": 1}',
+                           d / "boards" / "1.json": b'{"owner": "site copy"}', d / "signals.json": b'{"s": 1}',
+                           d / "usage.json": b'{"u": 1}'}
+            for f, b in owner_files.items():
+                f.write_bytes(b)
+            with mock.patch.object(BB, "gather", lambda **kw: fixtures.league_inputs()), \
+                    mock.patch.object(LB, "STORE", d / "store"), \
+                    mock.patch.object(BB, "board_with_clock", side_effect=fails), \
+                    mock.patch.object(sys, "argv", ["build_board.py", "--out", str(d / "board.json"), "--others-only"]), \
+                    mock.patch("builtins.print"):
+                try:
+                    BB.main()
+                except SystemExit as e:
+                    self.assertIn(e.code, (0, None))
+            for f, b in owner_files.items():
+                self.assertEqual(f.read_bytes(), b, f.name)
+            idx = json.loads((d / "teams.json").read_text())
+        rows = {t["roster_id"]: t for t in idx["teams"]}
+        self.assertEqual(rows[1]["stale"], False)
+        self.assertTrue(rows[2]["stale"])
+        self.assertTrue(str(rows[2]["reason"]).startswith("failed:"), rows[2])
+
+
 if __name__ == "__main__":
     unittest.main()

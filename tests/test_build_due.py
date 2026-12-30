@@ -267,5 +267,27 @@ class Boards(unittest.TestCase):
         self.assertEqual(other["build_due_utc"], BD.iso(BD.build_due(ob, inp.schedule, kickoff_utc, others=True)))
 
 
+class OneSchedule(unittest.TestCase):
+    """Board parity round 2, test 5 (row 20): every board is due at the owner's time, from one cron list."""
+
+    def test_every_board_is_due_at_the_owners_time(self):
+        import inspect
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        self.assertFalse(hasattr(BD, "OTHERS_CRONS"))
+        for f in (BD.counts, BD.build_due, BD.stamp):
+            self.assertNotIn("others", inspect.signature(f).parameters, f.__name__)
+        inp = fixtures.league_inputs()
+        base = list(inp.warnings)
+        ctx = Ctx(inp)
+        build_board(inp, ctx)
+        with tempfile.TemporaryDirectory() as d:
+            LB.build_others(inp, ctx, Path(d), 1, base, 60.0, store=None, log=lambda *_: None)
+            other = json.loads((Path(d) / "2.json").read_text())
+        ob = datetime.fromisoformat(other["generated_at"].replace("Z", "+00:00"))
+        self.assertEqual(other["build_due_utc"], BD.iso(BD.build_due(ob, inp.schedule, kickoff_utc)))
+
+
 if __name__ == "__main__":
     unittest.main()
