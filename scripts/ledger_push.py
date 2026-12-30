@@ -133,20 +133,23 @@ def main(argv: list[str] | None = None) -> int:
     base = _out(r) if r.returncode == 0 else None
     carried = carried_files(d, base, token)
     tries = max(1, a.tries)
+    committed = False                       # True: the local commit is still unpushed (the fetch failed); push it again
     for attempt in range(1, tries + 1):
-        u = _run(cmd, None, token)
-        if u.returncode != 0:
-            warn(f"prediction ledger not recorded (update command exited {u.returncode})", token)
-            return 0
-        _git(["add", "-A"], d, token, show=False)
-        if _git(["diff", "--cached", "--quiet"], d, token, show=False).returncode == 0 and (
-                base is not None or attempt > 1):
-            print("ledger: nothing new to record", flush=True)
-            return 0
-        c = _git(["commit", "-q", "-m", a.message], d, token)
-        if c.returncode != 0:
-            warn(f"prediction ledger not recorded (commit failed, exit {c.returncode})", token)
-            return 0
+        if not committed:
+            u = _run(cmd, None, token)
+            if u.returncode != 0:
+                warn(f"prediction ledger not recorded (update command exited {u.returncode})", token)
+                return 0
+            _git(["add", "-A"], d, token, show=False)
+            if _git(["diff", "--cached", "--quiet"], d, token, show=False).returncode == 0 and (
+                    base is not None or attempt > 1):
+                print("ledger: nothing new to record", flush=True)
+                return 0
+            c = _git(["commit", "-q", "-m", a.message], d, token)
+            if c.returncode != 0:
+                warn(f"prediction ledger not recorded (commit failed, exit {c.returncode})", token)
+                return 0
+        committed = False
         p = _git(["push", "-q", remote, f"{BRANCH}:{BRANCH}"], d, token)
         if p.returncode == 0:
             print(f"ledger: recorded (attempt {attempt} of {tries})", flush=True)
@@ -158,7 +161,8 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(a.backoff * 2 ** (attempt - 1))
         f = _git(["fetch", "-q", remote, BRANCH], d, token)
         if f.returncode != 0:
-            continue                        # the next attempt pushes again on the same commit's parent
+            committed = True                # the next attempt pushes the same local commit again, no re-run
+            continue
         _git(["reset", "-q", "--hard", "FETCH_HEAD"], d, token)
         _git(["clean", "-fdq"], d, token, show=False)
         if base:

@@ -82,7 +82,7 @@ code moves). No season table applies.
 command: one `::warning::` line, nothing run, nothing pushed, exit 0. Otherwise: run the update, `git add -A`, commit
 (nothing new -> exit 0), push `ledger:ledger` to the private repo (token in the URL, checkout's extraheader cleared). A
 rejected push fetches the branch, `git reset --hard FETCH_HEAD`, re-runs the update on top, commits and pushes again
-(backoff 1, 2, 4, 8 s); never `--force`, never a `+` refspec. Out of tries: `::warning::`, exit 0. Every output line goes
+(backoff 1, 2, 4, 8 s); if that fetch itself fails, the next attempt pushes the same local commit again without re-running the update (PM review fix; `test_5b_failed_fetch_after_a_rejection_pushes_the_same_commit_again`); never `--force`, never a `+` refspec. Out of tries: `::warning::`, exit 0. Every output line goes
 through `redact` (the token value and any `x-access-token:...@` become `***`); the URL is never printed.
 
 **Why not "fetch-rebase-retry like the existing step":** the existing owner step pushed once, with no retry; and a text
@@ -120,6 +120,7 @@ reset; a file the other writer also changed keeps the other writer's copy, with 
 | push_retry (3) no token: warning, exit 0, nothing run or pushed | pass | `PushRetry.test_3_no_token_runs_nothing_and_pushes_nothing` |
 | push_retry (4) token never printed (git error with it in the URL) | pass | `PushRetry.test_4_token_never_printed` |
 | push_retry (5) all rejected: warning, exit 0, <= tries pushes, never forced | pass | `PushRetry.test_5_every_push_rejected_warns_and_never_forces`, `test_helper_code_has_no_force_and_no_plus_refspec` |
+| push_retry (5b, PM review) rejected push then failed fetch: same commit pushed again, records kept | pass (fails on 36278a4c's helper) | `PushRetry.test_5b_failed_fetch_after_a_rejection_pushes_the_same_commit_again` |
 | token_scope: workflow_run only, continue-on-error, token reach, no echo/set -x/printenv/env dump, no forced push, main-only owner step, gate list, no wide file in _site | pass; 20 deliberate breakages each caught | `TokenScope.*` |
 
 The open item in reports/board_parity.md section 8 item 3 (the other boards' ledger rows) is closed by this project
@@ -127,3 +128,17 @@ The open item in reports/board_parity.md section 8 item 3 (the other boards' led
 
 Open: with `LEDGER_DIR` set, the other boards now read the ledger's pre-kickoff entries for kicked-off players and the
 pre-lock matchup, as the owner's board does (parity); before, their build had no ledger and recomputed.
+
+## 3. PM review (30 Dec 2026, on Opus: the Fable call failed; owner 26 Dec "Carry on on Opus (Recommended)")
+
+Miss size (MAE) and pick-right on close pairs: unchanged by construction (no model, decision or board code moves; owner's
+board bytes identical, check (e)). PRIMARY combined_equivalent (pass/fail, 1 seed, no refit): PASS; diagnostics
+push_retry and token_scope: PASS. protocol.verdict has no MAE arm here, so no season table. Switches touched: none.
+
+Fresh checker's gap, closed: after a rejected push, a failed fetch made the next attempt re-run the update, find nothing
+new over the unpushed local commit and exit with "nothing new to record", dropping the build's records. The helper now
+keeps a flag and pushes that commit again on the next attempt. Regression test 5b (a hook that rejects the first push,
+the first fetch forced to fail) fails on the old helper (`2 != 1` update calls) and passes now.
+
+Steps run on Opus because Fable was limited: PM plan (others-ledger r1) and this PM review. The 30 Dec and 29 Dec owner
+decisions are followed from the brief; they are not yet lines in reports/owner_decisions.jsonl.

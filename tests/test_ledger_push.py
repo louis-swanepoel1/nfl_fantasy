@@ -62,7 +62,7 @@ UPDATE = textwrap.dedent('''
     (led / "records" / (name + ".json")).write_text(json.dumps({"saw": seen}))
 ''')
 
-# pre-receive: log every ref update and whether it is a fast-forward; REJECT_ALL makes it refuse.
+# pre-receive: log every ref update and whether it is a fast-forward; REJECT_ALL makes it refuse, REJECT_ONCE once.
 HOOK = textwrap.dedent('''\
     #!/bin/sh
     while read old new ref; do
@@ -73,6 +73,7 @@ HOOK = textwrap.dedent('''\
       echo "$ref $ff" >> "$GIT_DIR/push.log"
     done
     [ -e "$GIT_DIR/REJECT_ALL" ] && exit 1
+    [ -e "$GIT_DIR/REJECT_ONCE" ] && { rm "$GIT_DIR/REJECT_ONCE"; exit 1; }
     exit 0
 ''')
 
@@ -238,6 +239,42 @@ class PushRetry(unittest.TestCase):
         self.assertTrue(all(l.endswith(" ff") for l in self.r.pushes()), self.r.pushes())
         self.assertEqual(self.r.log(), ["seed"])
         self.assertNotIn(SENTINEL, out.getvalue() + err.getvalue() + repr(LP.RAN))
+
+    def test_5b_failed_fetch_after_a_rejection_pushes_the_same_commit_again(self):
+        """A rejected push, then a failed fetch: the next attempt pushes the local commit again (no re-run of the
+        update, never 'nothing new to record' with the records unpushed)."""
+        (self.r.bare / "REJECT_ONCE").write_text("")
+        LP.RAN.clear()
+        real, fetches = LP._git, []
+
+        def flaky(args, d, token, show=True):
+            if args and args[0] == "fetch":
+                fetches.append(args)
+                if len(fetches) == 1:
+                    return subprocess.CompletedProcess(args, 128, "", "fatal: unable to access remote")
+            return real(args, d, token, show)
+        old = dict(os.environ)
+        try:
+            os.environ.clear()
+            os.environ.update(_env(self.r.d))
+            LP._git = flaky
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = LP.main(["--dir", str(self.r.led), "--message", "Ledger test", "--remote", str(self.r.bare),
+                                "--tries", "5", "--backoff", "0", "--", *self.r.cmd()])
+        finally:
+            LP._git = real
+            os.environ.clear()
+            os.environ.update(old)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(fetches), 1)
+        self.assertIn("ledger: recorded (attempt 2 of 5)", out.getvalue())
+        self.assertNotIn("nothing new to record", out.getvalue())
+        self.assertNotIn("::warning::", out.getvalue())
+        self.assertEqual(self.r.calls(), 1)
+        self.assertEqual(self.r.log(), ["Ledger", "test", "seed"])
+        self.assertIn("records/ours.json", self.r.tree())
+        self.assertTrue(all(l.endswith(" ff") for l in self.r.pushes()), self.r.pushes())
 
     def test_failed_update_or_nothing_new_pushes_nothing(self):
         p = self.r.run([sys.executable, "-c", "import sys; sys.exit(3)"])
