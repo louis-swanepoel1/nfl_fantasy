@@ -27,6 +27,10 @@ from model import Ctx, build_board, role, season_share  # noqa: E402
 # These suites test the board's rules on synthetic inputs, offline. The model blend has its own suites
 # (tests.test_blend_live, tests.test_blend_model); with its switch on, a board built here would go and load the
 # blend's real source files (on a runner: downloads, minutes a test). So the switch is off for this module.
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def setUpModule():
     import tempfile
     import blend_live
@@ -884,6 +888,7 @@ class BoardContract(unittest.TestCase):
             for key in ("suggested", "likely", "range", "comparables", "outbid_by"):
                 self.assertIn(key, t["bid"], key)
 
+    @needs_assets()
     def test_replay_like_board_has_no_waivers(self):
         b = board(with_waivers=False)
         self.assertIsNone(b["waivers"])

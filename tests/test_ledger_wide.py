@@ -19,6 +19,10 @@ import ledger  # noqa: E402
 import ledger_wide as LW  # noqa: E402
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def at(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
@@ -88,6 +92,7 @@ def collect(now=NOW, board=None, mv=None, store=None, prior=()):
 
 
 class Freeze(unittest.TestCase):
+    @needs_assets("data/sim_params.json", "data/range_params.json")
     def test_every_teams_rostered_players_are_frozen(self):
         """All 12 teams' (here 3) rostered players, reserve and taxi included, with their roster id."""
         w = collect()
@@ -223,6 +228,7 @@ class Matchups(unittest.TestCase):
         return [[p("a1", "DET", "CHI", 15)], [p("b1", "CHI", "DET", 12)], [p("c1", "NYJ", "MIA", 20)],
                 [p("d1", "MIA", "NYJ", 8)]]
 
+    @needs_assets("data/sim_params.json", "data/range_params.json")
     def test_every_game_from_the_same_draws(self):
         import sim
         lu = self.lineups()

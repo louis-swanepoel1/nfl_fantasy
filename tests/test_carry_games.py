@@ -23,6 +23,10 @@ DERIVED = {"carryover": {p: {"alpha": -40.0, "beta": 10.0, "gamma_age": -2.0, "d
 SP = {"position": "WR", "birth_date": "1999-09-01", "team": "BUF"}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def value(pos="WR", ppg=10.0, games=14):
     return K.player_value("p1", pos, {**SP, "position": pos}, {"ppg": ppg, "games": games}, 7, 2026, 12, PARAMS)
 
@@ -52,6 +56,7 @@ class CarryGames(unittest.TestCase):
         self.assertEqual(K.CARRY_MIN_GAMES, 4)
         self.assertEqual(K.CARRY_EARLY_GAMES, 8)
 
+    @needs_assets("data/keepers_carry_params.json")
     def test_shipped_switch_serves_the_shipped_params(self):
         """No patch: the board's call reads data/keepers_carry_params.json, so turning the switch off fails here."""
         shipped = json.loads(K.CARRY_PARAMS_PATH.read_text())
@@ -111,6 +116,7 @@ class CarryGames(unittest.TestCase):
         with on({"BUF": 14}, derived={}):                                  # no derived params: today's
             self.assertEqual(K.project("WR", 10.0, 14, 27.0, PARAMS, team_games=14, served=True), (100.0 + 5.0 * 14 / 17, 50.0))
 
+    @needs_assets("data/keepers_carry_params.json")
     def test_the_shipped_params(self):
         p = json.loads(K.CARRY_PARAMS_PATH.read_text())
         today = json.loads(K.PARAMS_PATH.read_text())["carryover"]

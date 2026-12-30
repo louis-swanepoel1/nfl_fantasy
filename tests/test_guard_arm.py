@@ -880,7 +880,7 @@ class GuardWorkflow(unittest.TestCase):
         block = text[i:text.index("- name:", i + 10)]
         self.assertIn("continue-on-error: true", block)
         self.assertNotIn("if:", block.split("run:")[0])                   # every build, blend on or off
-        self.assertIn("git cat-file -e FETCH_HEAD:guard/season_guard_state.json", block)
+        self.assertIn('git cat-file -e "$BT:guard/season_guard_state.json"', block)   # the private blend-train, fetched once
         self.assertIn("python3 scripts/season_guard.py take ../guard-state/season_guard_state.json", block)
         self.assertLess(text.index("- name: Restore data cache"), i)       # after .cache is restored
         self.assertLess(i, text.index("- name: Build data/board.json"))
@@ -917,7 +917,7 @@ class GuardWorkflow(unittest.TestCase):
         self.assertIn("success()", c["if"])
         self.assertIn("github.ref == 'refs/heads/main'", c["if"])
         self.assertIn("save-store ../blend-train", c["run"])
-        self.assertIn("git push -q origin blend-train", c["run"])
+        self.assertIn(self.ttw.PRIVATE_BT_PUSH, c["run"])                # blend-train: the private repo
 
     def test_guard_step_shell_is_a_no_op_without_the_file(self):
         import subprocess

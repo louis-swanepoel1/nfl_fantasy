@@ -14,6 +14,10 @@ import sim  # noqa: E402
 KEYS = ("p10", "p25", "p50", "p75", "p90")
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def rows(sigma, seed, n=12, seasons=(2024, 2025, 2026), sit=0.0):
     """Player-weeks whose result is the projection x a lognormal of width sigma (median 1)."""
     rnd = random.Random(seed)
@@ -74,6 +78,7 @@ class PublishedRange(unittest.TestCase):
                 new = sim.published_range(r["pos"], r["proj"], pp, SIM, RANGE)
                 self.assertEqual(new["p50"], round(old["p50"], 1))
 
+    @needs_assets("data/range_params.json")
     def test_quantiles_are_ordered(self):
         live, table = sim.load_params(), sim.load_range_params()
         for pos in sim.POSITIONS:
@@ -106,6 +111,7 @@ class PublishedRange(unittest.TestCase):
         self.assertGreater(g["p25"], 0.0)
         self.assertGreater(g["p10"], 0.0)
 
+    @needs_assets("data/range_params.json")
     def test_committed_table(self):
         t = sim.load_range_params()
         self.assertEqual(set(t.get("marginals", {})), set(sim.POSITIONS))
@@ -118,6 +124,7 @@ class PublishedRange(unittest.TestCase):
         self.assertEqual(set(g), set(KEYS))
         self.assertTrue(g["p10"] < g["p25"] < g["p50"] < g["p75"] < g["p90"])
 
+    @needs_assets("data/range_params.json")
     def test_another_table_on_disk_leaves_the_matchup_block_alone(self):
         # the break "the simulation draws from the range table": swap the table the loader returns
         # (the default path, no range_params argument) and the block must not move
@@ -150,6 +157,7 @@ class PublishedRange(unittest.TestCase):
         self.assertEqual(out[0][0], out[1][0])
         self.assertNotEqual(out[0][1], out[1][1])
 
+    @needs_assets("data/range_params.json")
     def test_chance_of_playing_reaches_the_floor_side(self):
         # the break "p_play ignored on the floor side": at 60% to play, four results in ten are 0
         for tab in (RANGE, sim.load_range_params()):

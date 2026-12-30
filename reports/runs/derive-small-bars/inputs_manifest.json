@@ -1,0 +1,304 @@
+{
+ "files": {
+  "keyrole/a_spike_rows.json.gz": {
+   "bytes": 377790,
+   "sha256": "9723a125fc1ac94074e362f5f7a015060cf778dbdc8f4e67b8af4c4ca3a54c69"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_1.json": {
+   "bytes": 5611,
+   "sha256": "9f55322687c7c46bbcacb61e086f667fb48f5635986af285705dfb7d4ad1d412"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_10.json": {
+   "bytes": 5686,
+   "sha256": "ce6f91e4cdff30d028c4f4ffebaca46e80532f78786a5b435ee10a76198987db"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_11.json": {
+   "bytes": 5683,
+   "sha256": "c7cd59e1320b3e0b901eeabdc9c4878646fec1e45662a9db5ec8264c90e0074f"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_12.json": {
+   "bytes": 5714,
+   "sha256": "235971f9bfdb3e0cae9e865c14476bd6474a15aea9f131b8074474c2a001386d"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_13.json": {
+   "bytes": 5673,
+   "sha256": "0053b81b58fa3753db6a7e9579b755b2450a0af2a3bf494df61647f8a544d048"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_14.json": {
+   "bytes": 5650,
+   "sha256": "d4068f4c3ea9209a2b01f96b6714ecc20c5a16e3f641d4214daa81326bd4d74c"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_15.json": {
+   "bytes": 5609,
+   "sha256": "ac1ec03efb9a632c104159274ca0e55cdc6fbf7fbf3838fbbb534e1dd7d98562"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_16.json": {
+   "bytes": 5733,
+   "sha256": "0ea5fdbaaedf02e80c4ba8703265dcb9417ecf460094c2f51671678c956fe496"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_17.json": {
+   "bytes": 5725,
+   "sha256": "abb8a5da83cee870524b43c55df4fde1261b65754c2fe8eaa8aadf69dbdc1767"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_2.json": {
+   "bytes": 5677,
+   "sha256": "df1ea9d5f3fe0fc7a1df011de005030833dbc2120a10ea6c3ebc6e41e65721d4"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_3.json": {
+   "bytes": 5630,
+   "sha256": "e834772921cfdd9dffc45dd55b4b652eb2d9319a41dcf11a7241eab3ed353bad"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_4.json": {
+   "bytes": 5659,
+   "sha256": "07404e52ad58bb0328367b330fb4de630f516ddbfddde5b54d0d5c1c66c41ff7"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_5.json": {
+   "bytes": 5703,
+   "sha256": "8c83c77b26567b86b0d0c44f719be9300093a5964d0f67c543af861b8ed7f873"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_6.json": {
+   "bytes": 5710,
+   "sha256": "417df94a6a45e71b14dfe552b143f96b2b9b417e3ecab7e00c382350f2aab7b7"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_7.json": {
+   "bytes": 5666,
+   "sha256": "8d7fcaa35d2a0c920de398b7f4b7aff3f55fb8f1ed1e0b7aec5f8a8e1c8054ec"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_8.json": {
+   "bytes": 5709,
+   "sha256": "1b69fc74c28a287c5436407869fe9c42d09abb5e58986bf73d195b6460823ba2"
+  },
+  "matchups/sleeper_league_1049438427567071232_matchups_9.json": {
+   "bytes": 5733,
+   "sha256": "dd4894bd0961b402ae6643253fb371ee49fdfb9c1d3199853ecfd57e5fa68de4"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_1.json": {
+   "bytes": 5892,
+   "sha256": "62c88c889f93a63e2a67192e4f562c2246986958996b42af471a299276ed395c"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_10.json": {
+   "bytes": 6002,
+   "sha256": "dd3296806710e7f753f1e34b83939b1b66d1401430052f457ea5af42a1c13917"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_11.json": {
+   "bytes": 6000,
+   "sha256": "05001545486f068fdbd6f91f9330969574d02a6d8b2906b2176cdf303adb8646"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_12.json": {
+   "bytes": 5994,
+   "sha256": "479c2239fb139975aa9a7e636d705ce2376463e54182c59463e3b1d480d25f92"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_13.json": {
+   "bytes": 6004,
+   "sha256": "bbf30197428747376fb39851fdfa26252538cddfb7f379c4d82d1e655eed62ac"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_14.json": {
+   "bytes": 5954,
+   "sha256": "8ffd5cee64b62312ecbaf01909f8cb05291a3322b77b1841e9e85f3fdff5f48e"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_15.json": {
+   "bytes": 5985,
+   "sha256": "a9ff7b9aad08e10f245d8461a06b25f0a8600767ebab33c92f22f62dbd155aee"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_16.json": {
+   "bytes": 5955,
+   "sha256": "18e30f901c55eaea4708a4fa445601766c876cfd906773ab7e1597adcc59e8e4"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_17.json": {
+   "bytes": 5973,
+   "sha256": "a28d811767520ea233182778dee75adc1227ed5579465a9b965a982f40fc78dd"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_2.json": {
+   "bytes": 5946,
+   "sha256": "bea56906f199905892658b18a9478e5920b37caf2b6ecedc61f37c5478b0cf59"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_3.json": {
+   "bytes": 5967,
+   "sha256": "a993d200aadf5b722d2600d64b6d21e6b8d4a36acbb4f2f8ed2b01cc131fa9a8"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_4.json": {
+   "bytes": 6050,
+   "sha256": "0527b6178c3712f8c33b41222095b65b32f28d127d09b690c1439636d8a952da"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_5.json": {
+   "bytes": 6075,
+   "sha256": "3abd9142845e04817bcb90fe1a80e1f3497033f33b0d802a157b247b9565bfd7"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_6.json": {
+   "bytes": 6087,
+   "sha256": "3435eaf7333f73159436e0d563bbe648fa74541e2c8f08df7cd5a800f304ba97"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_7.json": {
+   "bytes": 5982,
+   "sha256": "b1573b92314b5fd426a74eddb3f2d24cca3db71098e30b8412e95349608c2671"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_8.json": {
+   "bytes": 6038,
+   "sha256": "28df4cb0c9e82cfa1b08b386d972e69cd1da37d81529a3c3c6294cc47275273b"
+  },
+  "matchups/sleeper_league_1180793812712361984_matchups_9.json": {
+   "bytes": 6039,
+   "sha256": "c3cea0c822b18e3046374663f98afc64c6696ca5ef8106d931fac9934782786c"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_1.json": {
+   "bytes": 6804,
+   "sha256": "ff54e2b3c9f70ff64ca0a233a6860610736362d29c1e1253fcabef1968e5ce57"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_10.json": {
+   "bytes": 6948,
+   "sha256": "5337e28698d411315cd9c90377ed57c7d37fcb9bef06d29ab2978325665f2369"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_11.json": {
+   "bytes": 6859,
+   "sha256": "2b649d569a8217e9ef1be3c43b120230df9de11443bdb9c929e6652639ffd33e"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_12.json": {
+   "bytes": 6916,
+   "sha256": "eb8c3d2cb2014b84d109c5c5f8c3fddc040c4d318b7d29e88c426e8afb4c0f70"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_13.json": {
+   "bytes": 6914,
+   "sha256": "b92d73d08ff9fea02febc12923b1473937e8eb5b804ec1c1cb853bbf7936377b"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_14.json": {
+   "bytes": 6902,
+   "sha256": "c613d00bb9ef1239e3ada0ebce58c94120992d587bcc5eee9846c57256144bb5"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_15.json": {
+   "bytes": 6900,
+   "sha256": "8121130a44ce6815f6b37a69d40be6cafb65f0239bd812fa1dcd83dffe95b5b5"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_16.json": {
+   "bytes": 6905,
+   "sha256": "c6b8d15a80df7b675b34381e836690a61236e1b9848561c821bbb07718d44d49"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_2.json": {
+   "bytes": 6799,
+   "sha256": "231cad29a6f609941350a2260ba35a87f05d88d754a1f92b6b923bda3fbb69a4"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_3.json": {
+   "bytes": 6852,
+   "sha256": "062e877e83a03842ea6b0c469912660e10e02f5144beacb20e6df71e72cafa34"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_4.json": {
+   "bytes": 6868,
+   "sha256": "4e3458d29d9690595ec30dcb128441aca5b808d67d9b5399dfcb1d58b6b48627"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_5.json": {
+   "bytes": 6871,
+   "sha256": "0c07eb0fb109b30f03b5ab85e58feb3624d9a99da225e3c36dbf4cbf4ae2c176"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_6.json": {
+   "bytes": 6932,
+   "sha256": "2e7aabfee93a551819a0a6ea2e795c4833a0a08f038713285d443cd4c2e92fdb"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_7.json": {
+   "bytes": 6918,
+   "sha256": "a647ad6c1eb04279df13e0a21f896cc6ec2715eae04ef932d2b0bde32f988e6e"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_8.json": {
+   "bytes": 6882,
+   "sha256": "8af834a04249ef58584d99c2ff73ec8fb4d78d0de0b9439b89ffe4c0deaa9ff8"
+  },
+  "matchups/sleeper_league_1313900125680054272_matchups_9.json": {
+   "bytes": 6889,
+   "sha256": "683672113b6fbb676e60d19fbaff9262a27c1792e6bcf62a27f46fcb6789114f"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_1.json": {
+   "bytes": 5469,
+   "sha256": "47e7ede710ed35f049cc57abe342a5181371b0053080905d872aab2e2265493d"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_10.json": {
+   "bytes": 5635,
+   "sha256": "0c6084a09f5edbc8e34af32a38941655779f85527193bc0df81d65fd944815ff"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_11.json": {
+   "bytes": 5596,
+   "sha256": "5e34f81becb07c8cd44f351459f8a984960a27be9bb42e26198c775d8d4f0940"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_12.json": {
+   "bytes": 5620,
+   "sha256": "41305822303dc0c7c7aaea02e99447d8ba10139f34a30965077e41b57388a152"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_13.json": {
+   "bytes": 5592,
+   "sha256": "e2aeaeee6c1c564be3a7880cc2ad81687c8051e949ee6106d545ca7ec122ef4a"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_14.json": {
+   "bytes": 5622,
+   "sha256": "7080d472e55a69d2444047e700b47aef481a14bc20cf21604bc826a9cd8c30ef"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_15.json": {
+   "bytes": 5685,
+   "sha256": "87aa992495b7b6d8d1e86e6d4e9923da562db524fe0f0c32c8bf1dd48ce8341b"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_16.json": {
+   "bytes": 5606,
+   "sha256": "a88071b48013a9d5096b24c870a0280f320b66894a3aa7bac96452a2515c4b23"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_17.json": {
+   "bytes": 5651,
+   "sha256": "ab30ecf8dbd6fcb03189b39aabff1fa05e52de100bd10e6561705743128bfb7d"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_2.json": {
+   "bytes": 5513,
+   "sha256": "b8aa7f194114ddbc7ae97c53b4d86044a8f24ecb6ae4243c86ae419c33733628"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_3.json": {
+   "bytes": 5564,
+   "sha256": "688be309bc41942d84ac1114d4a1210df34ddc9bcf0bac68b28e670a2d43b134"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_4.json": {
+   "bytes": 5519,
+   "sha256": "7d57d5d94ffef80e35190c8fd51d172310c8843d8d399686caae37f6202e184e"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_5.json": {
+   "bytes": 5617,
+   "sha256": "1f94902600e4bd23a87efbe176698e998b618a5d4d6cf807594feefd30be2047"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_6.json": {
+   "bytes": 5600,
+   "sha256": "8a576c5a6b28ccf6550b900d7917d642ec2b5c929a5de0303dd439e1537be7ed"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_7.json": {
+   "bytes": 5599,
+   "sha256": "f6dbd5a0007e8d7335cab5c6d0584cbc695df240e059a3e9ef5369d4f46b27cf"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_8.json": {
+   "bytes": 5584,
+   "sha256": "4c6ef408c86ddc4f3ed165cf8fac4b6bdd828de8e45da55457720fb47c81d4b5"
+  },
+  "matchups/sleeper_league_989901107994345472_matchups_9.json": {
+   "bytes": 5613,
+   "sha256": "e7fc03ae84199c329d0002641fd10badd05e5411d4d5dee695b4de1fd4cf94d3"
+  },
+  "r2/seats.json": {
+   "bytes": 2115469,
+   "sha256": "94b1bec49a6044f8762244f6e9ca77cc6a72968c91b1f34b8e577e113db5bbfc"
+  },
+  "stage5/kdef_rows.json": {
+   "bytes": 1005210,
+   "sha256": "18208b4d018c3ce2e291758ee27a390e747f80308ff577c44a9701975f66fc97"
+  },
+  "stage6/cuts_RB.npz": {
+   "bytes": 2007795,
+   "sha256": "852f680536b16aa6283d272900c5c0ab43ac371a11c307c16c3fcda7b857cae2"
+  },
+  "stage6/cuts_TE.npz": {
+   "bytes": 2037162,
+   "sha256": "410b7c17419a88050a4efdde8a565106203aeeb2faf4140bbcb7e9cadac4ce42"
+  },
+  "stage6/cuts_WR.npz": {
+   "bytes": 3391375,
+   "sha256": "5a81d3433c2dd6c154a876ebbc6526293361cf620c9854f312799d60946efaed"
+  }
+ },
+ "made_at": "2026-12-29T18:29:58.590442+00:00",
+ "rebuild": {
+  "keyrole": "python3 scripts/dev/keyrole/a_spikes.py rows  (job 5's row pack)",
+  "matchups": "python3 scripts/dev/smallbars/inputs.py fetch <dir>  (Sleeper /v1/league/<id>/matchups/<w>, w 1-17)",
+  "r2": "python3 scripts/dev/r2/seats_wide.py --cache <pad>/cache --out <pad>/r2/seats.json  (pad.sh)",
+  "stage5": "python3 scripts/dev/stage5/bars.py prep <pad>/stage5  (pad.sh)",
+  "stage6": "python3 scripts/dev/stage6/cuts.py frame POS <blend-train .cache/blend/mat> <its wf dir> <out>  (POS RB, WR, TE)"
+ }
+}

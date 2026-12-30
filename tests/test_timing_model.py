@@ -29,6 +29,10 @@ S = timedelta(seconds=1)
 H330, H4 = timedelta(hours=3, minutes=30), timedelta(hours=4)
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def build(now, matchups=True, league=False):
     """A fixture board built at `now` through build_board.board_with_clock (the live path), with
     my Sleeper matchup (10 points for each of my players so far) against two free agents'
@@ -160,6 +164,7 @@ class OneClockPerBuild(unittest.TestCase):
 class ClockBeforeSuggestions(unittest.TestCase):
     """board.clock is on the board when the suggestions run (one place writes it)."""
 
+    @needs_assets("data/sim_params.json", "data/range_params.json")
     def test_matchup_item_reaches_over(self):
         b, inp = build(MON + H4)
         self.assertEqual(b["clock"], GC.board_clock(inp.schedule, inp.season, b["week"], MON + H4))
@@ -171,6 +176,7 @@ class ClockBeforeSuggestions(unittest.TestCase):
         b, _ = build(MON + H4 - S)
         self.assertNotEqual(b["matchup"]["matchup_state"], "over")
 
+    @needs_assets("data/sim_params.json", "data/range_params.json")
     def test_matchup_carries_its_state(self):
         """Review L1: board.matchup.matchup_state is published, the matchup suggestion's own word."""
         import suggestions
@@ -201,6 +207,7 @@ class ClockBeforeSuggestions(unittest.TestCase):
 class OpponentStarters(unittest.TestCase):
     """The matchup block names the opponent's starters' NFL teams, so his side is timed by board.clock."""
 
+    @needs_assets("data/sim_params.json", "data/range_params.json")
     def test_opponent_teams_and_kickoffs(self):
         from display import public_board
         now = SUN + timedelta(hours=1)

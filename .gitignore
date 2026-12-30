@@ -9,3 +9,21 @@ data/boards/
 data/teams.json
 data/usage.json
 data/ledger_wide.json
+# private assets: scripts/assets.py fetch (the private repo's `assets` branch; reports/private_assets.md)
+data/models/
+data/keepers_carry_params.json
+data/keepers_params.json
+data/line_estimate_params.json
+data/qb_upgrade_params.json
+data/range_params.json
+data/returns_params.json
+data/sim_params.json
+data/sim_params_tuned.json
+data/training/ecr_hist.json.gz
+data/training/dyn_ranks.json.gz
+data/play_calib.json
+data/play_calib_qbk.json
+data/plays_hurt.json
+data/next_week_band.json
+data/range_spread.json
+data/script_adj.json

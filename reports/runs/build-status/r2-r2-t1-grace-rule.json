@@ -1,0 +1,10 @@
+{
+ "id": "r2-t1-grace-rule",
+ "status": "partial",
+ "commits": [
+  "25b338fc",
+  "ecc0c296",
+  "659df6c6"
+ ],
+ "summary": "Part R done: build_due.REGULAR_PREFIX removed; build_due.regular_prefix reads the prefix from board.yml's startsWith(github.event.schedule, '<prefix>'), passed into counts(); no condition (or two that disagree) -> None plus the 'Build schedule unreadable' warning. Bar R PASS: new tests (RegularRule: moved prefix '23 ' moves Tue 15 Dec 07:00 SAST due from 18:10 to 10:23 SAST; condition removed -> None+warning; 5 minute-10 crons start with the read prefix); all pre-existing test_build_due cases unchanged; 11,520-case 14-day replay identical to 0bad3cf2; both mutations caught (hard-coded '10 ' fails test_the_due_time_follows_the_file; guessing '10 ' fails test_no_condition_is_unreadable). Part G measured with scripts/dev/build_lag.py (gh api REST, cached; offline tests BuildLag in tests/test_dev_tools.py): runs 15 Dec 14:35 to 29 Dec 02:35 SAST; 35 regular runs: d p50 313/p90 505/max 667 min, D 43/62/66, lag 379/535/707; on-time (d<=60) only 2: d 1/13/13, D 37/42/42, lag 39/55/55; others-rebuilding on-time 0 (22 all late, lag p50 427); gated built D n=8 45/87/87; 33 late regular runs left out; lag>1h 33, >6h 18. Rule value 1.0 h (0 on-time orange) but GUARD: only 2 on-time runs (<10), so BUILD_OK_H stays 1, BUILD_FAR_H 6, step 3 (index.html, smoke.mjs, page.md, test_page) not run. Bar G NOT met as registered (sample guard). Diagnostics: build_status_r2_p95 = 9.75 h; build_status_r2_keep_1h = 0 of 2. Finding for PM: GitHub starts regular crons a median 5 h 13 late, so under the owner's 29 Dec rule the line is orange after most regular cron times and red after about half. Tests: test_build_due+test_ci_gate+test_league_boards 84 OK both modes; test_dev_tools 47 OK both modes. pr_ready --only (build_due, dev_tools, ci_gate, league_boards): gate PASS (131 tests numpy and no numpy), docs PASS, merge PASS. Report section 'Round 2: regular rule and grace' in reports/build_status.md. Registry result not recorded (task 2)."
+}

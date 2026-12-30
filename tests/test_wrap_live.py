@@ -353,6 +353,40 @@ class FromBoard(unittest.TestCase):
         self.assertTrue(warnings and "This week's wrap unavailable" in warnings[0])
 
 
+class EveryTeam(unittest.TestCase):
+    """Board parity (reports/board_parity.md 3.2 test 9; owner, 29 Dec 2026: "Other teams' boars should look the same
+    as mine"): every team's Wrap keeps its own pre-kickoff win chance, frozen before the first lock."""
+    GAMES = [{"a": 1, "b": 2, "a_win_prob": 0.4, "a_mean": 110.0, "b_mean": 115.0,
+              "a_beat_median_prob": 0.45, "b_beat_median_prob": 0.55},
+             {"a": 3, "b": 4, "a_win_prob": 0.7, "a_mean": 120.0, "b_mean": 101.0,
+              "a_beat_median_prob": 0.6, "b_beat_median_prob": 0.3}]
+
+    def test_every_team_keeps_its_pre_kickoff_win_chance(self):
+        import tempfile
+        board, inp = board_inp()
+        inp.primary, inp.roster_id, inp.pregame_matchup = False, 1, {"win_prob": 0.4}
+        WL.attach(board, inp, {"x": {"mean": 8.0, "p_play": 1.0}}, {"AAA": EARLY, "BBB": EARLY}, NOW, EARLY, [])
+        self.assertEqual(board["wrap"]["live"]["matchup"]["win_prob_before"], 0.4, "another team's board keeps it")
+        # The ledger's frozen snapshot of every game gives each roster its own side.
+        rec = {"matchups": {"last": {"published_at": "2026-12-06T10:00:00Z", "league_games": self.GAMES}}}
+        by = WL.pregame_from_ledger(rec, EARLY)
+        self.assertEqual((by[2]["win_prob"], by[3]["win_prob"], by[4]["win_prob"]), (0.6, 0.7, 0.3))
+        self.assertEqual(by[2]["my_mean"], 115.0)
+        late = {"matchups": {"last": {"published_at": "2026-12-06T18:30:00Z", "league_games": self.GAMES}}}
+        self.assertEqual(WL.pregame_from_ledger(late, EARLY), {}, "published after the first lock: not pre-kickoff")
+        # Without the ledger: the store a pre-kickoff build keeps, never rewritten after the first lock.
+        with tempfile.TemporaryDirectory() as d:
+            pre = {"season": 2026, "week": 13, "generated_at": "2026-12-06T12:00:00Z",
+                   "first_lock_utc": "2026-12-06T18:00:00Z", "team": {"roster_id": 1},
+                   "matchup": {"win_prob": 0.4, "league_games": self.GAMES}}
+            WL.keep_pregame(pre, d, EARLY - timedelta(hours=6))
+            after = dict(pre, generated_at="2026-12-06T20:00:00Z",
+                         matchup={"win_prob": 0.99, "league_games": [dict(g, a_win_prob=0.99) for g in self.GAMES]})
+            WL.keep_pregame(after, d, EARLY + timedelta(hours=2))     # kicked off: never overwrites
+            got = WL.read_pregame(d, 2026, 13, EARLY)
+        self.assertEqual({r: v["win_prob"] for r, v in got.items()}, {1: 0.4, 2: 0.6, 3: 0.7, 4: 0.3})
+
+
 class ListedNow(unittest.TestCase):
     def test_hurt_reads_sleepers_status_today_not_the_locked_row(self):
         board, inp = board_inp(live_lines={"a": wr_line(1, 0, 0, snp=8, tm=64)})
@@ -523,6 +557,15 @@ class FinalWhistle(Roll):
         WL.attach(board, inp, {}, {}, self.AFTER, self.NEXT, warnings, cache_dir=self.tmp.name)
         self.assertIs(board["wrap"]["live"]["final_in"], False)
         self.assertTrue(any("final scores unavailable" in w for w in warnings))
+
+    def test_frozen_scores_warning_reaches_every_team(self):
+        """Board parity 3.2 test 11: the 'final scores unavailable' line goes on the board of the team it concerns."""
+        self.live_week()
+        board, inp = self.board(14, self.REVIEW12)
+        inp.primary = False
+        warnings = []
+        WL.attach(board, inp, {}, {}, self.AFTER, self.NEXT, warnings, cache_dir=self.tmp.name)
+        self.assertTrue(any("final scores unavailable" in w for w in warnings), warnings)
 
     def test_the_first_build_after_the_final_whistle_rebuilds_it(self):
         self.live_week()

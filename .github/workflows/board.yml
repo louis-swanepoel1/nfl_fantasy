@@ -5,12 +5,24 @@ on:
     # All times UTC (cron days are UTC days). ET + 5h in US standard time (EDT copies below).
     # Waivers run daily at 07:00 Pacific (15:06 UTC, 17:06 SAST).
     #
-    # Regular builds (minute 10), where news lands rather than every 3 hours, sized to the
-    # 2,000 free Actions minutes a month of a private repo (this repo is public, so they aren't billed):
+    # Regular builds (minute 10), where news lands rather than every 3 hours (this repo is public, so Actions
+    # minutes aren't billed; they were first sized to a private repo's 2,000 a month):
     #   04:10 every day       morning build (06:10 SAST)
     #   16:10 Mon-Sat         an hour after each waiver run (Sunday's comes with the early window)
     #   01:10 Thu, Sat, Sun   the previous US evening's practice reports and final statuses
     #   22:10 Thu, Fri, Sat   that day's practice report (Friday: final game statuses)
+    # On-time builds (owner, option card 29 Dec 2026: "Start builds on time ourselves (Recommended)"): GitHub
+    # started 33 of 35 regular builds over an hour late (median 5 h 13 min, scripts/dev/build_lag.py), so an outside
+    # timer (docs/timer_setup.md) dispatches this workflow at each regular cron time with input slot=<that cron's
+    # exact text>. The slot job (scripts/slot_gate.py) makes GitHub's own late cron for a slot already built build
+    # nothing; with no dispatch the late cron still builds, so the site never depends on the timer. A slot run
+    # builds exactly like the slot's schedule run (same build step, FAST_BUILD 0, no gate, no live tests).
+    #
+    # Every board on every build (owner, 29 Dec 2026: "Same look, same schedule (Recommended)", "Two publishes
+    # (Recommended)"): this workflow builds and deploys the owner's board only, exactly as before; when a run ends,
+    # .github/workflows/others.yml builds the other 11 boards from its data cache and deploys the site a second time.
+    # Other teams' boards (others.yml): one run after each build that reaches the build step, ~2,510 runner minutes
+    # in the busiest month (not billed; tests/test_ci_gate.py BoardParity counts them).
     #
     # Team-news windows (any minute but 10; the gate job decides, scripts/ci_gate.py).
     # Inactives come out ~90 minutes before kickoff; a build must start after them and
@@ -197,9 +209,13 @@ on:
         type: boolean
         default: false
       others:
-        description: "Also rebuild every other league member's board (after the owner's)"
+        description: "No longer used (kept for old dispatches): every build rebuilds every board (others.yml)"
         type: boolean
         default: false
+      slot:
+        description: "On-time build: the exact text of the regular cron this run stands for, e.g. '10 4 * * *' (docs/timer_setup.md); builds like that cron's run, and its late cron then builds nothing"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -218,24 +234,25 @@ env:
   # The offline test modules, written once: the deploy gate (build job, no numpy) and the
   # numpy job run this same list.
   OFFLINE_TESTS: >-
-    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker tests.test_derived_r2 tests.test_derived_r6 tests.test_derived_qb tests.test_availability_cuts tests.test_play_calib tests.test_plays_hurt tests.test_play_calib_qbk tests.test_qb_in_doubt tests.test_derived_next tests.test_derived_stack tests.test_derived_base tests.test_base_cheap tests.test_r1_flat tests.test_derived_kdef tests.test_derived_qbstat
+    tests.test_offline tests.test_win_lineup tests.test_practice_note tests.test_matrix tests.test_wrap tests.test_wrap_live tests.test_stats tests.test_kdef tests.test_new_kicker tests.test_derived_r2 tests.test_derived_r6 tests.test_derived_qb tests.test_availability_cuts tests.test_play_calib tests.test_plays_hurt tests.test_play_calib_qbk tests.test_qb_in_doubt tests.test_derived_next tests.test_derived_stack tests.test_derived_base tests.test_base_cheap tests.test_r1_flat tests.test_derived_kdef tests.test_derived_bars tests.test_derived_qbstat
     tests.test_script_adj tests.test_sim tests.test_sim_refit tests.test_derived_calib tests.test_ranges tests.test_qb_context tests.test_obj_cache tests.test_ledger tests.test_ledger_wide tests.test_team_state tests.test_sim_tune_switch tests.test_range_spread_switch
     tests.test_nerd_report tests.test_league_sim tests.test_league_now_card tests.test_redo_r3 tests.test_keeper_proj_bias tests.test_carry_games tests.test_bracket_odds tests.test_odds_cover tests.test_qb_proj tests.test_returns tests.test_keepers tests.test_season_rollover tests.test_calibrate tests.test_fit_seasons tests.test_history_window tests.test_longer_history_protocol tests.test_wide_window tests.test_longhist_rescore
-    tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_season_rescore tests.test_wr_fit_switches tests.test_pairwise
+    tests.test_challengers tests.test_def_absences tests.test_qb_rush tests.test_protocol tests.test_pick_right_shared tests.test_season_rescore tests.test_wr_fit_switches tests.test_pairwise
     tests.test_qb_quality tests.test_online tests.test_trades tests.test_sell_line tests.test_suggestions tests.test_matchup_settled
     tests.test_def_components tests.test_trade_tools tests.test_stakes tests.test_playoff_weight tests.test_bid_ladder tests.test_base_priors tests.test_bid_bye_fixes tests.test_kdef_odds tests.test_block_value tests.test_own_model tests.test_go_for_it tests.test_waiver_tiers tests.test_stud_heir tests.test_share_split tests.test_wr_carry tests.test_derived_r4
     tests.test_team_news tests.test_future tests.test_def_rates tests.test_blitz tests.test_news tests.test_league_boards tests.test_team_usage
     tests.test_news_text tests.test_league_points tests.test_later_weeks tests.test_waiver_streams tests.test_lineup
     tests.test_status tests.test_switch_board tests.test_switch_inputs tests.test_switch_views tests.test_line_estimate
-    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed
+    tests.test_cards_absence tests.test_auto_sub tests.test_words tests.test_hurt_last_game tests.test_ci_gate tests.test_final_confirmed tests.test_build_due
     tests.test_fa_check tests.test_healthy_share tests.test_share_part tests.test_ret_note tests.test_qb_changes tests.test_caller_changes tests.test_sub_slot_value tests.test_hurt_this_week tests.test_ruled_long_term tests.test_with_without tests.test_dev_tools tests.test_sched_view
-    tests.test_season_guard tests.test_season_guard_tell tests.test_guard_arm tests.test_line_guard_wiring
+    tests.test_season_guard tests.test_season_guard_ros tests.test_season_guard_ros_ledger tests.test_season_guard_tell tests.test_guard_arm tests.test_line_guard_wiring
     tests.test_delivery tests.test_drop_rank tests.test_playoff_week_first tests.test_waivers_qb tests.test_waivers_plays tests.test_stash_next tests.test_keeper_stash tests.test_gameclock tests.test_week_timing_j467 tests.test_timing_model tests.test_draft_board tests.test_bracket
     tests.test_rules_volume tests.test_kdef_fetch tests.test_trade_rules tests.test_matrix_pit tests.test_waiver_rules tests.test_start_sit
     tests.test_public_board tests.test_team_score tests.test_display tests.test_game_wx tests.test_q_backup
     tests.test_blend_model tests.test_blend_live tests.test_next_week_switch tests.test_blend_rankdrift tests.test_blend_lean tests.test_redo_r1 tests.test_lean_params tests.test_blend_cuts tests.test_decision_bars tests.test_add_bar tests.test_team_weight tests.test_ret_lean tests.test_trigger_recent tests.test_blend_extra_train tests.test_blend_derived tests.test_blend_event_rate tests.test_blendrb_rebuild tests.test_features_store tests.test_fs_champ tests.test_fs_unpublished
-    tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_rank_ledger tests.test_wr_rank_member tests.test_hi_line
-    tests.test_keyshare tests.test_derived_keyshare tests.test_mategap tests.test_derived_mategap tests.test_derived_keyrole tests.test_mate_out_rates tests.test_mate_out_list
+    tests.test_fs_facts tests.test_fs_live tests.test_train_workflow tests.test_cleanup_branches tests.test_rank_ledger tests.test_wr_rank_member tests.test_hi_line
+    tests.test_keyshare tests.test_derived_keyshare tests.test_mategap tests.test_derived_mategap tests.test_derived_keyrole tests.test_derived_later tests.test_mate_out_rates tests.test_mate_out_list tests.test_on_time_builds
+    tests.test_assets tests.test_assets_missing tests.test_private_assets_ci
   # The feature store's slow suites (~57 s): training code, which the board reaches only through blend_live with
   # the blend switch on. Code changes arrive only by pull request or push, so they run there, in the numpy job,
   # never in the deploy gate of a scheduled build. The local gate (scripts/dev/gate.py) runs both lists.
@@ -267,9 +284,41 @@ jobs:
           GATE_SCHEDULE: ${{ github.event.schedule }}
         run: python3 scripts/ci_gate.py
 
+  # On-time builds (owner, option card 29 Dec 2026: "Start builds on time ourselves (Recommended)"): every schedule
+  # run and every slot dispatch (docs/timer_setup.md). A regular slot builds unless another run on main for the
+  # same slot, created since the slot's latest firing (2 min early allowed), counts as a build (ci_gate.build_start):
+  # the timer's dispatch makes GitHub's late cron build nothing, and a timer retry builds nothing. Any read that
+  # fails builds (fail-open). Other crons always pass here (the gate job decides them). A dispatch whose slot isn't
+  # a regular cron fails here, before any build. Its step's name carries the slot: later runs read it from the jobs
+  # API (the job itself keeps no `name:`, like every job here). Cost: ~1 billed minute a run (the repo is public, so
+  # minutes are free).
+  slot:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.slot != '')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.slot.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            .github/workflows
+      - id: slot
+        name: "Slot ${{ github.event.schedule || inputs.slot }}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT_EVENT: ${{ github.event_name }}
+          SLOT: ${{ github.event.schedule || inputs.slot }}
+          SLOT_EXTRA: ${{ inputs.fast || inputs.fallback || inputs.others }}
+        run: python3 scripts/slot_gate.py
+
   build:
-    needs: gate
-    if: ${{ !cancelled() && (needs.gate.result == 'skipped' || needs.gate.outputs.build == 'true') }}
+    needs: [gate, slot]
+    # A failed slot job on a schedule run still builds (fail-open); a failed slot dispatch (unknown slot) doesn't.
+    if: ${{ !cancelled() && (needs.gate.result == 'skipped' || needs.gate.outputs.build == 'true') && (needs.slot.result == 'skipped' || needs.slot.outputs.build == 'true' || (needs.slot.result == 'failure' && github.event_name == 'schedule')) }}
     runs-on: ubuntu-latest
     env:
       # Fast path (team-news windows): the weekly wrap comes from the cache whatever its age.
@@ -280,6 +329,15 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -363,37 +421,52 @@ jobs:
         run: |
           if ls .blend_facts/blend_facts_*.pkl >/dev/null 2>&1; then mv .blend_facts/blend_facts_*.pkl .cache/; fi
 
-      # The blend's weekly exports: train_blend.yml commits them to the "blend-train" branch (as the ledger, not
-      # main, so no extra deploys). A position takes the branch's export when it is as of a later week than the
-      # checkout's data/models (a tie keeps main's), not after this build's week (from the cached schedule, as the
+      # The training branch "blend-train" lives in the PRIVATE repo $LEDGER_REPO (with the assets; the weekly training
+      # job reads and pushes it there with LEDGER_TOKEN), fetched once here into refs/private/blend-train for the
+      # three steps below. No token, or no branch: each says "no blend-train branch" and the build goes on with what
+      # scripts/assets.py fetched. Never this public repo's branch.
+      - name: Training branch from the private repo
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: |
+          if [ -z "$LEDGER_TOKEN" ]; then echo "no LEDGER_TOKEN: no blend-train branch this build"; exit 0; fi
+          git -c http.https://github.com/.extraheader= fetch -q --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" +blend-train:refs/private/blend-train 2>/dev/null \
+            || echo "no blend-train branch in the private repo"
+
+      # The blend's weekly exports: train_blend.yml commits them to the private "blend-train" branch (and pushes them
+      # to the private assets). A position takes the branch's export when it is as of a later week than the
+      # fetched data/models (a tie keeps the assets'), not after this build's week (from the cached schedule, as the
       # build picks it), and the live loader accepts it (blend_model.load: hashes, members, champion_version);
-      # otherwise main's stays and the log says why. Blend on only; a failure keeps data/models as checked out.
+      # otherwise the fetched one stays and the log says why. Blend on only; a failure keeps data/models as fetched.
       - name: Blend exports from the training branch (blend on)
         if: steps.blend.outputs.on == 'true'
         continue-on-error: true
         run: |
-          if git fetch -q --depth 1 origin blend-train; then
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null; then
             rm -rf ../blend-train && mkdir -p ../blend-train
-            git archive FETCH_HEAD models | tar -x -C ../blend-train
+            git archive "$BT" models | tar -x -C ../blend-train
             python3 scripts/dev/train_weekly.py overlay ../blend-train/models
           else
-            echo "no blend-train branch yet: data/models as checked out"
+            echo "no blend-train branch yet: data/models as fetched"
           fi
 
       # The later-week line estimate's params (scripts/line_estimate.py): train_blend.yml re-exports them once a
       # season to "blend-train" (line_estimate/line_estimate_params.json; train_weekly.le_params). Taken over
       # data/line_estimate_params.json only when it reads and is for a later season (le_params_overlay); otherwise
-      # the checked-out file stays (a past season's serves today's line, with a page warning). Never fails the build.
+      # the fetched file stays (a past season's serves today's line, with a page warning). Never fails the build.
       - name: Line-estimate params from the training branch
         continue-on-error: true
         run: |
           mkdir -p ../line-params
-          if git fetch -q --depth 1 origin blend-train 2>/dev/null \
-              && git cat-file -e FETCH_HEAD:line_estimate/line_estimate_params.json 2>/dev/null; then
-            git show FETCH_HEAD:line_estimate/line_estimate_params.json > ../line-params/line_estimate_params.json
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null \
+              && git cat-file -e "$BT:line_estimate/line_estimate_params.json" 2>/dev/null; then
+            git show "$BT:line_estimate/line_estimate_params.json" > ../line-params/line_estimate_params.json
             python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
           else
-            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as checked out"
+            echo "line-estimate params: none on blend-train; data/line_estimate_params.json as fetched"
           fi
 
       # The season guard's weekly state (watch and tell, owner 25 Dec 2026; scripts/season_guard.py): train_blend.yml
@@ -405,9 +478,10 @@ jobs:
         continue-on-error: true
         run: |
           rm -rf ../guard-state && mkdir -p ../guard-state
-          if git fetch -q --depth 1 origin blend-train 2>/dev/null; then
-            if git cat-file -e FETCH_HEAD:guard/season_guard_state.json 2>/dev/null; then
-              git show FETCH_HEAD:guard/season_guard_state.json > ../guard-state/season_guard_state.json
+          BT=refs/private/blend-train
+          if git rev-parse -q --verify "$BT" >/dev/null; then
+            if git cat-file -e "$BT:guard/season_guard_state.json" 2>/dev/null; then
+              git show "$BT:guard/season_guard_state.json" > ../guard-state/season_guard_state.json
             else
               echo "season guard: blend-train has no guard/season_guard_state.json yet"
             fi
@@ -444,19 +518,15 @@ jobs:
           fi
 
       # 2. Build from live data. If this fails nothing deploys and the last
-      #    good board stays up (the page warns when it's over 8 hours old).
-      # The owner's board is built and written first, always; then the other league members'
-      # boards (data/boards/, data/teams.json) best effort within OTHER_TEAMS_BUDGET seconds
-      # (scripts/league_boards.py). To keep the Actions minutes for the owner, the others are
-      # rebuilt only on the 04:10 morning build, Wednesday's 16:10 (after the main waiver
-      # run) and every merge to main (owner, 3 Dec 2026: a fix shows on every team's page at once),
-      # or on a manual run asking for them; every other build serves their last good
-      # board (kept in .cache/boards) and teams.json marks it stale.
+      #    good board stays up (How this works' build status turns orange, then red).
+      # The owner's board only (--owner-only, on the shared path), on every build; this run's deploy publishes it
+      # with the other league members' last good boards (.cache/boards) and teams.json marking them queued. Then
+      # .github/workflows/others.yml, started when this run ends, builds the 11 others (the same budget and trade
+      # search on every build) from this run's data cache and deploys the site a second time.
       - name: Build data/board.json
         env:
           LEDGER_DIR: ../ledger
-          OTHER_TEAMS_BUDGET: ${{ (github.event.schedule == '10 4 * * *' || github.event.schedule == '10 16 * * 3' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.others) && '600' || '0' }}
-        run: python scripts/build_board.py
+        run: python scripts/build_board.py --owner-only
 
       # 3. Render the page in a real browser with the fresh board and with
       #    degraded boards: any JS error, missing section or sideways scroll fails.
@@ -559,13 +629,30 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
+  # The other teams' boards on a pull request (others.yml, no deploy), so CI measures the second build on the PR's
+  # own run. On main the same file runs as its own workflow after this run ends (workflow_run), outside this run's
+  # pages-<ref> group; here the job is skipped at once, so it never holds the group.
+  others:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/others.yml
+    with:
+      run_id: ${{ github.run_id }}
+    secrets:
+      LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+
   # 5. Live-data checks (Week 11 replay, waivers), off the deploy path: they need the build
   #    (its data cache) but deploy doesn't wait for them. Real data changes week to week, so
   #    they warn only. They take ~10 minutes, so they run on pull requests and manual runs
-  #    that aren't the team-news fallback: never on a schedule or a push.
+  #    that aren't the team-news fallback or an on-time slot run: never on a schedule, a slot or a push.
   live-tests:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.fallback)) }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.fallback && inputs.slot == '')) }}
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 30
@@ -573,6 +660,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -597,6 +693,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # Private assets (owner, 29 Dec 2026: "move what we want to keep private/proprietary to the private repository";
+      # reports/private_assets.md): the fitted models (data/models), fitted settings files and the rank history are
+      # not in this public repo; scripts/assets.py fetches its MANIFEST files from the private $LEDGER_REPO's
+      # `assets` branch with LEDGER_TOKEN, before anything reads them. No token or unreachable: a warning, the build
+      # goes on (the Blend falls back to own_model, missing files are named in How this works); never a public copy.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

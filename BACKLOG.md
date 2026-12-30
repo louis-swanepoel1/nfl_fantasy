@@ -125,6 +125,11 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Board parity live; owner's build time and the others' free agents (owner, 30 Dec 2026)
+- **PR 175 merged** (every team's board on every build, two publishes). Measured on its own run: owner's build 57 min 6 s (main's push build of the same night 58 min 7 s); others' second publish 7.5 min after (bar 10); no extra hold on the owner's queue. The registered "owner never later" bar failed only against the 1-29 Dec PR baseline (3,415 s vs p90 2,962 s); today's PR builds without parity: 2,595-3,260 s. The owner's board step takes the league-wide path on every build (one source for win chances): 302 s vs 193-257 s on today's other PR builds.
+- **Owner, option card** (30 Dec): "Accept it, speed up the test (Recommended)": merged; next, a job cuts the 40-minute browser test that runs before every owner deploy.
+- **Owner, option card** (30 Dec): "Record them in the second build (Recommended)": others.yml also writes the other teams' free agents to the private ledger on every build; small follow-up PR, ledger step reviewed by the chief of staff.
+
 ### Proprietary assets to the private repo (owner, 29 Dec 2026)
 - **Owner:** "move what we want to keep private/proprietary to the private repository as long as it does not hinder the board builds or go's over action minutes".
 - **Owner** (option card): "Models, settings, ranks (Recommended)": data/models and the blend-train branch, fitted settings files (data/*params*.json), expert/dynasty rank history; code, page and workflows stay public (minutes and Pages free). Old copies stay in public git history (not rewritten). blend-train copied to the private repo 29 Dec (3776b85a). Build job running (branch claude/private-assets, on top of on-time builds); it also closes the Actions-artifact leak (.cache/.blend uploads are downloadable on a public repo).

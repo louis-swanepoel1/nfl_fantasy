@@ -40,6 +40,10 @@ FORBIDDEN = ("R3m", "ecr_wk", "om_rb_esh", "members", "series", "unshifted", "ch
              "\"L2\"", "\"M1\"", "\"A4\"", "\"H1\"")
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def wr_export():
     exp = te_export(pos="WR")
     del exp["members"]["R3m"]
@@ -257,8 +261,8 @@ class Fallbacks(Base):
         mv = values()
         out, _, _, warn, _ = self.run_apply(mv=mv)
         self.assert_own(out, mv, "TE")
-        self.assertIn("TE numbers use the earlier model this build: the new model's weekly file is missing or "
-                      "unreadable.", warn)
+        self.assertIn("TE numbers use the earlier model this build: the new model's weekly file wasn't fetched from "
+                      "the private assets.", warn)          # an absent export is the private assets not fetched
         self.assertNotEqual(out["1"], mv["1"])                   # WR still blended
 
     def test_in_sample_and_other_season_exports_refused(self):
@@ -1100,6 +1104,7 @@ class Guards(Base):
             r["c0"] = 19.5
         self.assertTrue(BL.column_guard(self.col_model(("c0",)), rows, W)[0])          # 5 fields: no spread test
 
+    @needs_assets("data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_committed_exports_carry_the_column_guard(self):
         for p in BL.POSITIONS:
             exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))
@@ -1111,6 +1116,7 @@ class Guards(Base):
                                 for v in g["cols"].values()), p)
             self.assertEqual(set(g["cols"]), {c for v in g["top"].values() for c, _ in v})
 
+    @needs_assets("data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_committed_exports_carry_both_guards(self):
         for p in BL.POSITIONS:
             exp = BM._read(BM.model_path(p, ROOT / "data" / "models"))

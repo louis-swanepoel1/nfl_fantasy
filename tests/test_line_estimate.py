@@ -38,6 +38,10 @@ TEST_PARAMS = {"season": fixtures.SEASON, "picked": "R_mix",
                            for k in ("R_pts", "R_mkt")}}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def todays(d, team, week, reader, ctx=None):
     """The hook as it was: Data.lines for every reader."""
     return d.lines(team, week)
@@ -105,6 +109,7 @@ class SwitchFile(unittest.TestCase):
             bad.write_text(json.dumps({"readers": ["K"]}))
             self.assertEqual(LE.load_switch(bad), OFF)
 
+    @needs_assets("data/line_estimate_params.json")
     def test_repo_params_are_this_season_and_complete(self):
         p = LE.load_params()
         self.assertIsNotNone(p)
@@ -259,6 +264,7 @@ class Doubt(Builds):
 class Reproduces(unittest.TestCase):
     """The pure-Python estimate equals lines.py's numpy nested pick (the exported feed) on 2026 origins."""
 
+    @needs_assets("data/line_estimate_params.json")
     def test_matches_the_exported_fixture(self):
         fix = json.loads(FIXTURE.read_text())
         params = LE.load_params()

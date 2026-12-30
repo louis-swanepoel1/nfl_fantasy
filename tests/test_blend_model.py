@@ -33,6 +33,10 @@ except ImportError:
     HAVE_NUMPY = False
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def load_(src, **kw):
     """BM.load for history-row checks (no build week)."""
     kw.setdefault("build", None)
@@ -424,6 +428,7 @@ class TestScrapeInHand(unittest.TestCase):
         e.add("wk", "2026-11-06", "RB", {"p1": 1.0}, seen="2026-11-07T14:00:00Z")
         self.assertEqual(e.seen[("wk", "RB", "2026-11-06")], "2026-11-06T14:00:00Z")
 
+    @needs_assets("data/training/ecr_hist.json.gz")
     def test_provider_reads_first_seen(self):
         with tempfile.TemporaryDirectory() as d:          # 2030: no history scrape near it
             led = Path(d, "ledger", "2030")

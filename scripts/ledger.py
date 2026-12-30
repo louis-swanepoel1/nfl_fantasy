@@ -117,6 +117,27 @@ MATCHUP_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob", "their_
 MAX_BUILDS = 200     # build times kept a week (the grader's "last build before his kickoff")
 
 
+ROS_KEYS = ("ros_weekly", "ros_if_plays", "ros_delivery")   # ros.weekly, ros.weekly_if_plays, ros.delivery
+
+
+def ros_fields(ros) -> dict:
+    """{ros_weekly, ros_if_plays, ros_delivery}, each {week (str): value} over the delivered weeks (ros.delivery's,
+    scripts/delivery.deliver), from a board row's ros; {} when the card carries no delivery factors (an
+    absence-priced card, a DEF, no later weeks). The season guard's rest-of-season totals read them
+    (season_guard.ledger_ros_pairs); ledger only, never published (the full board's ros is already public)."""
+    if not isinstance(ros, dict) or not isinstance(ros.get("delivery"), dict) or not ros["delivery"]:
+        return {}
+    from weekkeys import wk_get, wk_items
+    weeks = [w for w, _ in wk_items(ros["delivery"])]
+    if not weeks:
+        return {}
+    ip = ros.get("weekly_if_plays") if isinstance(ros.get("weekly_if_plays"), dict) else {}
+    on = ros.get("weekly") if isinstance(ros.get("weekly"), dict) else {}
+    return {"ros_weekly": {str(w): wk_get(on, w) for w in weeks},
+            "ros_if_plays": {str(w): wk_get(ip, w) for w in weeks},
+            "ros_delivery": {str(w): wk_get(ros["delivery"], w) for w in weeks}}
+
+
 def first_of(entry: dict) -> dict:
     return {k: entry.get(k) for k in FIRST_KEYS if entry.get(k) is not None}
 
@@ -202,6 +223,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                 entry["trig"] = p["matrix"]["trig"]
             if (p.get("matrix") or {}).get("hi_line"):     # the high-line lift's g, applied after the lean
                 entry["hi_line"] = p["matrix"]["hi_line"]
+        # The rest-of-season guard's numbers (season_guard.ledger_ros_pairs, later_delivery): his published later
+        # weeks, the same weeks if he plays and their delivery factors; only on a delivered card. Not in FIRST_KEYS.
+        entry.update(ros_fields(p.get("ros")))
         entry["published_at"] = board.get("generated_at")
         if owner_rid is not None:
             entry["roster"] = owner_rid

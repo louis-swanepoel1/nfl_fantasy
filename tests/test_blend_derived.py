@@ -18,6 +18,10 @@ import blend_model as BM  # noqa: E402
 TEST = {"t_x": ("a_flag", "lvl", None), "t_w": ("wind", "lvl", 15.0)}
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def _exp(cols, pos="WR"):
     return {"pos": pos, "columns": sorted(cols), "recipes": {},
             "members": {"L2": {"kind": "linear", "b": 0.0, "clip": 6.0, "calib": None,
@@ -678,6 +682,7 @@ class PenaltyDesign(unittest.TestCase):
         (d / "L2.json").write_text(json.dumps(ok))
         TW.check_export_penalty("WR", d)
 
+    @needs_assets("data/models/blend_RB", "data/models/blend_TE", "data/models/blend_WR")
     def test_the_shipped_exports_were_fitted_with_the_current_penalties(self):
         import json
         for pos in ("WR", "TE", "RB"):

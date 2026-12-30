@@ -22,6 +22,10 @@ import with_without as WW  # noqa: E402
 import test_matrix_pit as PIT  # noqa: E402
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def team_data(shares: dict):
     """A Data-like with one team game a week for 4 weeks; shares {gsis: (targets, carries)} of 100 / 50."""
     team = {("AAA", w): {"tgt": 100.0, "car": 50.0} for w in range(1, 5)}
@@ -499,6 +503,7 @@ class BuildBoardMix(unittest.TestCase):
             b = model.build_board(inp, ctx)
         return b, ctx, seen
 
+    @needs_assets()
     def test_row_lineup_and_odds_read_the_mix(self):
         b, ctx, seen = self.board()
         P = {p["id"]: p for p in b["players"]}

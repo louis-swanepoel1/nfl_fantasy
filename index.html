@@ -171,7 +171,6 @@ nav button .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8p
 .sheet .mi[hidden] { display: none; }
 .sheet .mi .now { color: var(--accent); font-weight: 650; }
 .iconbtn[hidden] { display: none; }
-#subtitle.stale { color: var(--warn); font-weight: 650; }
 #alerts .flag b { display: block; }
 
 /* ---- Teams: the first-visit picker and Switch team (data/teams.json) ---- */
@@ -257,6 +256,14 @@ a.klink { display: inline-flex; align-items: center; min-height: 44px; color: va
 .flag.info { background: var(--info-bg); color: var(--info); }
 .flag.good { background: var(--good-bg); color: var(--good); }
 #alerts .flag { margin: 0 0 var(--s2); }
+/* Build status atop How this works (buildStatus): a dot plus words on the tone's own background (4.5:1+ both themes). */
+.bstatus { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s3); padding: 8px 12px; border-radius: var(--r-sm);
+  font-size: var(--fs-s); line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; }
+.bstatus .bdot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: currentColor; }
+.bstatus.good { background: var(--good-bg); color: var(--good); }
+.bstatus.warn { background: var(--warn-bg); color: var(--warn); }
+.bstatus.bad { background: var(--bad-bg); color: var(--bad); }
+.bwhy { margin: calc(-1 * var(--s2)) 0 var(--s3); padding: 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 #alerts details.flag > summary, details.flag.dl > summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; }
 #alerts details.flag > div { padding: 2px 0 4px; font-size: var(--fs-xs); }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: var(--s3) 0; }
@@ -895,11 +902,10 @@ const getChoice = () => { try { return localStorage.getItem("team"); } catch (e)
 const setChoice = id => { try { if (id == null) localStorage.removeItem("team"); else localStorage.setItem("team", String(id)); } catch (e) {} };
 const getJson = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 const loadIdx = () => IDXP || (IDXP = getJson("data/teams.json"));
-// Other teams are rebuilt once a day (owner first): a board over 30 hours old gets the stale notice.
-const OTHER_STALE_H = 30;
-// teams.json's reason in words: "skipped: …" (time budget, owner-only build), "timed out: …", "failed: …".
-const reasonText = r => !r || /^skipped/.test(r) ? "Other teams are updated once a day, after the owner's."
-  : /^timed out/.test(r) ? "Its last update ran out of time." : "Its last update didn't finish.";
+// Every board is the same (board parity; owner, 29 Dec 2026: "Same look, same schedule"): no age notice of its own,
+// one build status (buildStatus). teams.json's reason in words, only for a failure: "timed out: …", "failed: …". The
+// schedule's own reasons ("queued: …" until the second publish, "skipped: …" on a replay) say nothing.
+const reasonText = r => /^timed out/.test(r || "") ? "Its last update ran out of time." : /^failed/.test(r || "") ? "Its last update didn't finish." : "";
 // Win–loss now, from a board's league odds (every board carries every team).
 const recordsOf = b => Object.fromEntries((((b && b.league_odds) || {}).teams || []).filter(t => isNum(t.wins_now) && isNum(t.losses_now))
   .map(t => [String(t.roster_id), `${Math.round(t.wins_now)}–${Math.round(t.losses_now)}`]));
@@ -912,7 +918,6 @@ function setHead(v) {
   document.getElementById("title").textContent = h.title;
   const s = document.getElementById("subtitle");
   s.textContent = h.sub;
-  s.classList.toggle("stale", !!h.stale);
   document.getElementById("backbtn").hidden = !sw;
   document.getElementById("infobtn").hidden = sw;
 }
@@ -958,7 +963,7 @@ function openTeams() {
   el.innerHTML = `<p class="empty">Loading teams…</p>`;
   loadIdx().then(I => {
     el.dataset.ready = "1";
-    el.innerHTML = teamsHTML(I, CUR_ID ?? I.owner_roster_id) + `<p class="legend">Boards for other teams can be a few hours older than the owner's.</p>`;
+    el.innerHTML = teamsHTML(I, CUR_ID ?? I.owner_roster_id);
   }).catch(err => { el.innerHTML = `<div class="flag medium">Couldn't load the team list (${esc(err.message)}).</div>`; });
 }
 // ?pick: the first-visit list.
@@ -1097,8 +1102,11 @@ function asOfText() {
 // The chip for a played score: "Final", "Live" or "As of HH:MM" (cls: the chip's tone).
 const scoreChip = (x, cls = "good") => { const s = scoreState(x); return chip(s === "final" ? "Final" : s === "asof" ? asOfText() : "Live", s === "asof" ? "" : cls); };
 
-// meta.other: another league member's board (meta.row = its teams.json row).
+// meta.other: another league member's board (meta.row = its teams.json row: a failed update's reason goes under the
+// build status). Every board draws the same way otherwise (board parity).
+let META = {};
 function render(b, meta = {}) {
+  META = meta || {};
   setClock(b);
   SCHED = b.sched && typeof b.sched === "object" ? b.sched : null;
   DOUBT_P = b.in_doubt_p && typeof b.in_doubt_p === "object" ? b.in_doubt_p : null;
@@ -1109,18 +1117,9 @@ function render(b, meta = {}) {
   RECS = recordsOf(b);
   IN_BRACKET = inBracket(b);      // the playoff weeks: odds are for the title and last place, not the playoffs
   document.getElementById("mi-team").textContent = team;
-  const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000;
-  HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}`, stale: false };
+  HEAD = { eyebrow: `Week ${b.week ?? "?"}`, title: team, sub: `Updated ${localWhen(b.generated_at) || "–"}` };
   const alerts = [];   // build warnings live in How this works only (owner, 14 Dec 2026)
-  if (meta.other) {
-    // Other teams' boards are rebuilt once a day: old only past OTHER_STALE_H hours.
-    if (!(ageH <= OTHER_STALE_H)) {
-      const d = Math.max(1, Math.round(ageH / 24)), age = isFinite(ageH) ? `${d} day${d > 1 ? "s" : ""}` : "";
-      alerts.unshift(`<div class="flag medium" id="stale" role="status"><b>${age ? `This board is ${age} old` : "This board's age is unknown"}</b>${reasonText(meta.row && meta.row.reason)} Check Sleeper before you lock.</div>`);
-      if (age) HEAD.sub += ` · ${age} ago`;
-      HEAD.stale = true;
-    }
-  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">${isFinite(ageH) ? `Built ${Math.round(ageH)}h ago` : "Build time unknown"}: the update may have failed.</div>`);
+  // the build's own status is the first line of How this works (buildStatus; owner, 28 Dec 2026), on every board
   setHead();
 
   const OFF = offSeason(b);   // season over (board.season_state): no games, Keepers and Trades lead
@@ -3343,6 +3342,24 @@ function leagueOdds(L, b) {
 }
 
 // ---- How this works (one place for every explanation; Sleeper's numbers only here, as the benchmark) ----
+// Build status, the first line of How this works (owner, 28 Dec 2026: "Remove the warning from the main page and add it
+// in the info tab at the top ... green ... Orange for a little behind and red for faaar behind"). board.build_due_utc
+// (scripts/build_due.py) is when the schedule makes the next build, the same on every league member's board (one cron
+// list), so a quiet day with no build needed stays green. The two cut-offs were chosen by the chief of staff on
+// 28 Dec 2026, not derived: display gates are the owner's call. A missing or unreadable field reads red.
+const BUILD_OK_H = 1, BUILD_FAR_H = 6;
+function buildStatus(b) {
+  const due = b && typeof b.build_due_utc === "string" ? Date.parse(b.build_due_utc) : NaN;
+  const late = (nowMs() - due) / 3600000;
+  const tone = !isFinite(late) ? "bad" : late <= BUILD_OK_H ? "good" : late <= BUILD_FAR_H ? "warn" : "bad";
+  const gen = b && typeof b.generated_at === "string" && isFinite(Date.parse(b.generated_at)) ? when(b.generated_at) : "";
+  // one line at 360 px with the longest time when() prints ("Wed, 16 Sept, 23:59"): the state, then the build time
+  const words = tone === "good" ? "Up to date" : `${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`;
+  // A board kept after a failed update (teams.json stale with a reason) says why, under the line so it stays one line.
+  const row = META.row, why = row && row.stale ? reasonText(row.reason) : "";
+  return `<p class="bstatus ${tone}" id="build-status" role="status"><span class="bdot" aria-hidden="true"></span>${esc(words)}</p>`
+    + (why ? `<p class="bwhy" id="build-why">${esc(why)}</p>` : "");
+}
 const pctCell = x => isNum(x) ? (x > 0 ? "+" : "") + x.toFixed(1) + "%" : "–";
 function renderAbout(b) {
   const el = document.getElementById("about");
@@ -3371,10 +3388,10 @@ function renderAbout(b) {
   const topics = Object.keys(NOTES).sort((a, c) => (order.indexOf(a) + 99) % 99 - (order.indexOf(c) + 99) % 99);
   const notes = topics.map(t => `<details class="card fold about"><summary><h2>${esc(t)}</h2><span class="fsum"></span></summary><div class="fbody">${[...new Set(NOTES[t])].map(h => `<p>${h}</p>`).join("")}</div></details>`).join("");
   const src = Object.entries(b.sources || {}).map(([k, v]) => `<li>${esc(k)}: fetched ${when(v.fetched_at)}${v.source_updated_at ? `, published ${when(v.source_updated_at)}` : ""}</li>`).join("");
-  el.innerHTML = `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
+  el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works</h2><p>Every number on the page is our projection, built from free data and fitted on what has actually scored. Each view leads with the decision; details open in place. News is outside the app: check it before each lock.</p><p>Later weeks count 92% next week falling to 85% five weeks out, because players miss games (2021–26). A defence counts in full. A player already priced for an absence keeps his return curve.</p><p>Under a player, game script, matchup, injuries around him, weather and a QB change each show their effect on this week's number in percent: green helps by 3% or more, red costs 3% or more, orange is smaller either way. Injuries around him names the teammates out.</p></section>`
     + model + bench + faCheck + notes
     + ((b.warnings || []).length ? `<section class="card about" id="build-warnings"><h2>Parts of this build with a problem</h2><ul class="sources">${b.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></section>` : "")
-    + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${when(b.generated_at) || "–"} SAST.</p></section>`;
+    + `<section class="card about" id="sources"><h2>Data last refreshed</h2>${src ? `<ul class="sources">${src}</ul>` : `<p class="empty">No source times in this build.</p>`}<p class="legend">Built ${isFinite(Date.parse(b.generated_at)) ? when(b.generated_at) : "–"} SAST.</p></section>`;
 }
 
 // ---- Start/Sit (board.start_sit, scripts/start_sit.py; owner, 14 Dec 2026) -----------------------------------
