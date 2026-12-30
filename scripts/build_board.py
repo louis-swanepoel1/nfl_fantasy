@@ -599,7 +599,7 @@ def others_wide(ctx, inputs, owner_id, out_dir: Path):
         return None
 
 
-def write_others_wide(wide, owner_id, out_dir: Path) -> None:
+def write_others_wide(wide, owner_id, out_dir: Path, now: datetime | None = None) -> None:
     """Write the second build's doc (Collector.doc plus weights, "source": "others", the owner's roster id), stamped at
     write time (after every board: a row whose kickoff has passed by then is never recorded). Nothing when no board
     was added; any failure leaves no file."""
@@ -608,7 +608,7 @@ def write_others_wide(wide, owner_id, out_dir: Path) -> None:
         return
     try:
         from sources import iso
-        wide.generated_at = iso(datetime.now(timezone.utc))
+        wide.generated_at = iso(now or datetime.now(timezone.utc))
         doc = wide.doc()
         if getattr(wide, "weights", None):
             doc["weights"] = wide.weights
@@ -662,7 +662,7 @@ def others_only(args) -> None:
         wide = others_wide(ctx, inputs, owner_id, out.parent)
         status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock,
                                   on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
-        write_others_wide(wide, owner_id, out.parent)
+        write_others_wide(wide, owner_id, out.parent, now=getattr(inputs, "now", None))
         idx = LB.teams_index(inputs, owner_id, status, boards_dir)
         (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
         built = sum(1 for s in status.values() if s.get("built"))
