@@ -391,9 +391,14 @@ class Board(unittest.TestCase):
         # contents: read since the ledger moved to its private repo (29 Dec 2026): nothing pushes to this repo.
         self.assertEqual(self.wf["jobs"]["build"]["permissions"],
                          {"contents": "read", "pages": "write", "id-token": "write"})
+        # The one push (the ledger's) goes through scripts/ledger_push.py since the second build records too
+        # (30 Dec 2026): no git push line in board.yml; the helper's default remote is the private repo with the
+        # token (tests/test_ledger_push.py).
         pushes = re.findall(r"git\b[^\n]*\bpush\b[^\n]*", BOARD.read_text())
-        self.assertEqual(pushes, ['git -c http.https://github.com/.extraheader= push -q '
-                                  '"https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger:ledger'])
+        self.assertEqual(pushes, [])
+        self.assertIn("python3 scripts/ledger_push.py --dir ../ledger", BOARD.read_text())
+        self.assertIn('f"https://x-access-token:{token}@github.com/{os.environ.get(\'LEDGER_REPO\') or DEFAULT_REPO}.git"',
+                      (ROOT / "scripts" / "ledger_push.py").read_text())
 
     def test_the_switch_step_reads_the_switch_as_the_build_does(self):
         """Only JSON true is on (blend_live.load_switch); a string "true" or 1 would run the blend steps for nothing."""

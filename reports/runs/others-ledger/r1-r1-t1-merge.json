@@ -1,0 +1,11 @@
+{
+ "id": "r1-t1-merge",
+ "status": "done",
+ "summary": "Miss size (MAE) and pick-right on close pairs are unchanged by construction: no model or board code moved, and the owner's board bytes are identical. Primary combined_equivalent: PASS on (a)-(e). Checks: (a) free agents, (b) equivalence, (c) owner untouched, (d) point-in-time, all in tests/test_ledger_others.py (10 tests, numpy-free). (e) main vs branch owner-only build (boards.py --teams 11, FAST_BUILD=1, snapshot of 29 Dec): board.json, boards/11.json, teams.json, signals.json, ledger_board.json and ledger_wide.json are byte-identical. The others-only file test fails on origin/main 7618b016. Five mutations each fail a test. The second build now writes data/ledger_wide_others.json (git-ignored), and `ledger.py update-others` merges it. The owner's next run keeps the others' marks through rec['others']/['others_added']. pr_ready: gate PASS (4806 tests numpy, 4806 no numpy), docs PASS, merge PASS.",
+ "commits": [
+  "d3d06a72",
+  "cd42cc45",
+  "854c707a",
+  "c3a44a86"
+ ]
+}
