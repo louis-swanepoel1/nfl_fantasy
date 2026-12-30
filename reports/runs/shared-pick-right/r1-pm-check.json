@@ -1,0 +1,24 @@
+{
+ "id": "pm-check",
+ "status": "done",
+ "model": "Opus (Fable usage limit; owner 26 Dec 2026: \"Carry on on Opus (Recommended)\")",
+ "rebased_onto": "origin/main d1ce9ef8b7ee055749a6d2c982733fdc746e11bf",
+ "hash_map_before_rebase": {
+  "5b27df26": "4a0d49db",
+  "f0eb5002": "d4a33d6d",
+  "54765c88": "0258e3a1",
+  "b579d3d3": "e6b3a570",
+  "774330c1": "dbf57246",
+  "434897ea": "079d956b",
+  "67304d74": "0b9ade1d",
+  "36fb2aeb": "f302e6ee",
+  "0886485b": "528ee149"
+ },
+ "registry_commit_cited": "55a9713094f47da924f02717022c081e0d098745 (on origin/main; unaffected)",
+ "checker_gaps": {
+  "1 held-off verdicts": "closed: rescore.py kdef_held_off; K_SEASONS and K_LONG_PRIOR are reverse flips for the owner (identical-pair z -0.59, -0.74 on job 3's frame vs bar -1); K_BUCKET_D stands on miss size",
+  "2 job 7 inputs in the scratchpad": "closed: inputs_job7_rows.json.gz committed; rescore.py job7_frozen reproduces the committed primary and all-pairs exactly; other entries read the shared .cache as their originals did",
+  "3 docs line": "closed by rebase onto origin/main"
+ },
+ "switches_changed": []
+}

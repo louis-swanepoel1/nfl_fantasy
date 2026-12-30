@@ -47,7 +47,8 @@ for then"): DynastyProcess scrapes the FantasyPros ranks on Fridays and our buil
 Friday 11:16 and Saturday 08:22 UTC, while RB and WR use a weekly rank only when it is at most 3 days old.
 Its crons (RANKS_CRONS: every 30 minutes Friday 09:20-15:50, Saturday 05:20-08:50) run decide_ranks only:
 build when the file's latest scrape_date is newer than the latest scrape the prediction ledger recorded
-(builds write it to the "ledger" branch's signals_week_WW.json, key "ecr") and no counted build that
+(builds write it to the private ledger repo's signals_week_WW.json, key "ecr"; LEDGER_REPO and the LEDGER_TOKEN
+secret from board.yml, never this public repo: without the token the ledger reads as unreadable and the gate skips) and no counted build that
 started after the scrape landed is still running; after RANKS_MAX_TRIES finished builds since it landed
 that didn't record it, stop for the day (a broken fetch never loops). That build is a FULL build
 (fast=false: the fast path reuses the saved state) and outputs ranks=true, so the workflow drops the
@@ -383,19 +384,25 @@ def _api(path: str) -> dict:
         return json.loads(r.read())
 
 
-def _get(url: str, accept: str = "application/vnd.github+json") -> bytes:
+def _get(url: str, accept: str = "application/vnd.github+json", token: str | None = None) -> bytes:
     headers = {"Accept": accept}
-    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
-        headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+    token = token or os.environ.get("GITHUB_TOKEN")
+    if url.startswith("https://api.github.com/") and token:
+        headers["Authorization"] = f"Bearer {token}"
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
         return r.read()
 
 
 def _ledger_read(path: str):
-    """The ledger branch's file or directory listing at path (contents API; raw for files, any size)."""
-    url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{path}?ref={LEDGER_REF}"
+    """The private ledger repo's file or directory listing at path (contents API; raw for files, any size).
+    LEDGER_REPO and LEDGER_TOKEN come from board.yml; either missing raises (ranks_gate skips), never a read of
+    this public repo (GITHUB_REPOSITORY)."""
+    repo, token = os.environ.get("LEDGER_REPO"), os.environ.get("LEDGER_TOKEN")
+    if not repo or not token:
+        raise RuntimeError("LEDGER_REPO or the LEDGER_TOKEN secret is not set")
+    url = f"https://api.github.com/repos/{repo}/contents/{path}?ref={LEDGER_REF}"
     accept = "application/vnd.github+json" if not path.endswith(".json") else "application/vnd.github.raw+json"
-    return json.loads(_get(url, accept))
+    return json.loads(_get(url, accept, token=token))
 
 
 def ranks_landed() -> datetime | None:

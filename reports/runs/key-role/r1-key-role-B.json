@@ -1,0 +1,12 @@
+{
+ "id": "key-role-B",
+ "status": "done",
+ "summary": "Group B, 9 constants, all F1 on the Base number, 23,298 graded RB/WR/TE rows 2021-26, 81 grid values walked, 0 refit arms (deterministic, no seeds), control exactly 0 for all nine and for the joint's all-today setting. Every curve is flat (largest pooled change at any grid value 0.06% of the miss). DERIVED, off (sound bar only, no measured gain): SHARE_WEIGHTS shape geometric r 1.2 (+0.01%, z 0.41; pick-right -0.03 pts, z -0.5), TEAM_WINDOW 1 (+0.01%, z 1.1; pick-right 0.00, z 0.1), matchup cap 0 (-0.00%, z -0.66; pick-right +0.01 pts, z 0.4); key_role.joint_B passes (+0.01%, z 0.45; rows moved 9,968 z 0.63; pick-right 54.34% -> 54.31%, z -0.3; no season below z -1.3; TE alone pick-right z -1.2). MEASURED-STANDS: window length 4 (pick is 4), HEALTHY_FLOOR 0.20 (pick is 0.20), ALLOWED_WINDOW 5 (pick is 5), HEALTHY_REL (0.70 fails pick-right z -1.8), PREV_SEASON_FACTOR (0.0 fails pick-right z -2.1), ALLOWED_K (50 fails on moved rows z -1.4). No cell (position, week band, top N) earns its own value (largest z 1.55). NOT RUN: the registered 2013-20 diagnostic (recorded with the reason; no verdict reads it; owner 26 Dec 'QB, K, DEF only (Recommended)' keeps RB/WR/TE verdicts on 2021-26). Not scored: the Blend number (each passer needs a FIELDS_VERSION bump, repack and Blend rebuild). The shape's pooled optimum is at the grid's upper edge 1.3 (curve level 0.8-1.3; not extended further). Files: scripts/dev/keyrole/b_rows.py, b_score.py, b_report.py, grid_B.json, families_B.json; scripts/derived_keyrole.py (ON=False; 3 names added to DERIVED and WIRED); scripts/model.py (MATCHUP_CAP named, share_weights(), team_window(), matchup_cap() readers; off is identical); tests/test_derived_keyrole.py (9 tests, numpy hidden ok, a removed wrap fails); reports/research_key_role.md (summary rows 'B \u00b7' and section B); reports/constants_status.md row 13; reports/registry/key_role_20261228.jsonl. pr_ready (full gate): gate PASS numpy 4504 tests OK, no numpy 4504 OK; docs PASS; merge PASS. Commits carry the session's attribution trailer (Claude Fable 5.2), not the brief's.",
+ "commits": [
+  "e152c399",
+  "1f4f3818",
+  "d17a6add",
+  "c64d4f1f",
+  "ce6822a8"
+ ]
+}

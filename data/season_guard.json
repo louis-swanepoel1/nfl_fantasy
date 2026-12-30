@@ -170,6 +170,78 @@
         ]
       },
       "seasons": {}
+    },
+    {
+      "id": "returns_lead_rb",
+      "label": "Returning first-choice gate (RB)",
+      "pos": "RB",
+      "adopted": "2026-12-29",
+      "owner": [
+        "Just these two (Recommended) (option chosen, 29 Dec 2026)",
+        "It should actually just be a trigger in future seasons if it could be the same, rather than throwing that specific set of data away"
+      ],
+      "remembers": {
+        "season": 2021,
+        "pair": "LEAD RB 0.30->0.10",
+        "z": -2.12,
+        "as_served_z": -1.31,
+        "note": "z -2.12 is returns.LEAD alone at RB (round 1, the owner's option card); with both gates on as served the RB 2021 cell is z -1.31"
+      },
+      "rule": {
+        "kind": "monitor",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "derived_keyrole_value",
+        "remove": [
+          "returns.LEAD"
+        ]
+      },
+      "seasons": {}
+    },
+    {
+      "id": "later_delivery",
+      "label": "Later-week delivery settings",
+      "pos": "all",
+      "adopted": "2026-12-29",
+      "owner": [
+        "Switch on anyway (option chosen, 29 Dec 2026)",
+        "Rest-of-season totals (Recommended) (option chosen, 29 Dec 2026)"
+      ],
+      "remembers": {
+        "measure": "ros_sum",
+        "seasons": [
+          {
+            "season": 2023,
+            "z": -3.35
+          },
+          {
+            "season": 2024,
+            "z": -2.31
+          }
+        ]
+      },
+      "rule": {
+        "kind": "monitor",
+        "measure": "ros_sum",
+        "min_weeks": 6,
+        "z": "protocol.SEASON_BLOCK_Z",
+        "rows": "all"
+      },
+      "switch": {
+        "kind": "derived_later_value",
+        "remove": [
+          "delivery.PRIOR",
+          "delivery.STARTER_SNAP",
+          "delivery.RETURN_GAMES",
+          "delivery.MIN_LEVEL",
+          "delivery.MIN_P_PLAY",
+          "delivery.HORIZONS"
+        ]
+      },
+      "seasons": {}
     }
   ]
 }

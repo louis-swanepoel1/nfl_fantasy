@@ -573,8 +573,8 @@ class OneRestOfSeasonForEveryRoster(unittest.TestCase):
         u, ctx = _collect()
         # f1 30 this week then 15s (avg 18), f3 on his bye then 17s (avg 17), f2 28 then 14s (avg 16.8):
         # the second best is f3. It was the second-best mean this week: 28, with f3 not counted.
-        # Delivered (Dec 2026): later weeks count 0.919, 0.896, 0.875, 0.854, so f1 16.63, f2 15.52 and
-        # f3 15.06 (four later weeks, none this week): the second best is f2.
+        # Delivered (refit 29 Dec 2026): later weeks count 0.94, 0.91, 0.883, 0.856, so f1 16.77, f2 15.65 and
+        # f3 15.25 (four later weeks, none this week): the second best is f2.
         self.assertEqual(u["repl"]["QB"], round((28.0 + sum(D(14.0, k) for k in LATER)) / 5, 2))
         self.assertEqual(u["repl"]["WR"], round((7.0 + sum(D(7.0, k, "WR") for k in LATER)) / 5, 2))
         self.assertLessEqual({"f1", "f2", "f3"}, set(ctx.calls))

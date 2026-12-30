@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import fixtures  # noqa: E402
 import spikes  # noqa: E402
 import stakes  # noqa: E402
+import delivery  # noqa: E402
 import waivers  # noqa: E402
 from test_waivers_qb import MY_QB, board, flat, gains, row, weights  # noqa: E402
 
@@ -108,8 +109,9 @@ class CoverRows(unittest.TestCase):
 
     def test_the_per_week_bar_every_position(self):
         """Owner, 12 Dec 2026: an RB/WR/TE is listed only when his row's own "/wk" (12.25 weighted weeks
-        here) is MIN_GAIN or more. "21" at 11.4 in Week 16 (my "7" on bye) covers 6.7 points, 0.41 a
-        week: no row, no plan step. At 14.3 he covers 9.1 points, 0.56 a week: listed."""
+        here) is MIN_GAIN or more. "21" at 11.4 in Week 16 (my "7" on bye) covers 6.0 points delivered
+        (11.4 x delivery 0.790 - 3.0), 0.37 a week: no row, no plan step. At 14.3 he covers 8.3, 0.51 a week:
+        listed. (Delivery refit 29 Dec 2026, 15 horizons; before, 0.847: 6.7 and 9.1.)"""
         top = {**BASE, "7": {**flat(10.4, WK), 16: None}}
         w = board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 11.4}})
         self.assertIsNone(row(w, "21"))
@@ -120,7 +122,7 @@ class CoverRows(unittest.TestCase):
         w = board(statuses=HEALTHY, skill=POOL_RB, values={**top, "21": {**BASE["21"], 16: 14.3}})
         r = row(w, "21")
         self.assertIsNotNone(r)
-        self.assertTrue(8.5 < gains(r)[16] < 9.5, gains(r))
+        self.assertAlmostEqual(gains(r)[16], 14.3 * delivery.delivery("RB", 16 - WK) - 3.0, delta=0.05)
         self.assertAlmostEqual(r["gain"], weights(w)[16] * gains(r)[16] / sum(weights(w).values()), delta=0.01)
         self.assertGreaterEqual(r["gain"], waivers.MIN_GAIN)
 

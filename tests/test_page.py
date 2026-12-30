@@ -129,7 +129,7 @@ def draft_block(n: int = 60) -> dict:
     players[6].pop("ours")
     for i in (6, 15, 40):                                         # no expert rank: after every ranked player
         players[i].pop("xr"); players[i].pop("xr_pos")
-    players[12]["name"] = "Christopher Longname-Hyphenated The Third Jr."
+    players[12]["name"] = "Christopher Rodriguez-Washington III"
     keep = lambda rid, team, rnd, pick, me=False: {  # noqa: E731
         "roster_id": rid, "team": team, "round": rnd, "cost_round": rnd, "pick": pick, "me": me,
         "label": f"Your keeper · rd {rnd}" if me else f"Likely keeper · {team} · rd {rnd}"}
@@ -339,10 +339,19 @@ class Page(unittest.TestCase):
     def as_built(board: dict, stamp: bool = True) -> dict:
         """The build's last word on each player (model.stamp_in_doubt: players[].in_doubt from
         status.in_doubt), so a fixture edited after build_board (a new p_play or listing) carries the
-        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them)."""
-        if stamp and isinstance(board, dict):
-            from model import stamp_in_doubt
-            stamp_in_doubt(board.get("players"))
+        flag the build would write. stamp=False keeps the fixture's own flags (the page must read them).
+        board.score always (stamp or not; a board without the field stays without): my side recomputed from the edited rows by the build's own function
+        (team_score.board_score), the opponent's keys kept as the fixture wrote them."""
+        if isinstance(board, dict):
+            if stamp:
+                from model import stamp_in_doubt
+                stamp_in_doubt(board.get("players"))
+            sc = board.get("score")
+            if isinstance(sc, dict):
+                import team_score
+                mine = {k: v for k, v in team_score.board_score(board).items() if not k.endswith("_them") and k != "them"}
+                theirs = {k: sc[k] for k in ("them", "left_them", "rows_them", "played_them") if k in sc}
+                board["score"] = {**mine, **theirs, "final": not mine["left_me"] and not sc.get("left_them")}
         return board
 
     def render(self, board: dict, label: str, expect: dict | None = None, extra: dict | None = None,
@@ -1599,6 +1608,198 @@ class Page(unittest.TestCase):
         "notext": {"#wrap .wv-lede": ["Sleeper", "Slp", "slot"], "#wrap": ["Game by game", "What hit", "Your changes beat ours", "Ours would"]},
         "count": {"#wrap > details.fold": 1, "#wrap .wv-worm svg": 1, "#wrap #wrap-misses": 1}}
 
+    # ---- One team score, every view (owner, 28 Dec 2026: "Wrap and this week give me different point totals.
+    # Fix it. ... Is should be pulled from one source, should it not?") ----
+    def team_score_board(self, final: bool = False) -> tuple[dict, dict]:
+        """A mid-week board (or a final one): my starters played but Late Golf (to play), the opponent with two
+        still to play, the simulation mean apart from the rows, and the Wrap on this week. Returns the board and
+        what every view must print (board.score, written out here from the rows, independently of the build)."""
+        b = build_board(fixtures.inputs())
+        now = datetime.now(timezone.utc)
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b["generated_at"] = z(now)
+        by = {p["id"]: p for p in b["players"]}
+        total, left = 0.0, []
+        for i, l in enumerate(b["lineup"]):
+            p = by[l["player_id"]]
+            p.pop("slot_value", None)
+            p["in_doubt"] = False
+            if p["name"] == "Late Golf" and not final:
+                p.update(kickoff_utc=z(now + timedelta(days=1)), locked=False, game_state=None, actual_pts=None,
+                         exp_pts=11.04)
+                total += 11.0
+                left.append("Golf")
+            else:
+                pts = round(5.13 + 2.1 * i, 2)
+                p.update(kickoff_utc=z(now - timedelta(hours=5)), locked=True, game_state="final", actual_pts=pts)
+                total += pts
+        me = float(f"{total:.1f}")
+        them, left_them = (101.3, []) if final else (104.2, ["Smith", "Jones"])
+        b["late_swap"], b["suggestions"] = [], {}
+        b["score"] = {"me": me, "them": them, "left_me": left, "left_them": left_them, "final": final}
+        b["matchup"] = {"opponent": "Rivals", "win_prob": 0.61, "my_mean": round(me + 3.3, 1), "their_mean": 99.9,
+                        "my_p10": 80.0, "my_p90": 150.0, "their_p10": 70.0, "their_p90": 140.0, "n": 20000,
+                        "my_points": round(total - (0 if final else 11.0), 2), "their_points": 77.7}
+        live = live_wrap_block(13)
+        live["week"] = b["week"]
+        live["matchup"].update({"me": round(total - (0 if final else 11.0), 2), "them": 77.7,
+                                "my_left": ["Late Golf"] if not final else [], "their_left": ["A Smith", "B Jones"] if not final else []})
+        b["wrap"] = {"season": 2026, "week": b["week"], "live": live, "prev": None}
+        f1 = lambda v: f"{v:.1f}"  # noqa: E731
+        expect = {"me": f1(me), "them": f1(them), "markMe": "" if final else "Golf to play",
+                  "markThem": "" if final else "Smith, Jones to play"}
+        return b, expect
+
+    def test_team_score_reads_the_same_in_every_view(self):
+        """The team score and the opponent's read the same in This week's hero (h2 and both bars), the Starters band
+        and the Wrap hero, with the same to-play mark; the simulation mean (3.3 more) is printed nowhere."""
+        b, t = self.team_score_board()
+        self.render(b, "team score, mid-week", {"teamScore": t, "notext": {"#matchup": [f"{b['matchup']['my_mean']:.1f}"]}})
+
+    def test_team_score_final_is_points_scored(self):
+        b, t = self.team_score_board(final=True)
+        self.assertEqual(t["me"], f"{b['score']['me']:.1f}")
+        self.render(b, "team score, final", {"teamScore": {**t, "where": [["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]]}})
+
+    def test_one_source_every_view(self):
+        """Each number the audit found in two views (reports/one_source_audit.md) reads one field everywhere, on a
+        board whose second copies disagree on purpose: Wrap's "now N%" is the hero ring's matchup.win_prob (its own
+        copy says 55%); the median line's "N to play" is board.score's (its own count says 5); the FAAB tile is
+        waivers.faab_left (the plan's copy says $7); a player in doubt reads "13.8*" (his healthy number) on his row
+        and in Start/Sit, never value x chance (11.3)."""
+        b, _ = self.team_score_board()
+        live = b["wrap"]["live"]
+        live["matchup"]["win_prob_now"] = 0.55
+        live["median"] = {"rank": 4, "teams": 12, "margin": 3.2, "above": True, "my_left": 5}
+        b["waivers"]["plan"]["faab_left"] = 7.0
+        faab = f"${round(b['waivers']['faab_left'])}FAAB now"
+        golf = next(p for p in b["players"] if p["name"] == "Late Golf")
+        golf.update(in_doubt=True, healthy_pts=13.8, exp_pts=11.3, p_play=0.82,
+                    injury={**(golf.get("injury") or {}), "status": "Questionable"})
+        row = next(r for r in b["start_sit"]["rows"] if r["id"] == golf["id"])
+        row.update(v=11.3, h=13.8, d=1, pp=0.82, r={"p10": 0.0, "p50": 10.0, "p90": 25.0},
+                   rp={"p10": 5.0, "p50": 13.8, "p90": 27.0})
+        row.pop("x", None)
+        half = (f'(d => {{ d.innerHTML = ssHalf("a", {json.dumps(row)}, null, 40, []); return d.textContent.replace(/\\s+/g, " "); }})'
+                '(document.createElement("div"))')
+        same = [{"q": "win % this week", "value": "now 61%", "not": ["now 55%"], "where": [["wrap", "#wrap .wv-lede"]]},
+                {"q": "win % this week, ring", "value": "61", "where": [["week", "#matchup"]]},
+                {"q": "left to play, median line", "value": ", 1 to play", "not": [", 5 to play"], "where": [["wrap", "#wrap"]]},
+                {"q": "FAAB", "value": faab, "not": ["$7FAAB now"], "where": [["waivers", "#waivers .tile"]]},
+                {"q": "a player in doubt, this week", "value": "13.8*", "not": ["11.3"],
+                 "where": [["week", f'#compare [data-pid="{golf["id"]}"] summary'], ["js", half]]}]
+        self.render(b, "one source, every view", {"same": same})
+
+    def ros_board(self) -> tuple[dict, dict]:
+        """The fixture board (kicker Kick Juliet: rest of season 10.6 delivered, 12.1 if he plays; drop Trey Charlie
+        4.3 / 5.0) plus a spare DEF among the drop candidates whose rest of season is its gain over the kept one
+        (0.0). Returns the board and the texts each view must print."""
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        P = {p["id"]: p for p in b["players"]}
+        w = b["waivers"]
+        k, d = P[w["kicker"]["mine"]["id"]], next(p for p in b["players"] if p["name"] == "Trey Charlie")
+        f1 = lambda v: f"{v:.1f}"  # noqa: E731
+        t = {"k": f1(k["ros"]["value_if_plays"]), "k_po": f1(k["ros"]["playoff_avg_if_plays"]),
+             "k_old": f1(w["kicker"]["mine"]["ros"]), "d": f1(d["ros"]["value_if_plays"]), "d_old": f1(d["ros"]["value"]),
+             "k_id": k["id"], "d_id": d["id"]}
+        assert t["k"] != t["k_old"] and t["d"] != t["d_old"], "the fixture's delivered and if-plays weeks must differ"
+        w["drop_candidates"].append({"player_id": "GB", "name": "Packers", "pos": "DEF", "ros": 0.0, "spare": True,
+                                     "this_week": None, "this_week_played": False, "byes": [], "starter": False,
+                                     "reason": "spare DEF: Defense is better; Packers adds 0.0 a week over him"})
+        return b, t
+
+    def test_rest_of_season_one_basis(self):
+        """Audit row 7 ("The page shows if-plays per week"; owner, 28 Dec 2026: "Is should be pulled from one
+        source"): my kicker's rest of season reads the lineup row's if-plays week on This week and on Waivers ("Yours
+        ... ROS", "Playoffs"), never the delivered 10.6; a drop line reads the dropped player's row number, never the
+        delivered 4.3; a spare DEF's weekly gain (0.0) never prints as a value with "/wk"."""
+        b, t = self.ros_board()
+        same = [{"q": "kicker rest of season", "value": f"ROS {t['k']} · Playoffs {t['k_po']}", "not": [f"ROS {t['k_old']}"],
+                 "where": [["waivers", "#waivers .meta"]]},
+                {"q": "kicker rest of season, row", "value": t["k"], "where": [["week", f'#compare [data-pid="{t["k_id"]}"]']]},
+                {"q": "drop line", "value": f"{t['d']}/wk", "not": [f"{t['d_old']}/wk"],
+                 "where": [["waivers", '#adds li[data-drop="Trey Charlie"]']]},
+                {"q": "drop's row", "value": f"Rest of season {t['d']}/wk", "where": [["week", f'#compare [data-pid="{t["d_id"]}"]']]},
+                {"q": "spare DEF", "value": "Packers", "not": ["0.0/wk"], "where": [["waivers", '#waivers [data-drop="Packers"]']]}]
+        self.render(b, "rest of season, one basis", {"same": same})
+
+    def test_rest_of_season_one_basis_break(self):
+        """Deliberate break: Waivers' "Yours" line back on the K/DEF card's own delivered number fails the smoke test."""
+        b, _ = self.ros_board()
+        out = self.run_smoke(b, "rest of season, Yours delivered", page=lambda h: h.replace(
+            "ROS ${n1(rosWk(k.mine.id, k.mine.ros))}", "ROS ${n1(k.mine.ros)}"))
+        self.assertNotEqual(out.returncode, 0, "Waivers showed the delivered rest of season and the smoke test passed")
+        self.assertIn("the lineup row's rest of season", out.stderr)
+
+    def test_opponent_kicked_off_since_the_build_comes_off_his_total(self):
+        """One rule for both sides (week timing D2): an opponent starter still to play at the build whose game has
+        kicked off since comes off his total (his row number, never kept as projection) and leaves the "Them:" mark,
+        in This week's hero and in the Wrap alike, by the same page code as my side (board.score.rows_them)."""
+        b, t = self.team_score_board()
+        now = datetime.now(timezone.utc)
+        z = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b["generated_at"] = z(now - timedelta(hours=2))
+        b["score"]["rows_them"] = [{"name": "Smith", "kickoff": z(now - timedelta(hours=1)), "pts": 12.3},
+                                   {"name": "Jones", "kickoff": z(now + timedelta(days=1)), "pts": 9.0}]
+        t = {**t, "them": f"{b['score']['them'] - 12.3:.1f}", "markThem": "Jones to play",
+             "where": [["week", "#matchup"], ["wrap", "#wrap .wv-lede"]]}
+        self.render(b, "team score, opponent kicked off since the build", {"teamScore": t})
+
+    def test_team_score_odd_rosters(self):
+        """Odd rosters (proof r2): shared surnames to play on both sides (first and last name, the build's
+        short_names), a long name, no opponent (score.them null), an unknown listing string and a starter in doubt
+        with no cover each render with no JS error and print one team score per side in the hero, the Starters band
+        and the Wrap."""
+        now = datetime.now(timezone.utc)
+        later = (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def to_play(b, name, exp, **kw):
+            p = next(p for p in b["players"] if p["id"] == b["lineup"][0]["player_id"])
+            p.update(name=name, kickoff_utc=later, locked=False, game_state=None, actual_pts=None, exp_pts=exp, **kw)
+            return p
+
+        def shared(b):
+            to_play(b, "Ace Golf", 9.0)
+            next(p for p in b["players"] if p["name"] == "Late Golf")["name"] = "Bo Golf"
+            b["score"].update(left_them=["Ka Smith", "Le Smith"], rows_them=[{"name": "Ka Smith", "kickoff": later, "pts": 50.0},
+                                                                             {"name": "Le Smith", "kickoff": later, "pts": 54.2}])
+            return "Ace Golf, Bo Golf to play", "Ka Smith, Le Smith to play"
+
+        def long_name(b):
+            next(p for p in b["players"] if p["name"] == "Late Golf")["name"] = "Christopher Rodriguez-Washington III"
+            return "Rodriguez-Washington to play", "Smith, Jones to play"
+
+        def no_opponent(b):
+            b["score"].update(them=None, left_them=[], rows_them=[])
+            b["matchup"].update(opponent=None, their_mean=None)
+            return "Golf to play", None
+
+        def listing(status, cover):
+            def f(b):
+                g = next(p for p in b["players"] if p["name"] == "Late Golf")
+                g.update(p_play=0.8, healthy_pts=13.8, exp_pts=11.04, injury={**(g.get("injury") or {}), "status": status})
+                b["late_swap"] = [] if cover else b["late_swap"]
+                return "Golf to play", "Smith, Jones to play"
+            return f
+
+        for label, edit in (("shared surnames", shared), ("long name", long_name), ("no opponent", no_opponent),
+                            ("unknown listing", listing("Day-To-Day?", True)), ("in doubt, no cover", listing("Questionable", False))):
+            with self.subTest(label):
+                b, _ = self.team_score_board()
+                mark_me, mark_them = edit(b)
+                self.as_built(b)
+                f1 = lambda v: None if v is None else f"{v:.1f}"  # noqa: E731
+                self.render(b, f"team score, {label}", {"teamScore": {"me": f1(b["score"]["me"]), "them": f1(b["score"]["them"]),
+                                                                      "markMe": mark_me, "markThem": mark_them or ""}})
+
+    def test_no_board_score_prints_no_total(self):
+        """A board built before board.score (another team's kept last-good board): no team total anywhere, no
+        second computation, no JS error."""
+        b, _ = self.team_score_board()
+        b.pop("score")
+        self.render(b, "team score, none", {"teamScore": {"none": True}}, stamp=False)
+
     def test_wrap_live(self):
         """From the first kickoff the Wrap is that week: running score, game by game in kickoff order (beats for
         players who played, one quiet line for those still to play, no projection), what hit, my calls; last week's
@@ -2048,7 +2249,7 @@ class Page(unittest.TestCase):
         for what, page, words in (
                 ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
                  '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest at FLEX this week</summary></details></div>', 1)
-                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 .replace('el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 1),
                  r"shows the free-agent check outside How this works"),
                 ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
                  r"the free-agent check has 0 of 3 rows"),
@@ -2696,8 +2897,8 @@ class Page(unittest.TestCase):
                                                       r"closed bar has its median at 0\.0, not 7\.4 \(his range if he plays\)"),
         "the opened bar left on the whole week": (("${rangeBar(rangeOf(p), Math.max(1, +(rangeOf(p)?.p90) || 1) * 1.05)}", "${rangeBar(p.range, Math.max(1, +(p.range?.p90) || 1) * 1.05)}"),
                                                   r"opened bar has its median at 0\.0, not 7\.4"),
-        "a total of healthy numbers": (("s + rowPts(P[l.player_id], true), 0);", "s + (+shownPts(P[l.player_id]) || 0), 0);"),
-                                       r"starters' expected points add to [\d.]+ but the Starters total says"),
+        "a total of its own instead of board.score": (('${TS ? `<span class="tn">${tsNum(TS, "me")} pts', '${TS ? `<span class="tn">${tsNum({ ...TS, me: n1(TS.meV + 1) }, "me")} pts'),
+                                                      r"the Starters total says \"[\d.]+ pts.*\" but board.score.me is"),
         "a total without its mark": (("pts${sumMark}</span>", "pts</span>"), r"lacks the mark that it counts a starter in doubt at his chance"),
         "the mark on every total": (("&& isNum(P[l.player_id].exp_pts)) ? AST_SUM : \"\";", "&& isNum(P[l.player_id].exp_pts)) || true ? AST_SUM : \"\";"), None),
     }
@@ -3271,6 +3472,87 @@ class Page(unittest.TestCase):
                      "#subtitle": ["3 days ago"]},
             "notext": {"#alerts": ["update may have failed"]}}, files)
 
+    # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
+    LONGEST_GEN, LONGEST_SAST = "2026-09-16T21:59:00Z", "Wed, 16 Sept, 23:59 SAST"
+
+    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None, raw_gen=None) -> dict:
+        """The fixture board built age_h hours ago, its next scheduled build due_h hours ago (None: field left out;
+        raw: the field's literal value; raw_gen: generated_at's literal value)."""
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=age_h))
+        if raw_gen is not None:
+            b["generated_at"] = raw_gen
+        b.pop("build_due_utc", None)
+        if raw is not None:
+            b["build_due_utc"] = raw
+        elif due_h is not None:
+            b["build_due_utc"] = iso(now - timedelta(hours=due_h))
+        return b
+
+    def test_build_status(self):
+        """Owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top ... green
+        ... Orange for a little behind and red for faaar behind". No main view shows the old "update may have failed" /
+        "Build time unknown" for a board 2 h or 40 h old; How this works starts with one status line read from
+        board.build_due_utc: green to due + 1 h, orange to due + 6 h, red beyond, red when the field is missing or
+        garbage, green when due is still ahead even on a 20 h old board; words carry the state, 4.5:1 words and 3:1
+        dot, light and dark (smoke.mjs buildStatusCheck). One line at 360x640 and 390x664 (chief of staff, 29 Dec 2026:
+        the round-1 orange words wrapped at 390 px), the longest time the page prints ("Wed, 16 Sept, 23:59") included.
+        SHOTS_DIR saves status-<colour>-<theme>-<width>.png."""
+        shots = os.environ.get("SHOTS_DIR") or None
+        cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
+                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind · "),
+                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind · "),
+                 # either side of each cut-off, so a one-hour move of BUILD_OK_H or BUILD_FAR_H fails
+                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind · "),
+                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind · "),
+                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind · "),
+                 ("missing", "bad", self.status_board(None, 2.0), "Far behind · "),
+                 ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
+                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date"),
+                 # the longest time when() prints (a Wednesday in September, 23:59 SAST), orange and red
+                 ("orange longest", "warn", self.status_board(3.0, raw_gen=self.LONGEST_GEN), f"A little behind · {self.LONGEST_SAST}"),
+                 ("red longest", "bad", self.status_board(8.0, raw_gen=self.LONGEST_GEN), f"Far behind · {self.LONGEST_SAST}")]
+        for colour, want, b, words in cases:
+            with self.subTest(colour):
+                self.render(b, f"build status {colour}", {
+                    "buildStatus": {"want": want, "colour": colour, "shots": shots if colour in ("green", "orange", "red") else None},
+                    "buildStatusOnly": True, "text": {"#about #build-status": [words]}})
+        no_time = self.status_board(None, 2.0)
+        no_time["generated_at"] = "not a time"
+        self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
+                                                       "text": {"#about #build-status": ["Far behind · build time unknown"]}})
+
+    def test_build_status_breaks(self):
+        """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
+        breaks = [("ok cut-off 0.25 h", self.status_board(0.5), "good", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 0.25,")),
+                  ("ok cut-off 4 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 4,")),
+                  ("far cut-off 2 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 2;")),
+                  ("far cut-off 10 h", self.status_board(8.0, 40.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 10;")),
+                  ("ok cut-off 2 h", self.status_board(1.5, 3.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 2,")),
+                  ("far cut-off 5 h", self.status_board(5.5, 7.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 5;")),
+                  ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
+                  ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
+                  ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
+                      "  }   // the build's own status is the first line of How this works",
+                      '  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`);\n  //'))]
+        for name, b, want, page in breaks:
+            with self.subTest(name):
+                out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name} passed")
+        # Bar W: the round-1 words back (they wrapped at 390 px) fail on the one-line check itself, the smoke's words
+        # pattern widened to accept them so only the height can catch it.
+        round1 = lambda h: h.replace(  # noqa: E731
+            '`${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`',
+            '`${tone === "warn" ? "A little behind" : "Far behind"}: ${gen ? `last update ${gen} SAST` : "build time unknown"}`')
+        for colour, want, due in (("orange", "warn", 3.0), ("red", "bad", 8.0)):
+            with self.subTest(f"round-1 words {colour}"):
+                out = self.run_smoke(self.status_board(due, raw_gen=self.LONGEST_GEN), f"build status break: round-1 words {colour}",
+                                     {"buildStatus": {"want": want}, "buildStatusOnly": True, "bsWordsAny": True}, page=round1)
+                self.assertNotEqual(out.returncode, 0, f"round-1 {colour} words passed")
+                self.assertIn("taller than one line", out.stdout + out.stderr)
+
     # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
     # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
     # moved to Week 15 with a bracket state for roster 11.
@@ -3483,7 +3765,7 @@ class Page(unittest.TestCase):
                "lineup or lineup advice shown on a week with no game")
         broken("no label", "toilet", lambda h: h.replace("const L = bracketLabel(n); return L ?", "const L = null; return L ?", 1), "no label saying which bracket")
         broken("playoff columns", "toilet", lambda h: h.replace("if (L.bracket) return bracketOdds(L, b);", "", 1), "columns shown once seeding is fixed")
-        broken("menu line", "toilet", lambda h: h.replace('`last place ${Math.round((me.last_prob || 0) * 100)}%`', '"playoffs 0%"', 1), "the League menu line reads")
+        broken("menu line", "toilet", lambda h: h.replace('`last place ${pOdds(me.last_prob || 0)}`', '"playoffs 0%"', 1), "the League menu line reads")
         broken("future no_game", "place", lambda h: h.replace("const NG = ((F && F.no_game)", "const NG = ((null && F.no_game)", 1), "no-game Week 17")
         broken("coming no_game", "out", lambda h: h.replace("data-nogame=", "data-nogam=", 2), "doesn't list Week 17 as no game")
         broken("league suggestion repeats the card", "toilet", lambda h: h.replace('league: ["#bracket-odds"', 'league: ["#nothing"', 1),

@@ -25,6 +25,10 @@ RULE = {"kind": "monitor", "min_weeks": 6, "z": "protocol.SEASON_BLOCK_Z", "rows
 TEAMS = [f"T{i:02d}" for i in range(32)]
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def rows(weeks, harm=lambda w: 0.0, seed=1, games=8, per=3, sd=4.0, level=False, mirror=False):
     """Graded rows (week, cluster, off, on, actual): `games` team-games a week, `per` rows each. on = off pushed
     away from the actual by harm(w) (+ a little noise), so harm > 0 = the change misses by more. level: on == off.
@@ -407,7 +411,7 @@ class LineEstimateGuard(unittest.TestCase):
 
     def test_live_entry(self):
         doc, warns = SG.load(SG.DEFAULT)
-        self.assertEqual((len(doc["changes"]), warns), (6, []))   # 6: qb_rush_k_scr_db added (owner, 28 Dec 2026: "Switch on all six")
+        self.assertEqual((len(doc["changes"]), warns), (8, []))   # 8: + qb_rush_k_scr_db (owner, 28 Dec 2026: "Switch on all six"), returns_lead_rb (29 Dec: "Just these two"), later_delivery (29 Dec: "Switch on anyway")
         e = self.live()
         self.assertNotIn("state", e)                        # evaluated, not refused
         self.assertEqual(e["pos"], "RB,WR,TE")
@@ -614,7 +618,9 @@ class LedgerKinds(unittest.TestCase):
         self.assertEqual(warns, [])
         ids = {e["id"]: e for e in doc["changes"]}
         self.assertEqual(set(ids), {"rb_share_split", "qb_hurt_this_week", "qb_own_model", "mate_in_doubt_mix",
-                                    "line_estimate_volume", "qb_rush_k_scr_db"})   # + qb_rush.K_SCR_DB (owner, 28 Dec)
+                                    "line_estimate_volume", "qb_rush_k_scr_db",   # + qb_rush.K_SCR_DB (owner, 28 Dec)
+                                    "returns_lead_rb",                            # + returns.LEAD RB (owner, 29 Dec)
+                                    "later_delivery"})                            # + delivery settings (owner, 29 Dec)
         h = ids["qb_hurt_this_week"]
         self.assertEqual((h["rule"]["kind"], h["rule"]["min_cases"]), ("monitor_cases", SG.GUARD_MIN_CASES))
         self.assertEqual(h["remembers"], {"season": 2025, "pair": "0->family", "z": -2.57})
@@ -646,6 +652,7 @@ class LedgerKinds(unittest.TestCase):
         self.assertEqual([e["id"] for e in doc["changes"]], ["own_switch_pos"])
         self.assertEqual(doc["changes"][0]["seasons"]["2026"]["missing_weeks"], [4])
 
+    @needs_assets("data/returns_params.json")
     def test_flag_switches_nothing_off(self):
         files = [ROOT / "data" / "returns_params.json", ROOT / "data" / "own_switch.json", ROOT / "scripts" / "with_without.py"]
         before = [f.read_bytes() for f in files]
@@ -675,6 +682,70 @@ class LedgerKinds(unittest.TestCase):
         doc, warns = SG.load_merged(None, ent, ledger=self.d / "led.json")
         self.assertEqual(len(warns), 1)
         self.assertFalse(SG.fired(doc["changes"][0], 2027))
+
+
+class ReturnsLeadGuard(unittest.TestCase):
+    """data/season_guard.json's returns_lead_rb (owner, 29 Dec 2026, option card job 5: "Just these two
+    (Recommended)" = the two returns gates on "with lam refit and an RB 2021 season guard"). It remembers RB 2021,
+    z -2.12 for returns.LEAD alone (round 1); as served, with both gates on, that cell is z -1.31."""
+
+    def test_entry_and_applied(self):
+        import derived_keyrole as DK
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        e = next(x for x in doc["changes"] if x["id"] == "returns_lead_rb")
+        self.assertEqual((e["pos"], e["remembers"]["season"], e["remembers"]["z"], e["remembers"]["as_served_z"]),
+                         ("RB", 2021, -2.12, -1.31))
+        self.assertEqual(e["rule"], {"kind": "monitor", "min_weeks": SG.GUARD_MIN_WEEKS,
+                                     "z": "protocol.SEASON_BLOCK_Z", "rows": "all"})
+        self.assertEqual(e["switch"], {"kind": "derived_keyrole_value", "remove": ["returns.LEAD"]})
+        self.assertIn("Just these two", e["owner"][0])
+        self.assertFalse(SG.applied(e))                 # live: ON True and returns.LEAD served, so not switched off
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "SERVED", ("returns.LEAD", "returns.INFLATED")):
+            self.assertFalse(SG.applied(e))
+        with mock.patch.object(DK, "ON", False):
+            self.assertTrue(SG.applied(e))
+        with mock.patch.object(DK, "ON", True), mock.patch.object(DK, "SERVED", ("returns.INFLATED",)):
+            self.assertTrue(SG.applied(e))              # no longer served: the switch-off has landed
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_keyrole_value", "remove": ["returns.NOPE"]})))
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_keyrole_value", "remove": []})))
+
+
+class LaterDeliveryGuard(unittest.TestCase):
+    """data/season_guard.json's later_delivery (owner, 29 Dec 2026, option card job 7: "Switch on anyway" = the six
+    derived delivery settings served, with delivery.TABLE refitted to 15 horizons). Since 29 Dec 2026 ("Rest-of-season
+    totals (Recommended)") it watches rest-of-season totals and remembers 2023 (z -3.35) and 2024 (z -2.31), the
+    served arm's sum seasons clearly worse (reports/delivery_on.json; tests/test_season_guard_ros.py)."""
+
+    SIX = ["delivery.PRIOR", "delivery.STARTER_SNAP", "delivery.RETURN_GAMES", "delivery.MIN_LEVEL",
+           "delivery.MIN_P_PLAY", "delivery.HORIZONS"]
+
+    def test_entry_and_applied(self):
+        import derived_later as DLR
+        doc, warns = SG.load(SG.DEFAULT)
+        self.assertEqual(warns, [])
+        e = next(x for x in doc["changes"] if x["id"] == "later_delivery")
+        self.assertNotIn("state", e)                    # evaluated, not refused
+        self.assertEqual((e["pos"], e["adopted"], e["remembers"]),
+                         ("all", "2026-12-29", {"measure": "ros_sum", "seasons": [{"season": 2023, "z": -3.35},
+                                                                                  {"season": 2024, "z": -2.31}]}))
+        self.assertEqual(e["rule"], {"kind": "monitor", "measure": "ros_sum", "min_weeks": SG.GUARD_MIN_WEEKS,
+                                     "z": "protocol.SEASON_BLOCK_Z", "rows": "all"})
+        self.assertEqual(e["switch"], {"kind": "derived_later_value", "remove": self.SIX})
+        self.assertIn("Switch on anyway", e["owner"][0])
+        self.assertIn("derived_later_value", SG.APPLIED)
+        self.assertFalse(SG.applied(e))                 # live: ON True and all six served, so not switched off
+        with mock.patch.object(DLR, "ON", False):
+            self.assertTrue(SG.applied(e))
+        with mock.patch.object(DLR, "ON", True), mock.patch.object(DLR, "SERVED", ("delivery.PRIOR",)):
+            self.assertFalse(SG.applied(e))             # one still served: not off
+        with mock.patch.object(DLR, "ON", True), mock.patch.object(DLR, "SERVED", ()):
+            self.assertTrue(SG.applied(e))              # none served: the switch-off has landed
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_later_value", "remove": ["delivery.NOPE"]})))
+        with self.assertRaises(ValueError):
+            SG._derived_later_applied({"kind": "derived_later_value", "remove": ["returns.LEAD"]})
+        self.assertFalse(SG.applied(dict(e, switch={"kind": "derived_later_value", "remove": []})))
+        self.assertIsNone(SG.page_line(e, 2027))       # nothing graded: no page line
 
 
 class QbRushGuard(unittest.TestCase):

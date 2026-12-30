@@ -51,6 +51,7 @@ arm() {  # arm NAME CODE ROWS SNAP(optional: copy after labels)
 L=$C/logs
 echo "setup $(ts)"
 mkdir -p $C/ledger $C/bt_head $C/packs0
+# NOTE: the ledger moved to the private repo louis-swanepoel1/nfl_fantasy_ledger (29 Dec 2026): fetch it as ledger/ledger (scripts/ledger.py fetch_command) and pass that ref for origin/ledger
 (cd $TREE && git archive origin/ledger) | tar -x -C $C/ledger
 (cd $TREE && git archive origin/blend-train) | tar -x -C $C/bt_head
 cp $TREE/data/training/rows_20*.json.gz $C/packs0/

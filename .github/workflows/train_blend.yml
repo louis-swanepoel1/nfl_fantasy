@@ -2,9 +2,10 @@ name: Train the model blend (weekly)
 
 # The blend's weekly refit (reports/foundation_training_job.md): refresh the season's data, rebuild the feature
 # store, labels and matrices, extend the walk-forward file by the graded week, fit the exports as of the next week
-# and commit them, with the walk-forward file, to the "blend-train" branch. The board build (board.yml) takes an
-# export from that branch when it is newer than main's data/models, and only while the blend switch is on.
-# Nothing here touches main or deploys.
+# and commit them, with the walk-forward file, to the "blend-train" branch of the PRIVATE repo $LEDGER_REPO, then
+# push the fitted exports to its `assets` branch (scripts/assets.py push; reports/private_assets.md). The board build
+# (board.yml) fetches the assets and takes an export from the private blend-train when it is newer, only while the
+# blend switch is on. Nothing here touches this public repo's branches or deploys.
 
 on:
   schedule:
@@ -32,16 +33,64 @@ on:
         description: "Re-extend week W and refit even when the exports are up to date"
         type: boolean
         default: false
+      slot:
+        description: "On-time run: the exact text of the schedule cron this run stands for, e.g. '17 13 * 9-12 2' (docs/timer_setup.md); leave season, week and force blank; that cron's late run then trains nothing"
+        type: string
+        default: ""
 
 permissions:
-  contents: write   # the exports and stores are pushed to the "blend-train" branch
+  contents: read    # nothing is pushed to this public repo: blend-train and the assets go to the private $LEDGER_REPO
+
+# The private repo (owner/name), set once here as in board.yml: the prediction ledger (read), the training branch
+# and the assets (read and pushed), all with the LEDGER_TOKEN secret.
+env:
+  LEDGER_REPO: louis-swanepoel1/nfl_fantasy_ledger
 
 concurrency:
   group: train-blend
   cancel-in-progress: false
 
 jobs:
+  # On-time runs (owner, option card 29 Dec 2026: "Start builds on time ourselves (Recommended)"): an outside timer
+  # (docs/timer_setup.md) dispatches this workflow at each schedule cron's time with input slot=<that cron's exact
+  # text>; nothing below reads github.event_name or github.event.schedule, so a slot dispatch with blank season,
+  # week and force trains exactly like that cron's run. This job (scripts/slot_gate.py --workflow train_blend.yml)
+  # makes GitHub's own late cron for a slot already trained train nothing: it skips when another run on main for the
+  # same slot, created since the slot's latest firing (2 min early allowed), has its train job succeeded or still
+  # running; no such run, a failed or cancelled one, or any read that fails trains (fail-open). An unknown slot, or
+  # a slot dispatch that also sets season, week or force, fails here before any training. The concurrency group
+  # train-blend already runs one at a time, so a late cron queued behind the timer's run decides after it. A
+  # dispatch whose preflight stopped ("re-run later") concluded success and so also stops that day's late cron;
+  # Wednesday's catch-up cron (and its own slot) covers that. Its step's name carries the slot (read from the jobs
+  # API later); its permissions are its own (the workflow's contents: write stays for the train job).
+  slot:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.slot != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      build: ${{ steps.slot.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            .github/workflows
+      - id: slot
+        name: "Slot ${{ github.event.schedule || inputs.slot }}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT_EVENT: ${{ github.event_name }}
+          SLOT: ${{ github.event.schedule || inputs.slot }}
+          SLOT_EXTRA: ${{ inputs.season != '' || inputs.week != '' || inputs.force }}
+        run: python3 scripts/slot_gate.py --workflow train_blend.yml
+
   train:
+    needs: slot
+    # A skipped slot job (a manual run without a slot) trains; otherwise only when the slot job said build.
+    if: ${{ !cancelled() && (needs.slot.result == 'skipped' || needs.slot.outputs.build == 'true') }}
     runs-on: ubuntu-latest
     # Measured locally: ~15 minutes with the caches, ~35 with none (store from scratch). A runner is slower and
     # downloads more on a cold cache; past this the job is killed and nothing is committed.
@@ -57,16 +106,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The must-not-lose stores live on the "blend-train" branch, not in a cache: the keyed walk-forward file
-      # (.cache/blend/wf; losing it means a full refit from the bake-off's units), the champion's walk-forward
-      # numbers and RB's family picks. The branch's exports replace data/models where newer. No branch: the job
-      # stops here (it could never commit: without a walk-forward store the run fails).
+      # Private assets (data/models, the fitted settings files, the rank history; reports/private_assets.md) from the
+      # private $LEDGER_REPO's `assets` branch, before anything reads them. A missing token warns here and fails at
+      # the training branch below.
+      - name: Fetch private assets
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py fetch
+
+      # The must-not-lose stores live on the "blend-train" branch of the PRIVATE repo $LEDGER_REPO (owner, 29 Dec
+      # 2026: models move to the private repo), not in a cache: the keyed walk-forward file (.cache/blend/wf; losing
+      # it means a full refit from the bake-off's units), the champion's walk-forward numbers and RB's family picks.
+      # The branch's exports replace data/models where newer. No token or no branch: the job stops here (it could
+      # never commit: without a walk-forward store the run fails).
       - name: Check out the training branch
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
           git config user.name "board-bot"
           git config user.email "board-bot@users.noreply.github.com"
-          if ! git fetch -q origin blend-train:blend-train; then
-            echo "::error::no blend-train branch: seed it first (reports/foundation_training_job.md, first run, step 1)"
+          [ -n "$LEDGER_TOKEN" ] || { echo "::error::LEDGER_TOKEN secret missing: the training branch is in the private repo"; exit 1; }
+          if ! git -c http.https://github.com/.extraheader= fetch -q "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" blend-train:blend-train 2>/dev/null; then
+            echo "::error::no blend-train branch in the private repo: seed it first (reports/foundation_training_job.md, first run, step 1)"
             exit 1
           fi
           git worktree add -q ../blend-train blend-train
@@ -156,15 +217,20 @@ jobs:
           fi
 
       # The prediction ledger's recorded expert-rank scrapes, read only (an archive of its signals files: no worktree,
-      # nothing here can push to it). The rank member's training rows after the history pack's last scrape
+      # nothing here can push to it), from the private $LEDGER_REPO with the LEDGER_TOKEN secret (owner, 29 Dec 2026:
+      # "Move the ledger private"); never this public repo. The rank member's training rows after the history pack's last scrape
       # (data/training/ecr_hist.json.gz, 27 Nov 2026) read the same scrapes the live build served
       # (ecr_hist.add_ledger through ranks/feats.source, LEDGER_DIR below). Without them those rows are unranked,
       # and `extend` would keep that gap, so a missing ledger fails the job.
       - name: Expert-rank scrapes from the prediction ledger (read only)
         if: steps.pre.outputs.todo == 'true'
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
           rm -rf ../ledger && mkdir -p ../ledger
-          git fetch -q --depth 1 origin ledger || { echo "::error::no ledger branch: training ranks would stop at the history pack"; exit 1; }
+          [ -n "$LEDGER_TOKEN" ] || { echo "::error::LEDGER_TOKEN secret missing: training ranks would stop at the history pack"; exit 1; }
+          git -c http.https://github.com/.extraheader= fetch -q --depth 1 "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger 2>/dev/null \
+            || { echo "::error::no ledger branch in $LEDGER_REPO (or LEDGER_TOKEN can't read it): training ranks would stop at the history pack"; exit 1; }
           git archive FETCH_HEAD -- ':(glob)*/signals_week_*.json' > ../ledger.tar
           tar -x -C ../ledger -f ../ledger.tar
           ls ../ledger/*/signals_week_*.json
@@ -239,13 +305,26 @@ jobs:
       # run never publishes a half-written export. The guard's files go with it only when the guard step said ok.
       - name: Commit the exports and stores to the training branch
         if: success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
         run: |
           python scripts/dev/train_weekly.py save-store ../blend-train
           cd ../blend-train
           git add -A
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -qm "Blend exports as of $(python3 -c 'import json; e = json.load(open("models/blend_RB/export.json")); print(e["season"], "week", e["week"])') (run ${{ github.run_id }})"
-          git push -q origin blend-train
+          git -c http.https://github.com/.extraheader= push -q "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" blend-train:blend-train 2>/dev/null \
+            || { echo "::error::blend-train not pushed to the private repo"; exit 1; }
+
+      # The fitted exports (data/models) and line-estimate params are private assets: pushed to the private `assets`
+      # branch so the next board build's fetch has them (scripts/assets.py push: changed MANIFEST files only, names
+      # printed, never contents; never deletes). blend-train above stays the store of record (walk-forward files,
+      # labels, tuning choices). Same rules as the commit: a full run, from main.
+      - name: Push the fitted assets to the private repo
+        if: success() && github.ref == 'refs/heads/main' && steps.pre.outputs.todo == 'true'
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: python3 scripts/assets.py push -m "Assets, blend exports (train_blend run ${{ github.run_id }})"
 
       - name: Save the training cache
         if: success() && steps.pre.outputs.todo == 'true'
@@ -269,14 +348,13 @@ jobs:
             .cache/combine.csv
           key: train-${{ github.run_id }}
 
-      # The run's step timings, and on a branch other than main the exports, for a look (nothing is committed).
+      # The run's step timings, for a look (nothing is committed). Never the exports or any private asset: an
+      # artifact of this public repo can be downloaded by anyone (reports/private_assets.md).
       - name: Upload the run report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: train-blend-${{ github.run_id }}
-          path: |
-            .cache/blend/train_weekly.json
-            data/models
+          path: .cache/blend/train_weekly.json
           retention-days: 14
           if-no-files-found: ignore

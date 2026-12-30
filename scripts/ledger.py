@@ -7,8 +7,14 @@ before the game, not a recomputation. Lineup, waiver targets and bids, K/DEF
 advice and matchup odds are recorded the same way (frozen at the first lock).
 
 Files: <ledger_dir>/<season>/week_<WW>.json. In CI the ledger lives on the
-`ledger` branch (see .github/workflows/board.yml), so it survives deploys
-without adding commits to main.
+`ledger` branch of a separate PRIVATE repo (LEDGER_REPO, default louis-swanepoel1/nfl_fantasy_ledger;
+owner, 29 Dec 2026: "Move the ledger private"), read and pushed with the LEDGER_TOKEN secret (see
+.github/workflows/board.yml), so the factor tables stay off the public code repo. Without the secret a build
+records nothing and the page says so (UNRECORDED_ENV, unrecorded_warning); it never falls back to the public repo.
+A local run fetches it first (fetch_command), then reads ledger_ref():
+
+    git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger
+    python scripts/grade_ledger.py              # --git-ref defaults to ledger_ref() (env LEDGER_REF, else ledger/ledger)
 
     python scripts/ledger.py update data/ledger_board.json ledger   (the full board; board.json is published without weights)
 
@@ -41,11 +47,45 @@ build polls only players with new news (`news_text_polled_state`).
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import own_model as OM
+
+# Where the ledger lives: the one place scripts read it from (a template copy sets LEDGER_REPO, and LEDGER_REF for
+# a local ref of another name). The workflows set LEDGER_REPO once each (board.yml, train_blend.yml).
+LEDGER_REPO = "louis-swanepoel1/nfl_fantasy_ledger"
+LEDGER_BRANCH = "ledger"
+LOCAL_REF = "ledger/ledger"            # refs/remotes/ledger/ledger, written by fetch_command()
+UNRECORDED_ENV = "LEDGER_UNRECORDED"   # set by board.yml when the ledger can't be checked out (its reason)
+
+
+def ledger_repo() -> str:
+    """owner/name of the private ledger repo (env LEDGER_REPO, else LEDGER_REPO)."""
+    return os.environ.get("LEDGER_REPO") or LEDGER_REPO
+
+
+def ledger_ref() -> str:
+    """The local git ref scripts read the ledger from by default (env LEDGER_REF, else LOCAL_REF)."""
+    return os.environ.get("LEDGER_REF") or LOCAL_REF
+
+
+def fetch_command() -> str:
+    """The command a local run uses to fetch the ledger into LOCAL_REF (your own GitHub login reads it)."""
+    return f"git fetch https://github.com/{ledger_repo()} {LEDGER_BRANCH}:refs/remotes/{LOCAL_REF}"
+
+
+def missing_ref_message(ref: str) -> str:
+    return f"no ledger at git ref {ref!r}: fetch it first ({fetch_command()}) or pass --git-ref / --ledger"
+
+
+def unrecorded_warning(env=None) -> str | None:
+    """The page warning when CI could not check the ledger out (missing LEDGER_TOKEN, repo unreachable), or None."""
+    reason = (os.environ if env is None else env).get(UNRECORDED_ENV, "").strip()
+    return f"Prediction ledger not recorded this build ({reason})" if reason else None
+
 
 PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_pts", "p_play", "vol_pts",
                "range", "suggested", "slot", "adjustments",
@@ -75,6 +115,27 @@ FIRST_KEYS = ("published_at", "exp_pts", "healthy_pts", "mean_pts", "own_pts", "
 MATCHUP_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob", "their_beat_median_prob", "opponent",
                 "opponent_roster_id", "my_lineup", "league_games")
 MAX_BUILDS = 200     # build times kept a week (the grader's "last build before his kickoff")
+
+
+ROS_KEYS = ("ros_weekly", "ros_if_plays", "ros_delivery")   # ros.weekly, ros.weekly_if_plays, ros.delivery
+
+
+def ros_fields(ros) -> dict:
+    """{ros_weekly, ros_if_plays, ros_delivery}, each {week (str): value} over the delivered weeks (ros.delivery's,
+    scripts/delivery.deliver), from a board row's ros; {} when the card carries no delivery factors (an
+    absence-priced card, a DEF, no later weeks). The season guard's rest-of-season totals read them
+    (season_guard.ledger_ros_pairs); ledger only, never published (the full board's ros is already public)."""
+    if not isinstance(ros, dict) or not isinstance(ros.get("delivery"), dict) or not ros["delivery"]:
+        return {}
+    from weekkeys import wk_get, wk_items
+    weeks = [w for w, _ in wk_items(ros["delivery"])]
+    if not weeks:
+        return {}
+    ip = ros.get("weekly_if_plays") if isinstance(ros.get("weekly_if_plays"), dict) else {}
+    on = ros.get("weekly") if isinstance(ros.get("weekly"), dict) else {}
+    return {"ros_weekly": {str(w): wk_get(on, w) for w in weeks},
+            "ros_if_plays": {str(w): wk_get(ip, w) for w in weeks},
+            "ros_delivery": {str(w): wk_get(ros["delivery"], w) for w in weeks}}
 
 
 def first_of(entry: dict) -> dict:
@@ -162,6 +223,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                 entry["trig"] = p["matrix"]["trig"]
             if (p.get("matrix") or {}).get("hi_line"):     # the high-line lift's g, applied after the lean
                 entry["hi_line"] = p["matrix"]["hi_line"]
+        # The rest-of-season guard's numbers (season_guard.ledger_ros_pairs, later_delivery): his published later
+        # weeks, the same weeks if he plays and their delivery factors; only on a delivered card. Not in FIRST_KEYS.
+        entry.update(ros_fields(p.get("ros")))
         entry["published_at"] = board.get("generated_at")
         if owner_rid is not None:
             entry["roster"] = owner_rid

@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 sys.path.insert(0, os.path.dirname(__file__))
 import fixtures  # noqa: E402
 import model  # noqa: E402
+import delivery  # noqa: E402
 import waivers  # noqa: E402
 import line_estimate  # noqa: E402
 from model import LAST_REG_WEEK  # noqa: E402
@@ -265,9 +266,12 @@ class QBFloor(unittest.TestCase):
             board(my_out=True)
         dc = made[0]
         j = dc.slots.index("QB")
-        # The cards' delivered basis (delivery.py) puts later weeks a little under the 7.0 a week.
+        # The cards' delivered basis (delivery.py) puts later weeks under the 7.0 a week, by the horizon's factor
+        # (refit 29 Dec 2026: down to 0.715 fifteen weeks out).
+        lo = min(delivery.TABLE["pooled"].values()) * 7.0 - 0.01
         fl = [dc.floors[w][j] for w in dc.weeks]
-        self.assertTrue(fl and all(0.8 * 7.0 < f <= 7.0 for f in fl), fl)
+        self.assertTrue(fl and all(lo < f <= 7.0 for f in fl), fl)
+        self.assertEqual(fl, sorted(fl, reverse=True), "further ahead never delivers more")
 
 
 class UnvaluedStarter(unittest.TestCase):

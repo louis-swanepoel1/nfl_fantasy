@@ -279,6 +279,8 @@ def main():
                "note": "scripts/dev/qbkcalib/run.py --params; reports/play_calib_qb_k.md"}
         (ROOT / "data" / "play_calib_qbk.json").write_text(json.dumps(out, indent=1) + "\n")
         print("wrote data/play_calib_qbk.json", out["coef"])
+        import assets
+        assets.note_written(ROOT / "data" / "play_calib_qbk.json")
 
 
 if __name__ == "__main__":

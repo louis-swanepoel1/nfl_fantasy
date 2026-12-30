@@ -27,6 +27,8 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //   "views": [["league", [headings]]], "noLeague": true (League stays out of the menu),
 //   "exact": {"css selector": exact number of matches},
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
+//   "buildStatus": {"want": "good"|"warn"|"bad", "shots": dir, "colour": "green"} (the build status flow; with
+//   "buildStatusOnly": true the full view loop is skipped; "bsWordsAny": true skips the words pattern),
 //   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
 //   "url": "?team=4" (open the page with this query; default the plain page),
 //   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
@@ -319,6 +321,98 @@ async function multiFlow(scheme, M) {
 // himself as the lead ("Robinson's backup" under Brian Robinson Jr. behind Bijan Robinson). Run on the open page.
 const GS_SUFFIX = new Set(["jr", "sr", "ii", "iii", "iv", "v"]);
 const gsLast = n => { const w = String(n || "").split(/\s+/).filter(x => x && !GS_SUFFIX.has(x.replace(/\./g, "").toLowerCase())); return w.length ? w[w.length - 1] : ""; };
+// ---- Build status (owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top
+// ... green ... Orange for a little behind and red for faaar behind"). The smoke's own twin of the page's rule, so a
+// moved cut-off fails: board.build_due_utc (scripts/build_due.py) is when the schedule makes the next build; green
+// while now <= due + 1 h, orange to due + 6 h, red beyond or when the field is missing or unreadable. The line is the
+// first thing in How this works (role=status, a dot plus words, never colour alone), within the cap, its words at
+// 4.5:1 and its dot at 3:1 against its own background; no view of the main page carries the old warning.
+const BS_OK_H = 1, BS_FAR_H = 6;
+const OLD_WARN = /update may have failed|Build time unknown/;
+const bsWant = (b, now) => {
+  const due = b && typeof b.build_due_utc === "string" ? Date.parse(b.build_due_utc) : NaN;
+  const late = (now - due) / 3600000;
+  return !isFinite(late) ? "bad" : late <= BS_OK_H ? "good" : late <= BS_FAR_H ? "warn" : "bad";
+};
+// The words carry the state without colour: the owner's "a little behind" / "far behind", then the build time in SAST.
+const BS_WORDS = { good: /^Up to date$/, warn: /^A little behind · (\S.* SAST|build time unknown)$/, bad: /^Far behind · (\S.* SAST|build time unknown)$/ };
+const lum = rgb => { const c = rgb.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+async function buildStatusCheck(page, tag, b, want) {
+  const got = await page.evaluate(() => {
+    const el = document.querySelector("#about > :first-child");
+    if (!el) return null;
+    const rgb = s => (s.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    let bgEl = el, bg = rgb(getComputedStyle(el).backgroundColor);
+    while (bgEl && (bg.length === 4 && bg[3] === 0)) { bgEl = bgEl.parentElement; bg = bgEl ? rgb(getComputedStyle(bgEl).backgroundColor) : [255, 255, 255]; }
+    const dot = el.querySelector(".bdot");
+    return { id: el.id, role: el.getAttribute("role"), cls: el.className, text: el.textContent.replace(/\s+/g, " ").trim(),
+      color: rgb(getComputedStyle(el).color), bg: bg.slice(0, 3), dot: dot ? rgb(getComputedStyle(dot).backgroundColor).slice(0, 3) : null,
+      dotHidden: dot ? dot.getAttribute("aria-hidden") : null, h: el.getBoundingClientRect().height, w: el.getBoundingClientRect().width,
+      ...(() => {   // one line: the text's line boxes (distinct tops of a range over it) and the box's height vs one line
+        const cs = getComputedStyle(el), texts = [...el.childNodes].filter(n => n.nodeType === 3);
+        const rects = texts.flatMap(n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; }).filter(r => r.width > 0 && r.height > 0);
+        const lines = new Set(rects.map(r => Math.round(r.top))).size;
+        const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+        const textW = texts.reduce((w, n) => { const r = document.createRange(); r.selectNodeContents(n); return w + r.getBoundingClientRect().width; }, 0);
+        const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const used = textW + (dot ? dot.getBoundingClientRect().width + (parseFloat(cs.columnGap) || 0) : 0);
+        return { lines, oneLineH: lh + pad, fontPx: parseFloat(cs.fontSize), spare: Math.round(inner - used), vw: window.innerWidth };
+      })() };
+  });
+  if (!got || got.id !== "build-status") { fail.push(`${tag}: How this works doesn't start with the build status line (${got ? got.id || got.cls : "empty"})`); return; }
+  const exp = want || bsWant(b, Date.now());
+  const state = ["good", "warn", "bad"].find(s => got.cls.split(/\s+/).includes(s));
+  if (state !== exp) fail.push(`${tag}: build status is "${state}" ("${got.text}"), expected "${exp}" (due ${b && b.build_due_utc})`);
+  // expect.bsWordsAny (test_build_status_breaks only): skip the words pattern so the one-line check alone must catch a break
+  if (!expect.bsWordsAny && !BS_WORDS[exp].test(got.text)) fail.push(`${tag}: build status words "${got.text}" don't say "${exp}"`);
+  if (got.role !== "status") fail.push(`${tag}: the build status line has no role=status`);
+  if (!got.dot || got.dotHidden !== "true") fail.push(`${tag}: the build status line has no aria-hidden dot`);
+  // one line at every width (360 and 390 px): taller than line-height plus padding, or two line boxes, fails
+  if (got.lines > 1 || got.h > got.oneLineH + 1) fail.push(`${tag}: the build status line is taller than one line at ${got.vw}px (${got.lines} lines, ${got.h.toFixed(1)}px vs ${got.oneLineH.toFixed(1)}px): "${got.text}"`);
+  if (got.fontPx !== 13) fail.push(`${tag}: the build status line is ${got.fontPx}px, not 13px`);
+  if (got.text.length > 140 || (got.text.match(/[.!?](\s|$)/g) || []).length > 2) fail.push(`${tag}: the build status line is over the cap: "${got.text}"`);
+  const tr = ratio(got.color.slice(0, 3), got.bg), dr = got.dot ? ratio(got.dot, got.bg) : 0;
+  if (tr < 4.5) fail.push(`${tag}: build status words at ${tr.toFixed(2)}:1, under 4.5:1`);
+  if (dr < 3) fail.push(`${tag}: build status dot at ${dr.toFixed(2)}:1, under 3:1`);
+  return { state, text: got.text, text_ratio: +tr.toFixed(2), dot_ratio: +dr.toFixed(2), width: got.vw, lines: got.lines, spare_px: got.spare };
+}
+// The main page's views (This week, Waivers, Start/Sit, Wrap, League, Trades) never carry the old warning.
+async function noOldWarning(page, tag) {
+  const t = await page.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
+  if (OLD_WARN.test(t)) fail.push(`${tag}: the main page still shows "${t.match(OLD_WARN)[0]}"`);
+}
+// expect.buildStatus = {want: "good"|"warn"|"bad", shots: dir, colour: name}: a quick flow, both themes: every main
+// view without the old warning, then How this works' first line (screenshot status-<colour>-<theme>-<width>.png).
+// Both phone widths (360x640, 390x664), both themes; the line must stay one line at each.
+async function buildStatusFlow(B) {
+  for (const [vw, vh] of [[360, 640], [390, 664]]) for (const scheme of ["light", "dark"]) {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: vw, height: vh }, colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
+    const page = await ctx.newPage();
+    const tag = `${scheme}/${vw}/build-status`;
+    page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    for (const v of ["week", "waivers", "startsit", "wrap", "league", "trades"]) {
+      if (await page.isVisible(`nav [data-view="${v}"]`)) await page.click(`nav [data-view="${v}"]`);
+      else if (await page.$(`#sheet [data-go="${v}"]:not([hidden])`)) { await page.click("#morebtn"); await page.click(`#sheet [data-go="${v}"]`); }
+      else continue;
+      await page.waitForFunction(id => !document.getElementById(id).hidden, v, { timeout: 3000 }).catch(() => {});
+      await noOldWarning(page, `${tag}/${v}`);
+    }
+    await page.click("#infobtn");
+    await page.waitForFunction(() => !document.getElementById("about").hidden);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const r = await buildStatusCheck(page, tag, board, B.want);
+    const o = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (o > 1) fail.push(`${tag}: page scrolls sideways by ${o}px`);
+    if (r) console.log(`build-status ${scheme} ${vw}: ${JSON.stringify(r)}`);
+    if (B.shots) await page.screenshot({ path: path.join(B.shots, `status-${B.colour || (r && r.state)}-${scheme}-${vw}.png`) });
+    await ctx.close();
+  }
+}
+
 async function goodStashCheck(page, tag, B) {
   const GS = (((B || {}).waivers || {}).good_stashes || []).filter(Boolean).slice(0, 5);
   const rows = await page.evaluate(() => {
@@ -636,9 +730,11 @@ async function startSitFlow(page, scheme, hasTrades) {
     if (ys.length === 2 && ys[0].some((y, i) => Math.abs(y - ys[1][i]) > 1)) fail.push(`${tag}/${lbl}: the table rows start at different heights (${ys.map(y => y.join(",")).join(" v ")})`);
     if (ys.length === 2 && ys[0].length && !(await page.textContent("#startsit")).includes("Matchup")) fail.push(`${tag}/${lbl}: the table has no Matchup band`);
     // Each number once: a half's own number shows one time (his next game's, when this week's is over).
-    for (const [R, H] of [[A, ha], [B, hb]]) { const v = ssEffV(S, R); if (typeof v === "number" && !R.lk && !R.why) {
-      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}(?![\\d.])`, "g")) || []).length;
-      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)} shows ${k} times`);
+    // A player in doubt reads as on his lineup row: his healthy number with the asterisk (the page's ssShown), once.
+    for (const [R, H] of [[A, ha], [B, hb]]) { const v0 = ssEffV(S, R); if (typeof v0 === "number" && !R.lk && !R.why) {
+      const dbt = !!R.d && typeof R.h === "number" && v0 === R.v, v = dbt ? R.h : v0;
+      const k = (H.t.match(new RegExp(`(?<![\\d.])${v.toFixed(1).replace(".", "\\.")}${dbt ? "\\*" : ""}(?![\\d.])`, "g")) || []).length;
+      if (k !== 1) fail.push(`${tag}/${lbl}: ${R.n}'s number ${v.toFixed(1)}${dbt ? "*" : ""} shows ${k} times`);
     } }
     // A game that is over is never the matchup in a half; his next game says its week; two weeks say so in one line.
     for (const [R, H] of [[A, ha], [B, hb]]) if (ssOver(S, R)) {
@@ -678,7 +774,8 @@ try {
   // The week-timing flow (tests/smoke_timing.mjs): the page read at given moments with a fake clock, nothing else.
   if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
   if (expect.extra) await extraFlow({ browser, devices, port, board, X: expect.extra, fail });
-  for (const scheme of expect.firstScreenOnly || expect.timing ? [] : ["light", "dark"]) {
+  if (expect.buildStatus) await buildStatusFlow(expect.buildStatus);
+  for (const scheme of expect.firstScreenOnly || expect.timing || expect.buildStatusOnly ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();
     page.on("pageerror", e => fail.push(`${scheme}: JS error: ${e.message}`));
@@ -923,6 +1020,8 @@ try {
       if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
+      if (view !== "about") await noOldWarning(page, `${scheme}/${view}`);
+      else await buildStatusCheck(page, `${scheme}/about`, board, expect.buildStatus && expect.buildStatus.want);
       if (view === "about") {
         const faN = (board.waivers && board.waivers.fa_check || []).length;
         const inAbout = await page.$$eval("#about #fa-check li", e => e.length);
@@ -1231,7 +1330,20 @@ try {
         const rowSum = startRows.reduce((t, r) => t + counts(r), 0);
         const SUM_MARK = "* counts each player in doubt at his chance to play";
         if (totalTxt && !/^\d+\.\d pts(\*.*)?$/.test(totalTxt)) fail.push(`${scheme}/week: the Starters total reads "${totalTxt}"`);
-        if (Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051)
+        // The total is board.score.me (scripts/team_score.py), the one team score every view prints; the rows add up
+        // to it; a starter who kicked off after the build comes off it (the page's teamScore). No board.score: no total at all.
+        const SC = board.score && typeof board.score.me === "number" ? board.score : null;
+        if (!SC && totalTxt) fail.push(`${scheme}/week: the Starters band prints "${totalTxt}" with no board.score`);
+        // Week timing D2: a starter who has kicked off since the build stops counting what the build counted for him.
+        const since = startRows.reduce((t, r) => { const p = PL[r.id], sv = p && p.slot_value;
+          return !p || !played(p) || p.locked || p.game_state === "live" || p.game_state === "final" ? t : t + +f1(sv && sv.pts != null ? sv.pts : p.exp_pts || 0); }, 0);
+        const want = SC ? Math.max(0, +SC.me - since).toFixed(1) : null;
+        if (SC && (parseFloat(totalTxt) || 0).toFixed(1) !== want)
+          fail.push(`${scheme}/week: the Starters total says "${totalTxt || "nothing"}" but board.score.me is ${(+SC.me).toFixed(1)}${since ? ` less ${since.toFixed(1)} kicked off since the build` : ""}`);
+        // A scored row shows his points to 1 decimal while the total adds them exactly (a final score is Sleeper's):
+        // each scored starter may leave the rows 0.05 apart from the total, no more.
+        const nScored = startRows.filter(r => PL[r.id] && played(PL[r.id])).length;
+        if (SC && Math.abs(rowSum - (parseFloat(totalTxt) || 0)) > 0.051 + 0.05 * nScored)
           fail.push(`${scheme}/week: the starters' expected points add to ${rowSum.toFixed(1)} but the Starters total says "${totalTxt || "nothing"}" (${startRows.map(r => `${r.name} ${counts(r).toFixed(1)}`).join(", ")})`);
         const anyDoubt = startRows.some(r => doubtful(PL[r.id]));
         if (totalTxt && anyDoubt !== totalTxt.endsWith(SUM_MARK))
@@ -1988,6 +2100,75 @@ try {
       for (const [name, s] of Object.entries(attrs)) {
         const got = await page.$$eval(sel, (els, n) => els.map(e => e.getAttribute(n) || ""), name);
         if (!got.length || got.some(v => !v.includes(s))) fail.push(`${scheme}: "${sel}" ${name} lacks "${s}" (${got.join(" | ") || "no match"})`);
+      }
+    }
+    // ---- One team score, every view (owner, 28 Dec 2026: "Same data displaying differently depending on location
+    // is inexcusable") ----
+    // teamScore: {me, them, markMe, markThem, where?} the texts every view must print (board.score through one helper),
+    // or {none: true}: a board without board.score prints no team total anywhere. Each view's total is a .tscore
+    // (data-side me/them) and each side's to-play mark a .tmark; all copies must read the same.
+    if (expect.teamScore) {
+      const T = expect.teamScore;
+      const where = T.where || [["week", "#matchup"], ["week", "#compare #grp-start"], ["wrap", "#wrap .wv-lede"]];
+      for (const [view, sel] of where) {
+        await go(view);
+        if (!(await page.$(sel))) { fail.push(`${scheme}/${view}: no "${sel}" to read the team score in`); continue; }
+        const got = await page.$$eval(`${sel} .tscore, ${sel} .tmark`, els => els.map(e => [e.classList.contains("tscore") ? "n" : "m", e.dataset.side, e.textContent.replace(/\s+/g, " ").trim()]));
+        const of = (k, side) => got.filter(g => g[0] === k && g[1] === side).map(g => g[2]);
+        if (T.none) {
+          if (got.length) fail.push(`${scheme}/${view}: "${sel}" prints a team total with no board.score (${got.map(g => g[2]).join(", ")})`);
+          const txt = await page.$eval(sel, e => e.matches("#matchup") ? (e.querySelector("h2.score") || { textContent: "" }).textContent : "");
+          if (/\d+\.\d/.test(txt)) fail.push(`${scheme}/${view}: the hero prints "${txt.trim()}" with no board.score`);
+          continue;
+        }
+        const sides = sel.includes("grp-start") ? [["me", T.me, T.markMe]] : [["me", T.me, T.markMe], ["them", T.them, T.markThem]];
+        for (const [side, num, mark] of sides) {
+          const ns = of("n", side), ms = of("m", side);
+          if (num == null) { if (ns.length) fail.push(`${scheme}/${view}: "${sel}" prints a ${side} total (${ns.join(", ")}) where there is none`); }
+          else if (!ns.length || ns.some(x => x !== num)) fail.push(`${scheme}/${view}: "${sel}" ${side} total reads ${ns.length ? ns.join(" / ") : "nothing"}, board.score says ${num}`);
+          if (mark) { if (!ms.length || ms.some(x => x !== mark)) fail.push(`${scheme}/${view}: "${sel}" ${side} mark reads "${ms.join(" / ") || "nothing"}", expected "${mark}"`); }
+          else if (ms.length) fail.push(`${scheme}/${view}: "${sel}" carries a ${side} to-play mark "${ms.join(" / ")}" with nobody left`);
+        }
+      }
+    }
+    // ---- One source per number, every view (owner, 28 Dec 2026: "Check the entire site. Not allowed") ----
+    // same: [{q, value, not?, where: [[view, selector] | ["js", expression]]}]: every view of one quantity prints
+    // `value` (the one field's text) and none prints a `not` value (what a second source would say). A "js" entry
+    // is a page expression returning text (Start/Sit's half, drawn with the page's own ssHalf).
+    // Rest of season per week, one basis (audit row 7; "The page shows if-plays per week"): my K/DEF's "Yours ... ROS"
+    // and "Playoffs" and every Best adds "Drop" line read the lineup row's number (players[].ros.value_if_plays ??
+    // value); a spare K/DEF's weekly gain never prints as a value with "/wk".
+    {
+      const W = board.waivers || {}, ifp = (r, k) => r && (r[k + "_if_plays"] ?? r[k]);
+      const wv = (W.kicker || W.defense || (W.targets || []).length || (W.drop_candidates || []).length) ? await (async () => { await go("waivers"); return true; })() : false;
+      for (const k of wv ? ["kicker", "defense"] : []) {
+        const m = (W[k] || {}).mine, P = m && PL[String(m.id)], r = P && P.ros;
+        if (!r || ifp(r, "value") == null) continue;
+        const txt = await page.$$eval("#waivers .meta", els => els.map(e => e.textContent.replace(/\s+/g, " ")).filter(t => t.startsWith("Yours:")).join(" | "));
+        const want = `ROS ${one(ifp(r, "value"))}` + (ifp(r, "playoff_avg") != null ? ` · Playoffs ${one(ifp(r, "playoff_avg"))}` : "");
+        if (txt && !txt.includes(want)) fail.push(`${scheme}/waivers: ${k} "${txt.slice(0, 120)}" lacks "${want}" (the lineup row's rest of season)`);
+      }
+      const byName = Object.fromEntries((board.players || []).map(p => [String(p.name), p]));
+      const drops = wv ? await page.$$eval("#adds li[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")])) : [];
+      const spare = new Set((W.drop_candidates || []).filter(d => d && d.spare).map(d => String(d.name)));
+      for (const [nm, txt] of drops) {
+        const m = txt.match(/(\d+\.\d)\/wk/), r = (byName[nm] || {}).ros;
+        if (spare.has(nm)) { if (m) fail.push(`${scheme}/waivers: spare ${nm}'s drop line prints a gain as a value "${m[0]}"`); continue; }
+        if (m && r && ifp(r, "value") != null && m[1] !== one(ifp(r, "value"))) fail.push(`${scheme}/waivers: drop ${nm} reads ${m[0]}, his row's rest of season is ${one(ifp(r, "value"))}/wk`);
+      }
+      if (wv) {
+        const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
+        for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
+      }
+    }
+    for (const Q of expect.same || []) {
+      for (const [view, sel] of Q.where) {
+        let txt = "";
+        if (view === "js") txt = await page.evaluate(sel).catch(e => `JS error: ${e.message}`);
+        else { await go(view); txt = await page.$$eval(sel, els => els.map(e => e.textContent.replace(/\s+/g, " ").trim()).join(" | ")).catch(() => ""); }
+        if (!txt) { fail.push(`${scheme}: ${Q.q}: nothing at "${sel}" (${view})`); continue; }
+        if (!txt.includes(Q.value)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" reads "${txt.slice(0, 160)}", the one field says "${Q.value}"`);
+        for (const x of Q.not || []) if (txt.includes(x)) fail.push(`${scheme}: ${Q.q}: ${view} "${sel}" prints "${x}", a number shown in two views that differs`);
       }
     }
     await startSitFlow(page, scheme, hasTrades);

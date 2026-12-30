@@ -1,0 +1,102 @@
+{
+ "_note": "Committed before any score: readers found by grep, the family, and what is scored. Row counts are added by a_spikes.py / a_returns.py / a_walk.py 'counts' (counts only) before the first score.",
+ "spikes.SNAP_STEP": {
+  "family": "F2",
+  "readers": [
+   "scripts/spikes.py:139 triggers() reason 'snap' (Waivers 'Players to gamble on', rate spikes.RATE['snap'])"
+  ],
+  "not_readers": "go_for_it.py, blend_model.py, own_model.py (own_model_breakout THR['snap'] 0.15 is its own research copy)",
+  "score": "candidate rows = every RB/WR/TE player-week 2021-26 in the Base rows with 2+ earlier games this or last season (the population the published rate was measured on, reports/own_model.md 'Beats prior'); flag = spikes' own formula (last game's snap share minus the mean of the up-to-3 before, >= cut); hit = his mean league points over his next 4 graded games (this week on) beat his prior level om_shr (own_model_breakout.trigger_stats' hit_vs_prior), 2+ games needed; excess = flag x (hit - the position's base hit rate on protocol.selection_seasons); paired against today's cut, SE clustered by team-game; walked and judged per position (the rate is published per position), one value kept unless a position differs by 2 SE.",
+  "approximation": "spikes' 'healthy' game flag (model.py's healthy-game rule) is not replayed: every game he played counts."
+ },
+ "spikes.SHARE_STEP": {
+  "family": "F2",
+  "readers": [
+   "scripts/spikes.py:146 triggers() reason 'usage' (rate spikes.RATE['usage'])"
+  ],
+  "score": "as SNAP_STEP; flag = mean share of his last two games minus the mean of games 3-6 back (carry share of RB carries for RB, target share for WR/TE), 3+ games needed; per position."
+ },
+ "spikes.TREND_MIN": {
+  "family": "F2",
+  "readers": [
+   "scripts/spikes.py:165 triggers() reason 'trending' (rate None)",
+   "scripts/spikes.py:183-184 score() tie-break"
+  ],
+  "score": "Sleeper's 24-hour add counts are dated only in the ledger's signals_week_*.json; scored only if 300+ flagged rows exist, else NEEDS-LOGGING."
+ },
+ "returns.LEAD": {
+  "family": "F1 (a later-weeks served number; no Base input reads it)",
+  "readers": [
+   "scripts/returns.py is_first_choice() <- Returns.absent_leaders() <- Returns.adjust() <- waivers.returns_adjust (the fill-in's later-weeks card through share_factor)",
+   "scripts/returns_fit.py:191 season_rows() events -> fit_lam (data/returns_params.json 'lam')"
+  ],
+  "not_readers": "go_for_it.py (own KEY_SHARE/HEIR_SHARE), spikes.py, own_model.py, blend_model.py",
+  "score": "The Base model's this-week number does not read it, so the registered Base walk cannot score it; it is scored on the number it decides. Universe = every return event 2021-26 (returns_fit.season_rows, a spell closed by the absent player's first game back) x every same-position teammate who played during the absence and after the return, with 2+ healthy pre-absence games for the absent player (gates open). Number = the fill-in's league points per game over the (fixed) 4 team games after the return: gated (is_first_choice and is_inflated at the walked values) -> his points per game during the absence x min(1, post_share/during share), lam fitted by returns_fit.fit_lam on gated events of earlier seasons only; not gated -> his points per game during the absence (no adjustment, as the card). Miss size = MAE against his actual points per game after, paired against today's gates, SE clustered by event (team x return week). Pick-right = pairs of universe rows of the same season and position, both numbers within 3 points. Targeted rows = rows whose number moves 0.05+. Per position.",
+  "thin": "under 300 universe rows at a position 2021-26 borrows nothing: reported thin, no value."
+ },
+ "returns.INFLATED": {
+  "family": "F1 (as LEAD)",
+  "readers": [
+   "scripts/returns.py is_inflated() <- Returns.absent_leaders()",
+   "scripts/returns_fit.py:191"
+  ],
+  "score": "as LEAD, the other gate walked."
+ },
+ "returns.WINDOW": {
+  "family": "F1 (as LEAD)",
+  "readers": [
+   "scripts/returns.py:614 pre_role() before[:WINDOW]",
+   "scripts/returns.py:624-625 split_shares() with/during[:WINDOW]",
+   "scripts/returns_fit.py:186 after_weeks[:R.WINDOW] (the outcome window; held at 4 in the score so every value is judged on the same outcome)"
+  ],
+  "score": "as LEAD on RB+WR+TE together (one value), pre / with / during windows recomputed at each value; outcome window fixed at 4."
+ },
+ "own_model.KAL_RATIOS": {
+  "family": "F1 (RB Base input om_b_kal = b_kal0.02); the 0.05 and 0.15 ratios are F4/MOOT (b_kal0.05, b_kal0.15 feed no om_* field)",
+  "readers": [
+   "scripts/own_model.py:1093 trend() b_kal<ratio>",
+   "scripts/own_model.py:1122 trend_fields() om_b_kal = b_kal0.02 (in FEATURES['RB'] only)",
+   "scripts/own_model_breakout.py:98,270,272,394 (research)"
+  ],
+  "not_readers": "blend_model.py (no reader by grep; the Blend's Base member reads the Base number, so a moved value needs a Blend rebuild)",
+  "score": "stage11/r4run pattern: own_model.kalman wrapped so the 0.02 call runs at the walked ratio, every om_* field re-made, Base refitted each week (rolling origin), RB rows; MAE paired vs control, clustered by team-game; close-pair pick-right on the control's top 24 RB each week."
+ },
+ "own_model.KAL_SEASON": {
+  "family": "F1 (RB, through om_b_kal; om_b_kalo/_ad at RB and WR also read it)",
+  "readers": [
+   "scripts/own_model.py:1003 kalman()"
+  ],
+  "score": "as KAL_RATIOS with own_model.KAL_SEASON set; RB and WR rows (every position whose Base inputs move)."
+ },
+ "own_model.OBS_VAR": {
+  "family": "F1 if any om_* field moves, else MOOT",
+  "readers": [
+   "scripts/own_model.py:1092 trend(): kalman(vals, prior, ov, ov, ratio) - starting variance and observation variance are the same number, so the gain P/(P+r) is scale-free; only b_kal_ad's change-point threshold sqrt(r) reads the size, and b_kal_ad is not an om_* field"
+  ],
+  "score": "first check: re-make every om_* field at each scale and count moved fields; no moved field -> MOOT."
+ },
+ "own_model.TREND.usage": {
+  "family": "F4",
+  "readers": [
+   "scripts/own_model_breakout.py:97 THR (research triggers usage_up/usage_down/new_role only)"
+  ],
+  "not_readers": "own_model.py reads only TREND['form'] (1116) and TREND['pass_rate'] (1117)",
+  "score": "proxy: Base plus two added inputs (1[om_b_step >= cut], om_b_step x that flag), control = the same added inputs at today's cut; per position; can only end MOOT or MEASURED-STANDS."
+ },
+ "own_model.TREND.pass_rate": {
+  "family": "F1 (WR Base inputs om_t_pass_rate, om_t_pass_rate_x)",
+  "readers": [
+   "scripts/own_model.py:1117 trend_fields()",
+   "scripts/own_model_breakout.py THR"
+  ],
+  "score": "stage11 pattern, own_model.TREND replaced, WR rows; pick-right on the control's top 36 WR."
+ },
+ "own_model.TREND.form": {
+  "family": "F1 (WR Base inputs om_t_form_hot, om_t_form_hot_x)",
+  "readers": [
+   "scripts/own_model.py:1116 trend_fields()",
+   "scripts/own_model_breakout.py THR"
+  ],
+  "score": "as pass_rate. The 3.0-point floor is not walked (not registered)."
+ }
+}

@@ -39,6 +39,7 @@ from __future__ import annotations
 import math
 from datetime import datetime
 
+import derived_keyrole
 import gameclock as GC
 import status as AV
 from weekkeys import wk_items
@@ -136,14 +137,14 @@ def triggers(c: dict) -> list[dict]:
     # Snap step-up: last healthy game vs the up-to-three healthy games before it.
     if len(hg) >= 2 and hg[0].get("snap") is not None:
         prior = _mean([g.get("snap") for g in hg[1:4]])
-        if prior is not None and hg[0]["snap"] - prior >= SNAP_STEP:
+        if prior is not None and hg[0]["snap"] - prior >= derived_keyrole.get("spikes.SNAP_STEP", SNAP_STEP):
             out.append({"code": "snap", "rate": RATE["snap"][pos],
                         "text": f"Snap share {hg[0]['snap']:.0%} last game, up from {prior:.0%}"})
     # Usage step-up: last two healthy games vs the earlier ones in the window.
     key = "carry_share" if pos == "RB" else "share"
     if len(hg) >= 3:
         recent, earlier = _mean([g.get(key) for g in hg[:2]]), _mean([g.get(key) for g in hg[2:6]])
-        if recent is not None and earlier is not None and recent - earlier >= SHARE_STEP[pos]:
+        if recent is not None and earlier is not None and recent - earlier >= derived_keyrole.get("spikes.SHARE_STEP", SHARE_STEP)[pos]:
             what = "carries" if pos == "RB" else "targets"
             out.append({"code": "usage", "rate": RATE["usage"][pos],
                         "text": f"{recent:.0%} of the {what} in his last two games"})

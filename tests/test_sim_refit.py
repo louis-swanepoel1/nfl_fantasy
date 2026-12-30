@@ -20,6 +20,10 @@ import sim  # noqa: E402
 import sim_fit as SF  # noqa: E402
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def raw_rows(seed=3, seasons=(2020, 2021, 2022), weeks=range(2, 12), n=40):
     """Matrix-style rows. `sleeper` is the after-the-game number: 0 for a man who sat."""
     rnd = random.Random(seed)
@@ -186,6 +190,7 @@ class ReserveList(unittest.TestCase):
 class LiveFiles(unittest.TestCase):
     """The files the board reads carry the refit: loadable, tagged, and honest about who sits."""
 
+    @needs_assets("data/sim_params.json")
     def test_sim_params(self):
         p = sim.load_params()
         f = p["fitted"]["projection"]
@@ -209,6 +214,7 @@ class LiveFiles(unittest.TestCase):
         for pos in ("QB", "K"):                               # too few 99%+ rows (one season's): no cap
             self.assertEqual({b["dnp"] for b in p["marginals"][pos]["buckets"]}, {0.0}, pos)
 
+    @needs_assets("data/range_params.json")
     def test_range_params(self):
         p = sim.load_params(sim.RANGE_PATH)
         self.assertGreater(p["fitted"]["reserve_out"], 0)
