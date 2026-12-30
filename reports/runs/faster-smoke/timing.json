@@ -1,0 +1,1684 @@
+{
+ "machine": {
+  "OPENBLAS_NUM_THREADS": 1,
+  "REQUIRE_BROWSER": 1,
+  "commit": "2f9298d4",
+  "cpus": 4,
+  "node": "v22 (/opt/node22)",
+  "shared": true
+ },
+ "runs": {
+  "par_all": {
+   "cpus": 4,
+   "load_end": [
+    8.607421875,
+    8.66162109375,
+    5.65625
+   ],
+   "load_start": [
+    0.9580078125,
+    1.25146484375,
+    1.41943359375
+   ],
+   "n": 141,
+   "status": {
+    "ok": 139,
+    "skip": 2
+   },
+   "uptime": [
+    "08:46:33 up 50 min,  0 user,  load average: 0.96, 1.25, 1.42",
+    " 08:59:04 up  1:03,  0 user,  load average: 8.61, 8.66, 5.66"
+   ],
+   "wall_s": 750.8,
+   "workers": 4
+  },
+  "par_break": {
+   "cpus": 4,
+   "load_end": [
+    8.84912109375,
+    8.11865234375,
+    7.353515625
+   ],
+   "load_start": [
+    8.75537109375,
+    8.95556640625,
+    7.32373046875
+   ],
+   "n": 25,
+   "status": {
+    "ok": 25
+   },
+   "uptime": [
+    "09:09:21 up  1:13,  0 user,  load average: 8.76, 8.96, 7.32",
+    " 09:14:52 up  1:18,  0 user,  load average: 8.85, 8.12, 7.35"
+   ],
+   "wall_s": 331.2,
+   "workers": 4
+  },
+  "par_guard": {
+   "cpus": 4,
+   "load_end": [
+    8.75537109375,
+    8.95556640625,
+    7.32373046875
+   ],
+   "load_start": [
+    9.38916015625,
+    9.39306640625,
+    6.97314453125
+   ],
+   "n": 94,
+   "status": {
+    "ok": 92,
+    "skip": 2
+   },
+   "uptime": [
+    "09:05:41 up  1:09,  0 user,  load average: 9.39, 9.39, 6.97",
+    " 09:09:21 up  1:13,  0 user,  load average: 8.76, 8.96, 7.32"
+   ],
+   "wall_s": 220.5,
+   "workers": 4
+  },
+  "par_guardmixed": {
+   "cpus": 4,
+   "load_end": [
+    9.38916015625,
+    9.39306640625,
+    6.97314453125
+   ],
+   "load_start": [
+    6.447265625,
+    8.16455078125,
+    5.55615234375
+   ],
+   "n": 116,
+   "status": {
+    "ok": 114,
+    "skip": 2
+   },
+   "uptime": [
+    "08:59:25 up  1:03,  0 user,  load average: 6.45, 8.16, 5.56",
+    " 09:05:41 up  1:09,  0 user,  load average: 9.39, 9.39, 6.97"
+   ],
+   "wall_s": 375.6,
+   "workers": 4
+  },
+  "serial": {
+   "cpus": 4,
+   "load_end": [
+    1.84228515625,
+    1.71728515625,
+    1.59326171875
+   ],
+   "load_start": [
+    0.01123046875,
+    0.13232421875,
+    0.10009765625
+   ],
+   "n": 141,
+   "status": {
+    "ok": 139,
+    "skip": 2
+   },
+   "uptime": [
+    "08:06:25 up 10 min,  0 user,  load average: 0.01, 0.13, 0.10",
+    " 08:41:49 up 45 min,  0 user,  load average: 1.84, 1.72, 1.59"
+   ],
+   "wall_s": 2123.2,
+   "workers": 0
+  }
+ },
+ "tests": {
+  "tests.test_page.Page.test_a_board_without_schedule_fields_still_draws": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.82,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.21,
+   "wall_s_4workers": 6.28
+  },
+  "tests.test_page.Page.test_a_board_without_the_check_draws_no_list": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.82,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.19,
+   "wall_s_4workers": 6.5
+  },
+  "tests.test_page.Page.test_a_broken_schedule_tag_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 8,
+   "node_calls": 8,
+   "node_s": 33.05,
+   "pass_calls": 0,
+   "python_s": 0.42,
+   "status": "ok",
+   "wall_s": 33.48,
+   "wall_s_4workers": 43.97
+  },
+  "tests.test_page.Page.test_a_flagged_waiver_row_says_return_yards": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.62,
+   "pass_calls": 2,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 9.01,
+   "wall_s_4workers": 13.95
+  },
+  "tests.test_page.Page.test_a_flat_or_misplaced_range_bar_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 6,
+   "node_calls": 6,
+   "node_s": 25.81,
+   "pass_calls": 0,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 26.22,
+   "wall_s_4workers": 34.58
+  },
+  "tests.test_page.Page.test_a_free_agent_qb_renders_in_best_adds_and_your_moves": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 5.3,
+   "pass_calls": 1,
+   "python_s": 0.47,
+   "status": "ok",
+   "wall_s": 5.77,
+   "wall_s_4workers": 8.14
+  },
+  "tests.test_page.Page.test_a_mark_or_chip_on_the_wrong_basis_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 3,
+   "node_calls": 3,
+   "node_s": 12.67,
+   "pass_calls": 0,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 13.07,
+   "wall_s_4workers": 19.9
+  },
+  "tests.test_page.Page.test_a_player_in_doubt_shows_his_healthy_number": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 12.69,
+   "pass_calls": 3,
+   "python_s": 0.91,
+   "status": "ok",
+   "wall_s": 13.6,
+   "wall_s_4workers": 21.11
+  },
+  "tests.test_page.Page.test_a_row_that_repeats_itself_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 15,
+   "node_calls": 15,
+   "node_s": 59.14,
+   "pass_calls": 0,
+   "python_s": 0.46,
+   "status": "ok",
+   "wall_s": 59.6,
+   "wall_s_4workers": 89.48
+  },
+  "tests.test_page.Page.test_a_waiver_row_shows_its_keeper_mark": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.06,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.45,
+   "wall_s_4workers": 6.68
+  },
+  "tests.test_page.Page.test_a_waiver_rows_fallback_reads_the_boards_cut_for_his_position": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 7.9,
+   "pass_calls": 1,
+   "python_s": 0.47,
+   "status": "ok",
+   "wall_s": 8.37,
+   "wall_s_4workers": 13.51
+  },
+  "tests.test_page.Page.test_a_wrong_number_bar_or_total_for_a_player_in_doubt_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 6,
+   "node_calls": 6,
+   "node_s": 24.46,
+   "pass_calls": 0,
+   "python_s": 0.76,
+   "status": "ok",
+   "wall_s": 25.22,
+   "wall_s_4workers": 39.45
+  },
+  "tests.test_page.Page.test_auto_sub_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.92,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.32,
+   "wall_s_4workers": 6.68
+  },
+  "tests.test_page.Page.test_auto_sub_slot_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 11.75,
+   "pass_calls": 3,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 12.16,
+   "wall_s_4workers": 20.57
+  },
+  "tests.test_page.Page.test_best_adds_after_his_game": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.08,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.47,
+   "wall_s_4workers": 6.49
+  },
+  "tests.test_page.Page.test_build_status": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 12,
+   "node_s": 18.08,
+   "pass_calls": 12,
+   "python_s": 4.38,
+   "status": "ok",
+   "wall_s": 22.46,
+   "wall_s_4workers": 35.4
+  },
+  "tests.test_page.Page.test_build_status_breaks": {
+   "class": "break",
+   "fail_calls": 11,
+   "node_calls": 11,
+   "node_s": 16.09,
+   "pass_calls": 0,
+   "python_s": 4.02,
+   "status": "ok",
+   "wall_s": 20.11,
+   "wall_s_4workers": 35.31
+  },
+  "tests.test_page.Page.test_build_warnings_only_in_how_this_works": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.08,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.44,
+   "wall_s_4workers": 6.98
+  },
+  "tests.test_page.Page.test_caller_changes_alert_and_notes": {
+   "class": "mixed",
+   "fail_calls": 7,
+   "node_calls": 9,
+   "node_s": 36.25,
+   "pass_calls": 2,
+   "python_s": 0.44,
+   "status": "ok",
+   "wall_s": 36.69,
+   "wall_s_4workers": 52.83
+  },
+  "tests.test_page.Page.test_dec24_page_trims_breaks": {
+   "class": "break",
+   "fail_calls": 3,
+   "node_calls": 3,
+   "node_s": 21.1,
+   "pass_calls": 0,
+   "python_s": 1.14,
+   "status": "ok",
+   "wall_s": 22.24,
+   "wall_s_4workers": 34.84
+  },
+  "tests.test_page.Page.test_dec4_changes_reverted_fail_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 6,
+   "node_calls": 6,
+   "node_s": 23.47,
+   "pass_calls": 0,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 23.88,
+   "wall_s_4workers": 37.55
+  },
+  "tests.test_page.Page.test_dec4_page_changes": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.1,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.49,
+   "wall_s_4workers": 6.66
+  },
+  "tests.test_page.Page.test_draft_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 5.14,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 5.51,
+   "wall_s_4workers": 7.98
+  },
+  "tests.test_page.Page.test_draft_board_for_another_team_and_without_picks": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.88,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 5.26,
+   "wall_s_4workers": 7.44
+  },
+  "tests.test_page.Page.test_draft_board_rules_are_load_bearing": {
+   "class": "break",
+   "fail_calls": 10,
+   "node_calls": 10,
+   "node_s": 51.96,
+   "pass_calls": 0,
+   "python_s": 0.85,
+   "status": "ok",
+   "wall_s": 52.82,
+   "wall_s_4workers": 72.1
+  },
+  "tests.test_page.Page.test_each_week_on_its_own_follows_the_clock": {
+   "class": "mixed",
+   "fail_calls": 2,
+   "node_calls": 5,
+   "node_s": 23.29,
+   "pass_calls": 3,
+   "python_s": 1.54,
+   "status": "ok",
+   "wall_s": 24.82,
+   "wall_s_4workers": 38.15
+  },
+  "tests.test_page.Page.test_effect_chips_after_kickoff_fail_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 1,
+   "node_calls": 1,
+   "node_s": 4.42,
+   "pass_calls": 0,
+   "python_s": 0.54,
+   "status": "ok",
+   "wall_s": 4.96,
+   "wall_s_4workers": 6.7
+  },
+  "tests.test_page.Page.test_every_importance_class_has_a_label": {
+   "class": "mixed",
+   "fail_calls": 2,
+   "node_calls": 3,
+   "node_s": 13.42,
+   "pass_calls": 1,
+   "python_s": 0.5,
+   "status": "ok",
+   "wall_s": 13.92,
+   "wall_s_4workers": 20.06
+  },
+  "tests.test_page.Page.test_full_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.09,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.48,
+   "wall_s_4workers": 6.42
+  },
+  "tests.test_page.Page.test_future_and_waiver_rows_show_the_healthy_number_in_doubt": {
+   "class": "mixed",
+   "fail_calls": 3,
+   "node_calls": 5,
+   "node_s": 20.92,
+   "pass_calls": 2,
+   "python_s": 0.68,
+   "status": "ok",
+   "wall_s": 21.6,
+   "wall_s_4workers": 31.22
+  },
+  "tests.test_page.Page.test_future_weeks_name_breaks": {
+   "class": "break",
+   "fail_calls": 4,
+   "node_calls": 4,
+   "node_s": 63.4,
+   "pass_calls": 0,
+   "python_s": 1.48,
+   "status": "ok",
+   "wall_s": 64.88,
+   "wall_s_4workers": 93.09
+  },
+  "tests.test_page.Page.test_go_for_it_band": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.39,
+   "pass_calls": 2,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 8.79,
+   "wall_s_4workers": 14.46
+  },
+  "tests.test_page.Page.test_go_for_it_rank_names_the_week_after_kickoff": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 8.6,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 8.99,
+   "wall_s_4workers": 14.89
+  },
+  "tests.test_page.Page.test_good_stashes_render": {
+   "class": "mixed",
+   "fail_calls": 3,
+   "node_calls": 4,
+   "node_s": 23.05,
+   "pass_calls": 1,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 23.46,
+   "wall_s_4workers": 33.78
+  },
+  "tests.test_page.Page.test_hurt_in_his_last_game_is_listed_not_out": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.18,
+   "pass_calls": 1,
+   "python_s": 0.46,
+   "status": "ok",
+   "wall_s": 4.64,
+   "wall_s_4workers": 6.08
+  },
+  "tests.test_page.Page.test_keepers_view_with_a_gamble_list": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 9.12,
+   "pass_calls": 2,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 9.5,
+   "wall_s_4workers": 14.9
+  },
+  "tests.test_page.Page.test_late_swap_deadline_once": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 11.61,
+   "pass_calls": 3,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 12.01,
+   "wall_s_4workers": 19.68
+  },
+  "tests.test_page.Page.test_late_swap_words_are_capped_on_the_page": {
+   "class": "mixed",
+   "fail_calls": 3,
+   "node_calls": 4,
+   "node_s": 16.79,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 17.18,
+   "wall_s_4workers": 27.02
+  },
+  "tests.test_page.Page.test_league_default_owner": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.47,
+   "pass_calls": 1,
+   "python_s": 4.38,
+   "status": "ok",
+   "wall_s": 8.86,
+   "wall_s_4workers": 15.06
+  },
+  "tests.test_page.Page.test_league_other_team": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 7.77,
+   "pass_calls": 1,
+   "python_s": 4.53,
+   "status": "ok",
+   "wall_s": 12.3,
+   "wall_s_4workers": 21.01
+  },
+  "tests.test_page.Page.test_league_stale_team": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.75,
+   "pass_calls": 1,
+   "python_s": 4.47,
+   "status": "ok",
+   "wall_s": 9.22,
+   "wall_s_4workers": 14.69
+  },
+  "tests.test_page.Page.test_life_support_only_when_the_season_is_in_danger": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 12.93,
+   "pass_calls": 3,
+   "python_s": 1.15,
+   "status": "ok",
+   "wall_s": 14.08,
+   "wall_s_4workers": 21.94
+  },
+  "tests.test_page.Page.test_lineup_starts_on_the_first_screen_on_every_built_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.0,
+   "status": "skip",
+   "wall_s": 0.0,
+   "wall_s_4workers": 0.0
+  },
+  "tests.test_page.Page.test_lineup_starts_on_the_first_screen_under_three_long_suggestions": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 3,
+   "node_s": 7.16,
+   "pass_calls": 2,
+   "python_s": 0.46,
+   "status": "ok",
+   "wall_s": 7.61,
+   "wall_s_4workers": 10.94
+  },
+  "tests.test_page.Page.test_live_board_if_built": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.0,
+   "status": "skip",
+   "wall_s": 0.0,
+   "wall_s_4workers": 0.0
+  },
+  "tests.test_page.Page.test_matchup_board": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 11.03,
+   "pass_calls": 1,
+   "python_s": 0.48,
+   "status": "ok",
+   "wall_s": 11.5,
+   "wall_s_4workers": 15.15
+  },
+  "tests.test_page.Page.test_mate_out_card": {
+   "class": "mixed",
+   "fail_calls": 4,
+   "node_calls": 6,
+   "node_s": 41.21,
+   "pass_calls": 2,
+   "python_s": 1.14,
+   "status": "ok",
+   "wall_s": 42.34,
+   "wall_s_4workers": 54.66
+  },
+  "tests.test_page.Page.test_matrix_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.67,
+   "pass_calls": 1,
+   "python_s": 1.1,
+   "status": "ok",
+   "wall_s": 5.76,
+   "wall_s_4workers": 7.49
+  },
+  "tests.test_page.Page.test_no_board_score_prints_no_total": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.63,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 5.02,
+   "wall_s_4workers": 7.33
+  },
+  "tests.test_page.Page.test_no_complementary_percentages": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 0.38,
+   "wall_s_4workers": 0.46
+  },
+  "tests.test_page.Page.test_one_build_status_for_every_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 4,
+   "node_s": 9.48,
+   "pass_calls": 4,
+   "python_s": 19.71,
+   "status": "ok",
+   "wall_s": 29.19,
+   "wall_s_4workers": 31.39
+  },
+  "tests.test_page.Page.test_one_source_every_view": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.74,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 5.13,
+   "wall_s_4workers": 7.04
+  },
+  "tests.test_page.Page.test_one_win_chance_on_this_week": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 0.38,
+   "wall_s_4workers": 0.59
+  },
+  "tests.test_page.Page.test_opponent_kicked_off_since_the_build_comes_off_his_total": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.85,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 5.24,
+   "wall_s_4workers": 6.38
+  },
+  "tests.test_page.Page.test_photos_strip_usage_and_dry_lines": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 7.44,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 7.81,
+   "wall_s_4workers": 10.59
+  },
+  "tests.test_page.Page.test_pick_hunt_board": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 9.98,
+   "pass_calls": 1,
+   "python_s": 0.92,
+   "status": "ok",
+   "wall_s": 10.89,
+   "wall_s_4workers": 14.88
+  },
+  "tests.test_page.Page.test_plan_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.58,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.95,
+   "wall_s_4workers": 6.73
+  },
+  "tests.test_page.Page.test_played_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.48,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.87,
+   "wall_s_4workers": 6.76
+  },
+  "tests.test_page.Page.test_playoff_boards_render": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 8,
+   "node_s": 27.34,
+   "pass_calls": 8,
+   "python_s": 3.53,
+   "status": "ok",
+   "wall_s": 30.86,
+   "wall_s_4workers": 36.01
+  },
+  "tests.test_page.Page.test_playoff_future_lineups_list_no_game_weeks": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.85,
+   "pass_calls": 1,
+   "python_s": 0.42,
+   "status": "ok",
+   "wall_s": 4.28,
+   "wall_s_4workers": 4.88
+  },
+  "tests.test_page.Page.test_playoff_later_week_with_same_rounded_odds": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.74,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.13,
+   "wall_s_4workers": 5.78
+  },
+  "tests.test_page.Page.test_playoff_picker_records_come_from_teams_json": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 8.19,
+   "pass_calls": 1,
+   "python_s": 5.28,
+   "status": "ok",
+   "wall_s": 13.47,
+   "wall_s_4workers": 19.21
+  },
+  "tests.test_page.Page.test_playoff_rules_are_load_bearing": {
+   "class": "break",
+   "fail_calls": 14,
+   "node_calls": 14,
+   "node_s": 135.18,
+   "pass_calls": 0,
+   "python_s": 5.51,
+   "status": "ok",
+   "wall_s": 140.69,
+   "wall_s_4workers": 162.43
+  },
+  "tests.test_page.Page.test_playoff_waivers_say_why_no_moves": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 9.2,
+   "pass_calls": 3,
+   "python_s": 1.3,
+   "status": "ok",
+   "wall_s": 10.5,
+   "wall_s_4workers": 15.29
+  },
+  "tests.test_page.Page.test_practice_notes": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.3,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.7,
+   "wall_s_4workers": 6.39
+  },
+  "tests.test_page.Page.test_qb_changes_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.33,
+   "pass_calls": 2,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 8.72,
+   "wall_s_4workers": 14.39
+  },
+  "tests.test_page.Page.test_qb_changes_deliberate_breaks": {
+   "class": "mixed",
+   "fail_calls": 4,
+   "node_calls": 6,
+   "node_s": 24.94,
+   "pass_calls": 2,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 25.35,
+   "wall_s_4workers": 35.46
+  },
+  "tests.test_page.Page.test_qb_changes_rows_line_up_with_the_header": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 8.41,
+   "pass_calls": 1,
+   "python_s": 0.5,
+   "status": "ok",
+   "wall_s": 8.91,
+   "wall_s_4workers": 13.94
+  },
+  "tests.test_page.Page.test_range_bars_are_shaded_by_likelihood": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.14,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.51,
+   "wall_s_4workers": 6.71
+  },
+  "tests.test_page.Page.test_rest_of_season_one_basis": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.58,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.98,
+   "wall_s_4workers": 7.45
+  },
+  "tests.test_page.Page.test_rest_of_season_one_basis_break": {
+   "class": "break",
+   "fail_calls": 1,
+   "node_calls": 1,
+   "node_s": 4.13,
+   "pass_calls": 0,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.5,
+   "wall_s_4workers": 6.45
+  },
+  "tests.test_page.Page.test_rows_add_to_the_starters_total": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 6,
+   "node_s": 24.93,
+   "pass_calls": 6,
+   "python_s": 2.27,
+   "status": "ok",
+   "wall_s": 27.21,
+   "wall_s_4workers": 36.19
+  },
+  "tests.test_page.Page.test_rows_are_concise": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.44,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.82,
+   "wall_s_4workers": 6.78
+  },
+  "tests.test_page.Page.test_schedule_tags_show_beside_later_weeks": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.4,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.78,
+   "wall_s_4workers": 6.45
+  },
+  "tests.test_page.Page.test_sell_line_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 14.58,
+   "pass_calls": 3,
+   "python_s": 1.25,
+   "status": "ok",
+   "wall_s": 15.83,
+   "wall_s_4workers": 26.08
+  },
+  "tests.test_page.Page.test_smoke_counts_suggestions_by_the_pages_rule": {
+   "class": "break",
+   "fail_calls": 1,
+   "node_calls": 1,
+   "node_s": 4.16,
+   "pass_calls": 0,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.54,
+   "wall_s_4workers": 6.3
+  },
+  "tests.test_page.Page.test_sparse_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.75,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.12,
+   "wall_s_4workers": 6.27
+  },
+  "tests.test_page.Page.test_stale_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.17,
+   "pass_calls": 1,
+   "python_s": 0.36,
+   "status": "ok",
+   "wall_s": 4.54,
+   "wall_s_4workers": 6.55
+  },
+  "tests.test_page.Page.test_start_sit_deliberate_breaks": {
+   "class": "break",
+   "fail_calls": 16,
+   "node_calls": 16,
+   "node_s": 254.5,
+   "pass_calls": 0,
+   "python_s": 6.14,
+   "status": "ok",
+   "wall_s": 260.65,
+   "wall_s_4workers": 342.52
+  },
+  "tests.test_page.Page.test_start_sit_flow": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 14.41,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 14.78,
+   "wall_s_4workers": 24.22
+  },
+  "tests.test_page.Page.test_start_sit_many_rows": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 14.7,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 15.09,
+   "wall_s_4workers": 25.49
+  },
+  "tests.test_page.Page.test_start_sit_missing_section": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.57,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.93,
+   "wall_s_4workers": 7.12
+  },
+  "tests.test_page.Page.test_start_sit_next_game_breaks": {
+   "class": "break",
+   "fail_calls": 5,
+   "node_calls": 5,
+   "node_s": 74.32,
+   "pass_calls": 0,
+   "python_s": 1.88,
+   "status": "ok",
+   "wall_s": 76.2,
+   "wall_s_4workers": 97.6
+  },
+  "tests.test_page.Page.test_start_sit_note_stays_out": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 28.86,
+   "pass_calls": 1,
+   "python_s": 0.75,
+   "status": "ok",
+   "wall_s": 29.61,
+   "wall_s_4workers": 36.38
+  },
+  "tests.test_page.Page.test_start_sit_unconfirmed_game_stays_this_week": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 11.32,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 11.69,
+   "wall_s_4workers": 18.55
+  },
+  "tests.test_page.Page.test_start_sit_without_trades": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 13.44,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 13.82,
+   "wall_s_4workers": 21.62
+  },
+  "tests.test_page.Page.test_start_sit_wrong_week_is_unavailable": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.69,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 5.06,
+   "wall_s_4workers": 7.18
+  },
+  "tests.test_page.Page.test_stash_next_block": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 9.31,
+   "pass_calls": 2,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 9.68,
+   "wall_s_4workers": 14.7
+  },
+  "tests.test_page.Page.test_stud_heir_line": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.59,
+   "pass_calls": 2,
+   "python_s": 0.42,
+   "status": "ok",
+   "wall_s": 9.01,
+   "wall_s_4workers": 14.21
+  },
+  "tests.test_page.Page.test_stud_heir_reaches_the_published_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 0.39,
+   "wall_s_4workers": 0.52
+  },
+  "tests.test_page.Page.test_suggestion_words_are_capped_on_the_page": {
+   "class": "break",
+   "fail_calls": 1,
+   "node_calls": 1,
+   "node_s": 4.12,
+   "pass_calls": 0,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.5,
+   "wall_s_4workers": 6.35
+  },
+  "tests.test_page.Page.test_suggestions_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 10.77,
+   "pass_calls": 2,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 11.15,
+   "wall_s_4workers": 17.45
+  },
+  "tests.test_page.Page.test_team_score_final_is_points_scored": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.33,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.71,
+   "wall_s_4workers": 6.82
+  },
+  "tests.test_page.Page.test_team_score_odd_rosters": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 5,
+   "node_s": 22.47,
+   "pass_calls": 5,
+   "python_s": 1.91,
+   "status": "ok",
+   "wall_s": 24.38,
+   "wall_s_4workers": 37.63
+  },
+  "tests.test_page.Page.test_team_score_reads_the_same_in_every_view": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.54,
+   "pass_calls": 1,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 4.95,
+   "wall_s_4workers": 6.94
+  },
+  "tests.test_page.Page.test_teammates_out_not_named_after_kickoff": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.22,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.6,
+   "wall_s_4workers": 6.38
+  },
+  "tests.test_page.Page.test_the_free_agent_check_outside_how_this_works_fails_the_smoke_test": {
+   "class": "break",
+   "fail_calls": 3,
+   "node_calls": 3,
+   "node_s": 12.9,
+   "pass_calls": 0,
+   "python_s": 0.46,
+   "status": "ok",
+   "wall_s": 13.36,
+   "wall_s_4workers": 19.96
+  },
+  "tests.test_page.Page.test_the_free_agent_check_shows_in_how_this_works_only": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.25,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.65,
+   "wall_s_4workers": 6.42
+  },
+  "tests.test_page.Page.test_the_go_for_it_rules_are_load_bearing": {
+   "class": "break",
+   "fail_calls": 9,
+   "node_calls": 9,
+   "node_s": 40.34,
+   "pass_calls": 0,
+   "python_s": 0.45,
+   "status": "ok",
+   "wall_s": 40.79,
+   "wall_s_4workers": 56.03
+  },
+  "tests.test_page.Page.test_the_lineup_note_reads_the_boards_cut": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 4,
+   "node_s": 17.17,
+   "pass_calls": 4,
+   "python_s": 0.43,
+   "status": "ok",
+   "wall_s": 17.59,
+   "wall_s_4workers": 26.54
+  },
+  "tests.test_page.Page.test_the_page_reads_the_boards_in_doubt_flag": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 3,
+   "node_s": 12.9,
+   "pass_calls": 2,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 13.29,
+   "wall_s_4workers": 19.74
+  },
+  "tests.test_page.Page.test_the_pages_fallback_reads_the_boards_cut": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 4,
+   "node_s": 16.92,
+   "pass_calls": 3,
+   "python_s": 0.41,
+   "status": "ok",
+   "wall_s": 17.34,
+   "wall_s_4workers": 27.4
+  },
+  "tests.test_page.Page.test_the_questionable_line_sits_last_in_waivers": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 9.39,
+   "pass_calls": 2,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 9.77,
+   "wall_s_4workers": 14.05
+  },
+  "tests.test_page.Page.test_the_return_note_is_load_bearing": {
+   "class": "break",
+   "fail_calls": 2,
+   "node_calls": 2,
+   "node_s": 8.33,
+   "pass_calls": 0,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 8.72,
+   "wall_s_4workers": 14.46
+  },
+  "tests.test_page.Page.test_the_starter_to_beat_mark_is_on_the_bars_scale": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 11.84,
+   "pass_calls": 3,
+   "python_s": 1.13,
+   "status": "ok",
+   "wall_s": 12.97,
+   "wall_s_4workers": 20.98
+  },
+  "tests.test_page.Page.test_the_stud_heir_rules_are_load_bearing": {
+   "class": "break",
+   "fail_calls": 6,
+   "node_calls": 6,
+   "node_s": 24.94,
+   "pass_calls": 0,
+   "python_s": 0.42,
+   "status": "ok",
+   "wall_s": 25.36,
+   "wall_s_4workers": 36.84
+  },
+  "tests.test_page.Page.test_three_short_suggestions_all_show_with_nothing_folded": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 2.29,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 2.69,
+   "wall_s_4workers": 4.12
+  },
+  "tests.test_page.Page.test_trade_tools_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 5.0,
+   "pass_calls": 1,
+   "python_s": 8.48,
+   "status": "ok",
+   "wall_s": 13.48,
+   "wall_s_4workers": 23.32
+  },
+  "tests.test_page.Page.test_trades_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.66,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 5.04,
+   "wall_s_4workers": 8.14
+  },
+  "tests.test_page.Page.test_trades_sparse_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.37,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.75,
+   "wall_s_4workers": 7.11
+  },
+  "tests.test_page.Page.test_unlisted_practice_note_is_neutral": {
+   "class": "break",
+   "fail_calls": 1,
+   "node_calls": 1,
+   "node_s": 3.8,
+   "pass_calls": 0,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.19,
+   "wall_s_4workers": 6.47
+  },
+  "tests.test_page.Page.test_waiver_claim_outlives_its_drops_kickoff": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.87,
+   "pass_calls": 1,
+   "python_s": 0.36,
+   "status": "ok",
+   "wall_s": 4.24,
+   "wall_s_4workers": 6.33
+  },
+  "tests.test_page.Page.test_waiver_suggestions_every_state": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.78,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.15,
+   "wall_s_4workers": 6.16
+  },
+  "tests.test_page.Page.test_waivers_after_kickoff": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.88,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.28,
+   "wall_s_4workers": 6.37
+  },
+  "tests.test_page.Page.test_waivers_after_kickoff_rule_is_load_bearing": {
+   "class": "break",
+   "fail_calls": 2,
+   "node_calls": 2,
+   "node_s": 7.99,
+   "pass_calls": 0,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 8.39,
+   "wall_s_4workers": 13.57
+  },
+  "tests.test_page.Page.test_waivers_failed_board": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.55,
+   "pass_calls": 1,
+   "python_s": 0.05,
+   "status": "ok",
+   "wall_s": 4.59,
+   "wall_s_4workers": 6.36
+  },
+  "tests.test_page.Page.test_waivers_keeper_stashes": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.09,
+   "pass_calls": 2,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 8.48,
+   "wall_s_4workers": 13.7
+  },
+  "tests.test_page.Page.test_with_without_line_only_in_the_opened_row": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.08,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.44,
+   "wall_s_4workers": 6.79
+  },
+  "tests.test_page.Page.test_wrap_frozen_before_the_final_whistle": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.23,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.62,
+   "wall_s_4workers": 6.74
+  },
+  "tests.test_page.Page.test_wrap_frozen_before_the_review_is_ready": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.24,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.62,
+   "wall_s_4workers": 6.53
+  },
+  "tests.test_page.Page.test_wrap_frozen_read_before_the_last_games_final": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 3,
+   "node_s": 12.91,
+   "pass_calls": 3,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 13.29,
+   "wall_s_4workers": 20.72
+  },
+  "tests.test_page.Page.test_wrap_frozen_reads_as_a_result": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.31,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 4.71,
+   "wall_s_4workers": 6.58
+  },
+  "tests.test_page.Page.test_wrap_live": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.28,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.65,
+   "wall_s_4workers": 6.63
+  },
+  "tests.test_page.Page.test_wrap_live_breaks": {
+   "class": "break",
+   "fail_calls": 6,
+   "node_calls": 6,
+   "node_s": 52.52,
+   "pass_calls": 0,
+   "python_s": 2.28,
+   "status": "ok",
+   "wall_s": 54.8,
+   "wall_s_4workers": 69.14
+  },
+  "tests.test_page.Page.test_wrap_live_drops_last_weeks_suggestions": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.27,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.65,
+   "wall_s_4workers": 6.62
+  },
+  "tests.test_page.Page.test_wrap_live_read_after_a_kickoff_it_had_to_come": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.26,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.63,
+   "wall_s_4workers": 6.63
+  },
+  "tests.test_page.Page.test_wrap_live_repeats_are_cut": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.29,
+   "pass_calls": 1,
+   "python_s": 0.4,
+   "status": "ok",
+   "wall_s": 4.69,
+   "wall_s_4workers": 6.85
+  },
+  "tests.test_page.Page.test_wrap_live_sparse": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 2,
+   "node_s": 8.54,
+   "pass_calls": 2,
+   "python_s": 0.75,
+   "status": "ok",
+   "wall_s": 9.29,
+   "wall_s_4workers": 14.07
+  },
+  "tests.test_page.Page.test_wrap_live_trailing_without_odds": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.23,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.59,
+   "wall_s_4workers": 6.49
+  },
+  "tests.test_page.Page.test_wrap_live_without_last_week": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.11,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 4.48,
+   "wall_s_4workers": 6.51
+  },
+  "tests.test_page.Page.test_wrap_old_shape": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.22,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 4.6,
+   "wall_s_4workers": 6.28
+  },
+  "tests.test_page.PageWords.test_no_page_text_says_the_owners": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 0,
+   "node_s": 0,
+   "pass_calls": 0,
+   "python_s": 0.01,
+   "status": "ok",
+   "wall_s": 0.01,
+   "wall_s_4workers": 0.01
+  },
+  "tests.test_week_timing_page.WeekTiming.test_a_board_built_before_the_games_is_right_at_every_moment": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 3.64,
+   "pass_calls": 1,
+   "python_s": 0.01,
+   "status": "ok",
+   "wall_s": 3.65,
+   "wall_s_4workers": 5.77
+  },
+  "tests.test_week_timing_page.WeekTiming.test_a_board_built_mid_game_read_after_the_game": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 2.53,
+   "pass_calls": 1,
+   "python_s": 0.37,
+   "status": "ok",
+   "wall_s": 2.9,
+   "wall_s_4workers": 4.47
+  },
+  "tests.test_week_timing_page.WeekTiming.test_a_board_built_mid_slate_is_right_after_it": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 2.58,
+   "pass_calls": 1,
+   "python_s": 0.01,
+   "status": "ok",
+   "wall_s": 2.58,
+   "wall_s_4workers": 3.94
+  },
+  "tests.test_week_timing_page.WeekTiming.test_a_game_the_build_saw_final_is_final_on_a_slow_clock": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 5.48,
+   "pass_calls": 1,
+   "python_s": 0.39,
+   "status": "ok",
+   "wall_s": 5.87,
+   "wall_s_4workers": 9.48
+  },
+  "tests.test_week_timing_page.WeekTiming.test_a_held_last_game_keeps_the_matchup_unsettled": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 3.21,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 3.59,
+   "wall_s_4workers": 5.64
+  },
+  "tests.test_week_timing_page.WeekTiming.test_an_older_board_without_the_unconfirmed_list_reads_as_before": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 0.96,
+   "pass_calls": 1,
+   "python_s": 0.36,
+   "status": "ok",
+   "wall_s": 1.32,
+   "wall_s_4workers": 1.92
+  },
+  "tests.test_week_timing_page.WeekTiming.test_an_unconfirmed_long_game_never_reads_final": {
+   "class": "guard",
+   "fail_calls": 0,
+   "node_calls": 1,
+   "node_s": 4.93,
+   "pass_calls": 1,
+   "python_s": 0.38,
+   "status": "ok",
+   "wall_s": 5.32,
+   "wall_s_4workers": 7.94
+  },
+  "tests.test_week_timing_page.WeekTiming.test_each_rule_broken_on_purpose_fails": {
+   "class": "break",
+   "fail_calls": 21,
+   "node_calls": 21,
+   "node_s": 70.85,
+   "pass_calls": 0,
+   "python_s": 0.9,
+   "status": "ok",
+   "wall_s": 71.75,
+   "wall_s_4workers": 95.49
+  },
+  "tests.test_week_timing_page.WeekTiming.test_the_hero_reads_the_published_matchup_state": {
+   "class": "mixed",
+   "fail_calls": 1,
+   "node_calls": 2,
+   "node_s": 1.63,
+   "pass_calls": 1,
+   "python_s": 0.02,
+   "status": "ok",
+   "wall_s": 1.65,
+   "wall_s_4workers": 2.55
+  }
+ }
+}
