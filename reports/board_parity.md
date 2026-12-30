@@ -779,3 +779,115 @@ The docs line fails because origin/main moved during the review (c9c39aa9 to 27f
 Against the branch's own base (`docs_check.py --base c9c39aa9`) it is 0 missing, and this branch edits no rule
 file. The chief of staff merges main into the branch before the PR (agents do not merge); round 2 builds on main
 after PR 165 in any case.
+
+## 7. Round 2 (30 Dec 2026)
+
+### 7.1 Task 1: every board on every build, two publishes (r2-t1-schedule)
+
+**No number changes (miss size and pick-right unchanged by construction).** One cache snapshot (the `nextw`
+worktree's `.cache` without its research folders), clock frozen at 2026-12-29T20:40Z, network blocked,
+`FAST_BUILD=1` (local, 4 shared CPUs; label: local). The owner's `board.json` from `build_board.py --owner-only` is
+**byte-identical** to a plain `build_board.py` build's (`cmp`), and all **11 of 11** other boards from
+`--others-only` (run afterwards on the cache `--owner-only` left) are byte-identical to the plain build's. No model
+file, switch, fit or `config.json` value was touched; no refit; deterministic, 1 seed; `protocol.verdict` does not
+apply (no model arm). `wrap.prev.by_roster` still on the owner's board: task 2.
+
+**Design: `separate_workflow`** (registered mechanism; recommended in the brief, chosen on the measurement).
+
+- `board.yml`: the build step runs `python scripts/build_board.py --owner-only` (no `OTHER_TEAMS_BUDGET`
+  expression); every other step and job up to and including `deploy` is unchanged, in order and content. A new
+  job `others` (`needs: build`, pull requests only) calls `others.yml` (`workflow_call`, no deploy); on main it
+  is skipped at once.
+- `.github/workflows/others.yml` (new): `on: workflow_run` of "Build board and deploy Pages", `types:
+  [completed]`, and `workflow_call`. Jobs: `check` (did that run's `build` job succeed? `scripts/others_gate.py
+  built`; no concurrency group, so a gated run never cancels anything), `others` (concurrency `others-main`,
+  cancel-in-progress true: same private-assets fetch with `LEDGER_TOKEN`, that run's exact data cache
+  `data-<run id>`, the blend's fast-build state, the blend-train exports and line params as the owner's job took
+  them, then `build_board.py --others-only` with `FAST_BUILD=1` and `OTHER_TEAMS_BUDGET=600`; the site is that
+  run's own `github-pages` artifact with the other boards and `teams.json` on top, the owner's `board.json`
+  checked unchanged with `cmp`; the guard; the data cache saved as `data-<run id>-others-<id>` so the next owner
+  run's existing "Restore data cache" (restore-keys `data-`) and "Assemble site" publish these boards; upload),
+  `deploy-others` (environment `github-pages`; the guard asked again with no wait, then `actions/deploy-pages@v4`).
+- Why not `same_workflow_job`: board.yml's concurrency is workflow-level (`pages-<ref>`, cancel-in-progress
+  false), so a job after `deploy` keeps the group for its whole length: setup (~2 min) + others-only (153 s
+  local) + a second deploy, about 390 s against the 60 s bar (`deploy_lag.py`'s test shows a 6-minute job after
+  the deploy as +360 s hold). It fails invariant (ii) by construction.
+- `actions/deploy-pages@v4` (cloned v4 tag, d6db9016, v4.0.5): `create()` throws on any create-deployment error
+  (400 included, the Pages API's answer while another deployment is in progress) with no retry, so two
+  overlapping deploys fail the second. Hence the guard, `scripts/others_gate.py` (standard library): deploy only
+  when the triggering run's own `deploy` job succeeded and no newer board.yml run on main has its `build` job
+  running or done (that run deploys a newer owner board no sooner than a build job's length, 34 min median, and
+  its own others run publishes); a newer run still in its gate or slot job is waited for (300 s, polls of 20 s);
+  one that ended without building does not count; any API error or a timeout means no second deploy.
+- The others run always takes the fast path: it reads what the owner's run saved (fits, next week, the blend's
+  state, the wrap), so no league-wide number is recomputed from newer data.
+
+**Invariants, one by one.**
+
+| | Invariant | Shown by |
+|---|---|---|
+| (i) | The owner's steps up to the deploy are today's except the build step's flags; `all_teams` true | diff of `board.yml` (only the step's `run`, its comment and env line); `tests/test_ci_gate.py` › `test_owner_is_deployed_before_the_others_are_built`; `build_board.main` sets `all_teams` for `--owner-only` when the league has rosters; owner's bytes identical to a plain build (above) |
+| (ii) | A queued owner build never starts later | others work is outside `pages-<ref>`: on main the board.yml run's hold is unchanged (the PR-only job is skipped; `deploy_lag.py` hold change 0 on round 1's runs); the PR's CI run is measured with `deploy_lag.py` by the chief of staff |
+| (iii) | The second deploy never replaces a newer owner board, never fails the owner's | `test_second_deploy_never_replaces_a_newer_owner_board` (9 cases + API failure); the guard asked twice (before the cache save, and again just before `deploy-pages`) |
+| (iv) | Others read the owner's snapshot; save `.cache/boards`; a failed team keeps its last good board with the reason | exact cache key `data-<run id>`; `test_others_only_run_never_rewrites_the_owners_board` (byte for byte, exit 0, `failed:` reason); cache save step |
+| (v) | Runs on pull requests (no deploy) | board.yml's `others` job (`uses: ./.github/workflows/others.yml`, pull requests only); `test_every_build_builds_every_board` |
+
+**Timings (local, `FAST_BUILD=1`, one snapshot, Week 17: the trade window is closed, so the 25 s search was not
+exercised).** Plain build 160 s (data 8 s, owner's board 115 s, 11 others 36 s). `--owner-only` 134 s (data 7 s,
+owner's board 125 s). `--others-only` 153 s: data and `Ctx` 7 s (the `Ctx` is lazy), boards 145 s, of which the
+first other board 111 s (it pays the league-wide work the owner's board paid in the plain build) and the other 10
+2.8 to 5.1 s each. So the "Ctx rebuild" cost is about 108 s plus job setup. No full (non-fast) local run: the
+offline snapshot cannot run the full path, and CI's others run is always the fast path. B estimated at ~6.5 min
+median (setup ~2 min + 153 s + cache save ~1 min + deploy job ~0.5 min), ~9.5 min while trades are open (+11 x 17 s);
+under the 10 min bar but close: measure on the PR's run (`deploy_lag.py`). If it is over, moving the cache save
+after the deploy saves about a minute.
+
+**Row 24: yes.** On this fast build every other board's `wrap.players` and `wrap.scenarios` are empty and
+`wrap.lineup` is null (plain build and `--others-only` alike), while the owner's has 14 players and 6 scenarios.
+Code path: `scripts/wrap.py` › `build`, line 496, `if any_age or all_rosters is None or "by_roster" in cached:
+return cached`: on the fast path the cached wrap (written by the owner's build, without `by_roster`) is returned
+as is, so `wrap.for_roster` finds no part for the other team. **It now matters on every build:** the owner's step
+never calls `wrap_fn` and the others run is always fast, so until task 2 fixes this path every other board's Wrap
+is empty. Task 2 must land before this ships.
+
+**Minutes.** One others run per build that reaches the build step: regular crons + 37 gated builds + 127 pushes a
+month (round 1's saved runs) at 10 runner minutes a run (check 1 + others ~8 + deploy 1, billed rounding,
+estimated): **~2,510 in the busiest month (Oct)**, stated in board.yml's header and checked by
+`test_minutes_count_the_other_boards_on_every_build`. Billed: 0 (public repo; round 1: 0 billable ms on 4 runs).
+`test_new_crons_fit_the_minutes` (owner board.yml only) is unchanged; its bar still holds, and the others'
+minutes are counted by the new test instead.
+
+**What changed against round 1's plan.**
+
+- `build_due`: `OTHERS_CRONS` and the `others` argument of `counts`, `build_due` and `stamp` are gone;
+  `build_others` stamps every board from the one cron list. `scripts/dev/build_lag.py` keeps the December
+  history as its own `OTHERS_CRONS_BEFORE_PARITY`.
+- Slot dispatch: the slot runs the same build step as its cron; the `others` dispatch input is kept as a no-op
+  (description says so), because the outside timer and `SLOT_EXTRA` still pass it.
+- Private assets: `others.yml` fetches them first with the same env and secret; the blend-train steps it needs are
+  copied (the season guard step is not: its line stays on the owner's board only).
+- Ledger: the two ledger steps stay in the owner's job, untouched. `--others-only` writes no ledger file.
+- `league_boards`: `FAST_BUDGET` removed, one `FULL_BUDGET` 600 in code and in `others.yml` (134 s p90 + 187 s,
+  ~1.9x headroom; `PER_TEAM_MAX` 180 kept); `OTHER_TRADE_BUDGET` = `trade_tools.TIME_BUDGET` (25 s);
+  "skipped: owner-only build" only for `--replay` or `--others-budget 0`; `--owner-only` marks the others
+  "queued: built after the owner's board" (stale, last good board) until the second publish.
+- Existing tests changed: `test_fast_build_gives_others_no_time` reversed (`..._the_full_time`);
+  `tests/test_build_due.py`'s two `others` tests replaced by `test_others_count_the_same_crons_as_the_owner` and
+  `test_no_budget_line_names_crons`, the stamp test's `others=True` line and the boards test's `others=True`
+  dropped; `tests/test_on_time_builds.py`'s budget tests replaced by
+  `test_the_build_step_is_the_same_for_schedule_and_slot`. `tests/test_season_guard_tell.py` passes unchanged.
+
+**Open points.**
+
+1. Row 24 (above): blocking before the PR ships; task 2.
+2. `--others-only` calls `gather`, which asks Sleeper live for the league endpoints that are not cached (rosters,
+   matchups, users; the snapshot served 22 from cache): other boards can read rosters a few minutes newer than the
+   owner's. nflverse and history come from that run's cache. Freezing them was not built (no frozen-time switch in
+   `sources.py`); say if it should be.
+3. The wide ledger no longer gets the other boards' free agents (it did on the 8 builds a week that built the
+   others in the owner's step): the ledger steps stay untouched in the owner's job by the brief.
+4. Cache race: an owner run that starts between the others' guard and its cache save restores the older cache; the
+   next one restores the others' save (a cache one build older). Mild; named here.
+5. CI measures still to take on the PR's own run: the others job's seconds, B, start to upload and hold
+   (`deploy_lag.py` on `gh api .../runs/<id>/jobs`), and that the `github-pages` environment accepts a
+   `workflow_run` deploy from main.
