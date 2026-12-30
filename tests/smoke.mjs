@@ -29,6 +29,8 @@ const [root, label = "board", expectJson = "{}"] = process.argv.slice(2);
 //   "text": {"css selector": ["substring", ...]}, "notext": {"css selector": ["substring", ...]},
 //   "buildStatus": {"want": "good"|"warn"|"bad", "shots": dir, "colour": "green"} (the build status flow; with
 //   "buildStatusOnly": true the full view loop is skipped; "bsWordsAny": true skips the words pattern),
+//   "bsSame": {"team": id, "names": [...], "prefixes": [...]} (the owner's page and ?team=<id> show the same build
+//     status, notices and header line; see sameStatusFlow),
 //   "shots": "dir" (save a full-page phone screenshot of each view, light and dark),
 //   "url": "?team=4" (open the page with this query; default the plain page),
 //   "board": "boards/4.json" (the board the checks read, under data/; default board.json),
@@ -207,10 +209,72 @@ for (const [where, list] of [...Object.entries(board.suggestions || {}),
   }
 }
 
+// What a page looks like apart from its roster (board parity, test 16): every heading the page drew (all views),
+// the bottom bar, the More menu and the build status line, with team names (M.names) and the fixture's player
+// prefixes (M.prefixes) taken out.
+async function lookOf(page, M) {
+  return page.evaluate(({ names, prefixes }) => {
+    const norm = s => { let t = s.replace(/\s+/g, " ").trim(); for (const n of names) t = t.split(n).join("<team>"); for (const x of prefixes) t = t.split(x).join(""); return t; };
+    const vis = e => e && !e.hidden && getComputedStyle(e).display !== "none";
+    return {
+      headings: [...document.querySelectorAll("main h2, main h3")].map(e => `${(e.closest("main > [id]") || {}).id || ""}: ${norm(e.textContent)}`),
+      nav: [...document.querySelectorAll("nav [data-view]")].filter(vis).map(e => `${e.dataset.view}: ${norm(e.textContent)}`),
+      more: [...document.querySelectorAll("#sheet .mi")].filter(e => !e.hidden).map(e => `${e.dataset.go || e.id}: ${norm((e.querySelector("b") || e).textContent)}`),
+      status: (() => { const e = document.querySelector("#about #build-status"); return e ? `${e.className}: ${norm(e.textContent)}` : "none"; })(),
+      why: norm((document.querySelector("#about #build-why") || {}).textContent || ""),
+      alerts: norm(document.getElementById("alerts").textContent),
+      subtitle: norm(document.getElementById("subtitle").textContent),
+      stale: document.getElementById("subtitle").classList.contains("stale"),
+    };
+  }, { names: M.names || [], prefixes: M.prefixes || [] });
+}
+async function sameLook(scheme, M) {
+  for (const [vw, vh] of [[360, 640], [390, 664]]) {
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: vw, height: vh }, colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
+    const page = await ctx.newPage();
+    const tag = `${scheme}/${vw}/same-look`;
+    page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+    const base = `http://127.0.0.1:${port}/`;
+    const ready = () => page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+    await page.goto(base); await ready();
+    const own = await lookOf(page, M);
+    await page.goto(`${base}?team=${M.other.id}`); await ready();
+    const oth = await lookOf(page, M);
+    for (const k of Object.keys(own)) {
+      const a = JSON.stringify(own[k]), b = JSON.stringify(oth[k]);
+      if (a !== b) fail.push(`${tag}: ${k} differs from the owner's page: owner ${a.slice(0, 300)} vs team ${M.other.id} ${b.slice(0, 300)}`);
+    }
+    if (!own.headings.length || !own.nav.length || !own.more.length) fail.push(`${tag}: nothing to compare (${own.headings.length} headings, ${own.nav.length} tabs, ${own.more.length} menu items)`);
+    await ctx.close();
+  }
+}
+// expect.bsSame = {team: id}: the owner's page and ?team=<id>, from boards with the same build time, show the same
+// build status, notices and header line (test_one_build_status_for_every_board), at 390x664, light.
+async function sameStatusFlow(S) {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 390, height: 664 }, colorScheme: "light", timezoneId: "Africa/Johannesburg" });
+  const page = await ctx.newPage();
+  const tag = `same-status`;
+  page.on("pageerror", e => fail.push(`${tag}: JS error: ${e.message}`));
+  const base = `http://127.0.0.1:${port}/`;
+  const ready = () => page.waitForFunction(() => !document.getElementById("subtitle").textContent.startsWith("Loading"));
+  const M = { names: S.names || [], prefixes: S.prefixes || [] };
+  await page.goto(base); await ready();
+  const own = await lookOf(page, M);
+  await page.goto(`${base}?team=${S.team}`); await ready();
+  const oth = await lookOf(page, M);
+  for (const k of ["status", "why", "alerts", "subtitle", "stale"]) {
+    if (JSON.stringify(own[k]) !== JSON.stringify(oth[k])) fail.push(`${tag}: ${k}: owner ${JSON.stringify(own[k])} vs team ${S.team} ${JSON.stringify(oth[k])}`);
+  }
+  if (await page.$("#stale")) fail.push(`${tag}: team ${S.team} shows an age notice`);
+  console.log(`same-status: ${JSON.stringify({ owner: own.status, team: oth.status })}`);
+  await ctx.close();
+}
+
 // The team picker (multi-user; data/teams.json + data/boards/{roster_id}.json). M = {n: teams,
-//   owner/other: {id, name, starter}, stale: {id, name, days}, missing: {id, name}, records: bool, shots: dir}.
+//   owner/other: {id, name, starter}, stale: {id, name, days}, missing: {id, name}, records: bool, shots: dir,
+//   names: every team name, prefixes: the fixture's player-name prefixes (sameLook takes them out)}.
 // Default = the owner's board with no picker; More → Switch team (first, "Now: <team>"); switching shows
-// that team's name and lineup and is remembered; a stale board's notice; a missing board's message and
+// that team's name and lineup and is remembered; the same look as the owner's (sameLook); a kept board's reason; a missing board's message and
 // the list; ?pick lists every team and picking the owner's team clears the choice.
 async function multiFlow(scheme, M) {
   const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
@@ -277,21 +341,26 @@ async function multiFlow(scheme, M) {
   if (!c2.includes(M.other.starter) || c2.split(M.other.starter).join("").includes(M.owner.starter)) fail.push(`${tag}: after switching the lineup isn't ${M.other.name}'s`);
   if (String(await stored()) !== String(M.other.id)) fail.push(`${tag}: the choice isn't remembered (${await stored()})`);
   if ((await page.$eval("header", e => e.textContent)).includes(M.owner.name)) fail.push(`${tag}: ${M.other.name}'s header names the owner's team`);
-  if (await page.isVisible("#stale")) fail.push(`${tag}: a fresh board shows the stale notice`);
+  if (await page.$("#stale")) fail.push(`${tag}: another team's board shows an age notice of its own`);
   await page.click("#morebtn");
   if (!(await page.textContent("#mi-switch")).includes(M.other.name)) fail.push(`${tag}: More doesn't say "Now: ${M.other.name}"`);
   await page.click("#scrim", { position: { x: 20, y: 20 } });
   await sideways("other");
   await page.goto(base); await ready();
   if ((await title()) !== M.other.name) fail.push(`${tag}: the plain link doesn't open the remembered team`);
-  // 4. A stale board: the notice, and "· N days ago" in the header.
+  // 4. Same look (board parity, owner 29 Dec 2026: "Other teams' boars should look the same as mine"): for the same
+  //    fixture state and build time, ?team=<other> has the owner's headings, bottom bar, More menu and build status,
+  //    at 360x640 and 390x664. Then a team that kept its last good board: no age notice of its own, the build status
+  //    with the teams.json reason in words under it.
+  await sameLook(scheme, M);
   await page.goto(`${base}?team=${M.stale.id}`); await ready();
   if ((await title()) !== M.stale.name) fail.push(`${tag}: ?team=${M.stale.id} shows "${await title()}"`);
-  const st = await page.textContent("#stale").catch(() => "");
-  if (!st.includes(`This board is ${M.stale.days} days old`) || !st.includes("Check Sleeper before you lock")) fail.push(`${tag}: stale notice "${st}"`);
-  if (!(await page.textContent("#subtitle")).endsWith(`${M.stale.days} days ago`)) fail.push(`${tag}: the stale header doesn't say how old`);
+  if (await page.$("#stale")) fail.push(`${tag}: a board that kept its last good copy shows an age notice of its own`);
+  if (/ago$/.test(await page.textContent("#subtitle"))) fail.push(`${tag}: the header of a kept board says how old ("${await page.textContent("#subtitle")}")`);
+  const why = await page.textContent("#about #build-why").catch(() => "");
+  if (!why.includes("Its last update didn't finish.")) fail.push(`${tag}: a kept board's reason under the build status reads "${why}"`);
   const top = await page.$eval("#compare", e => e.getBoundingClientRect().top + window.scrollY).catch(() => 1e9);
-  if (top > (await page.evaluate(() => window.innerHeight)) * 0.75) fail.push(`${tag}: with the stale notice the lineup starts ${Math.round(top)}px down`);
+  if (top > (await page.evaluate(() => window.innerHeight)) * 0.75) fail.push(`${tag}: on a kept board the lineup starts ${Math.round(top)}px down`);
   await sideways("stale"); await shot("week_stale");
   // 5. A team without a board: the message and the list, never the owner's board.
   await page.goto(`${base}?team=${M.missing.id}`); await page.waitForSelector("#noboard");
@@ -775,6 +844,7 @@ try {
   if (expect.timing) await timingFlow({ browser, devices, port, board, T: expect.timing, fail });
   if (expect.extra) await extraFlow({ browser, devices, port, board, X: expect.extra, fail });
   if (expect.buildStatus) await buildStatusFlow(expect.buildStatus);
+  if (expect.bsSame) await sameStatusFlow(expect.bsSame);
   for (const scheme of expect.firstScreenOnly || expect.timing || expect.buildStatusOnly ? [] : ["light", "dark"]) {
     const ctx = await browser.newContext({ ...devices["iPhone 13"], colorScheme: scheme, timezoneId: "Africa/Johannesburg" });
     const page = await ctx.newPage();

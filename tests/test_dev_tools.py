@@ -714,3 +714,68 @@ class DeployLag(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParityAuditStrict(unittest.TestCase):
+    """Board parity test 17: scripts/dev/parity/audit.py --strict exits 0 only when no path differs by ownership
+    (a difference the owner's board has against every other board), no teams.json row is skipped or queued, the
+    owner's board carries no other team's wrap and only the season guard's lines are the owner's alone."""
+
+    @staticmethod
+    def board(rid: int, **extra) -> dict:
+        b = {"team": {"name": f"Team {rid}", "roster_id": rid}, "week": 17, "generated_at": "2026-12-29T18:00:00Z",
+             "build_due_utc": "2026-12-30T04:10:00Z", "players": [{"id": str(rid), "name": f"P{rid}", "v": 10.0}],
+             "matchup": {"win_prob": 0.5, "win_prob_before": 0.5}, "warnings": ["shared line"],
+             "wrap": {"prev": {"week": 16}}}
+        b.update(extra)
+        return b
+
+    def run_audit(self, owner: dict, others: dict, rows: dict | None = None, strict: bool = True) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "data"
+            (root / "boards").mkdir(parents=True)
+            (root / "board.json").write_text(json.dumps(owner))
+            (root / "boards" / "1.json").write_text(json.dumps(owner))
+            teams = [{"roster_id": 1, "team": "Team 1", "board": True, "stale": False}]
+            for rid, b in others.items():
+                (root / "boards" / f"{rid}.json").write_text(json.dumps(b))
+                teams.append({"roster_id": rid, "team": f"Team {rid}", "board": True, "stale": False, **(rows or {}).get(rid, {})})
+            (root / "teams.json").write_text(json.dumps({"owner_roster_id": 1, "teams": teams}))
+            cmd = [sys.executable, "-I", str(DEV / "parity" / "audit.py"), str(root), "--out", str(Path(d) / "out")]
+            out = subprocess.run(cmd + (["--strict"] if strict else []), capture_output=True, text=True, timeout=60)
+            return out.returncode, out.stdout + out.stderr
+
+    def others(self, **extra) -> dict:
+        return {rid: self.board(rid, **extra) for rid in (2, 3, 4)}
+
+    def test_parity_audit_strict(self):
+        same = self.others()
+        rc, out = self.run_audit(self.board(1), same)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("strict: PASS", out)
+        # a section on the owner's board alone, and one on every board but his: ownership paths
+        for owner, others, what in ((self.board(1, owner_note="x"), same, "owner_note"),
+                                    (self.board(1), self.others(teams_note="x"), "teams_note"),
+                                    (self.board(1, matchup={"win_prob": 0.5}), same, "matchup.win_prob_before")):
+            with self.subTest(what):
+                rc, out = self.run_audit(owner, others)
+                self.assertEqual(rc, 1, out)
+                self.assertIn(what, out)
+                self.assertEqual(self.run_audit(owner, others, strict=False)[0], 0)   # without --strict it reports only
+        # a key one other board has (its roster state) is not about ownership
+        some = self.others()
+        some[3]["late_swap"] = [{"text": "Swap"}]
+        self.assertEqual(self.run_audit(self.board(1), some)[0], 0)
+        # a skipped or queued teams.json row, the owner's wrap carrying every team's part, a warning only he has
+        for rows, owner, what in (({2: {"stale": True, "reason": "skipped: owner-only build"}}, self.board(1), "skipped"),
+                                  ({3: {"stale": True, "reason": "queued: built after the owner's board"}}, self.board(1), "queued"),
+                                  (None, self.board(1, wrap={"prev": {"week": 16, "by_roster": {"2": {}}}}), "by_roster"),
+                                  (None, self.board(1, warnings=["shared line", "Odds: no sims"]), "Odds: no sims")):
+            with self.subTest(what):
+                rc, out = self.run_audit(owner, same, rows)
+                self.assertEqual(rc, 1, out)
+                self.assertIn(what, out)
+        # the parity set's owner-only line (the season guard's) is allowed; a failed team is a fault, not ownership
+        guard = self.board(1, warnings=["shared line", "WR blend has missed by more this season: see the Wrap."])
+        self.assertEqual(self.run_audit(guard, same)[0], 0)
+        self.assertEqual(self.run_audit(self.board(1), same, {4: {"stale": True, "reason": "failed: KeyError"}})[0], 0)
