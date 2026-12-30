@@ -36,7 +36,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "tests")]   # tests
 import smoke_split  # noqa: E402
 
 TIMES = ROOT / "reports" / "runs" / "faster-smoke" / "timing.json"
-POLL = 5.0          # seconds between liveness checks while waiting for results
+POLL = 2.0          # seconds between liveness checks while waiting for results
 
 
 def known_times(path: Path = TIMES) -> dict:
@@ -188,7 +188,7 @@ def run(names, which: str = "all", workers: int = 0, times: dict | None = None, 
         except queue.Empty:
             dead = [w for w, p in enumerate(procs) if not p.is_alive() and w not in ended]
             if dead:
-                time.sleep(POLL)                       # let anything a dead worker sent arrive
+                time.sleep(1.0)                        # let anything a dead worker sent arrive
                 while True:
                     try:
                         msg = done.get_nowait()
