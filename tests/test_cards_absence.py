@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import coming as C  # noqa: E402
+import delivery as DLV  # noqa: E402
 import fixtures  # noqa: E402
 import future as F  # noqa: E402
 import returns  # noqa: E402
@@ -293,7 +294,8 @@ class ThisWeekIsMeanTimesChanceOfPlaying(unittest.TestCase):
         self.assertEqual(out["weekly"][12], round(9.5 * 0.8, 2))          # not the curve's 6.0
         self.assertEqual({w: out["weekly_if_plays"][w] for w in (13, 14, 15)}, {13: 5.0, 14: 4.0, 15: 4.0})
         # A fill-in is a healthy player: his later weeks are delivered, once, and nothing marks him absent.
-        self.assertEqual({w: out["weekly"][w] for w in (13, 14, 15)}, {13: round(5.0 * 0.919, 2), 14: round(4.0 * 0.896, 2), 15: 3.5})
+        self.assertEqual({w: out["weekly"][w] for w in (13, 14, 15)}, {13: round(5.0 * DLV.delivery("RB", 1), 2), 14: round(4.0 * DLV.delivery("RB", 2), 2),
+                          15: round(4.0 * DLV.delivery("RB", 3), 2)})
         self.assertNotIn("p_back", out)
         self.assertEqual(out["value"], Ctx.ros(None, out["weekly"])["value"])   # the summary follows
 

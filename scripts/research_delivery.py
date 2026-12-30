@@ -285,7 +285,7 @@ class Cells:
             pp = r.get("p_play")
             for j, w in enumerate(r["weeks"]):
                 h = w - r["w0"]
-                if h > 5:
+                if h > DL.HORIZONS[-1]:     # the table's last horizon (5 off, 15 with derived_later on)
                     break
                 c["rid"].append(i); c["s"].append(r["s"]); c["w0"].append(r["w0"]); c["h"].append(h)
                 c["pos"].append(POSITIONS.index(pos)); c["L"].append(L)
