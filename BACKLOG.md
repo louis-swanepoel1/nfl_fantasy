@@ -130,6 +130,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Owner, option card** (30 Dec): "Accept it, speed up the test (Recommended)": merged; next, a job cuts the 40-minute browser test that runs before every owner deploy.
 - **Owner, option card** (30 Dec): "Record them in the second build (Recommended)": others.yml also writes the other teams' free agents to the private ledger on every build; small follow-up PR, ledger step reviewed by the chief of staff.
 - **Built** (30 Dec): PR 176 records the other teams' rows in the private ledger from others.yml (retrying push, never forced; owner's ledger step uses the same helper); PR 177 cuts the pre-deploy browser test from 2,252 s to 350 s locally (116 guard tests on 4 workers before deploy; the 25 deliberate-break tests in a new smoke-breaks job beside the build).
+- **Merged and live** (30 Dec): PR 177 (055cb82): on CI the pre-deploy browser test took 6.7 min (was ~40) and the build 16.5 min (was 57). PR 176 (8299ba6): main's first build recorded both ledgers (private ledger commits 'Ledger update' 12:48 UTC, 'Ledger others' 12:54 UTC, each 'recorded (attempt 1 of 5)'); owner deploy 12:49 UTC, others' deploy 12:55 UTC.
 
 ### Proprietary assets to the private repo (owner, 29 Dec 2026)
 - **Owner:** "move what we want to keep private/proprietary to the private repository as long as it does not hinder the board builds or go's over action minutes".
