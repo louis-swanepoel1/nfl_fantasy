@@ -946,3 +946,112 @@ owner-only rule, so it could not fail first). Changed: `test_wrap_for_roster` (e
 2. In the two-publish split, the per-roster store is written by the owner's step and read by the others' step from
    that run's data cache; the ledger is the first source wherever `LEDGER_DIR` is set.
 3. `team_usage`'s warning is raised only in the owner's step, so `--others-only` boards do not carry it.
+
+### 7.3 Task 3: the same page, the rules, the strict audit (r2-t3-page-docs)
+
+**No number changes (miss size and pick-right unchanged by construction).** `scripts/dev/boards.py build`, one cache
+snapshot (`deliveryon/snap` plus Sleeper's Week 16 stat lines, `sleeper_root_stats_nfl_2026_16_...json`, fetched
+on 30 Dec and dated 29 Dec 17:58Z so the offline build can make every team's wrap part; without them the branch's
+others get no Wrap offline, the network block task 2 met), network blocked, `FAST_BUILD=1`, `--teams all`, two
+frozen clocks (2026-12-29T18:00Z and 15:30Z; local, 4 shared CPUs). Before = an `origin/main` 143c4706 checkout,
+after = this branch (task 2's head; this task changes no build code). At both clocks the owner's `board.json` is
+**byte-identical** (526,240 and 526,885 bytes) and `teams.json` is byte-identical. No model file, switch, fit or
+`config.json` value touched; no refit; deterministic, 1 seed; `protocol.verdict` does not apply; nothing recorded
+in the registry.
+
+**Page (`index.html`).**
+
+- `OTHER_STALE_H`, `render`'s `meta.other` branch, the `#stale` notice ("This board is N days old ... Check Sleeper
+  before you lock"), the header's " · N days ago" and the subtitle's `stale` style are gone (parity point 3).
+- `reasonText` says only a failure: "timed out:" → "Its last update ran out of time.", "failed:" → "Its last update
+  didn't finish."; the schedule's own reasons ("queued:" until the second publish, "skipped:" on a replay) say
+  nothing. The Switch team legend ("Boards for other teams can be a few hours older than the owner's.") is gone.
+- `buildStatus` is the one status rule for every board. A board kept after a failed update (`teams.json` stale with
+  one of those reasons) adds the reason as its own line **under** the status line (`#build-why`, 13 px, muted).
+  The brief said "in the status line"; the status line must stay one line at 360 and 390 px
+  (`.claude/rules/page.md` Header, smoke `buildStatusCheck`), and "A little behind · Wed, 16 Sept, 23:59 SAST" plus
+  a sentence does not fit, so the reason sits directly below it. The rule lines say "under the status line".
+- Kept: `?pick`, `?team=<id>`, the remembered team, Switch team, "No board for X yet", the owner's default load
+  fetching only `data/board.json` (smoke step 1), no owner's team name on another's header (smoke step 3).
+
+**Tests (written first, seen failing in `85c58ec2`, passing in `346dba11`).**
+
+| # | Test | Seen failing on the old page |
+|---|---|---|
+| 14 | `tests/test_page.py` › `Page.test_one_build_status_for_every_board` (owner's page and `?team=4` from boards with the same build time at +1, +9, +20, +44 h; next build due 3.5 h after the build: green, orange, red, red; smoke `bsSame`) | `OTHER_STALE_H` found; with that line bypassed, +44 h: alerts "This board is 2 days old ... Check Sleeper before you lock.", subtitle "· 2 days ago", stale style on the team's page only |
+| 15 | `tests/test_page.py` › `PageWords.test_no_page_text_says_the_owners` (static, comments taken out; runs without a browser) | 3 lines: `reasonText`'s "once a day, after the owner's.", the Switch team legend |
+| 16 | `tests/smoke.mjs` `multiFlow` step 4, `sameLook` + kept board (run by `test_league_other_team`, which now carries the `multi` flow) | kept board: age notice shown, header "· 3 days ago", no reason under the status (light and dark). The same-look half (headings, bottom bar, More menu labels, build status, alerts, subtitle at 360x640 and 390x664) passes on the old page for a board built with the owner's: the old notice began only past 30 h, which test 14 covers |
+| 17 | `tests/test_dev_tools.py` › `ParityAuditStrict.test_parity_audit_strict` | no `--strict` (exit 0 on every fixture) |
+
+Changed as 3.2 lists: `test_league_default_owner` (no picker flow now; plain owner checks), `test_league_other_team`
+(the flow, `#subtitle` without "ago"), `test_league_stale_team` (no notice; "Its last update didn't finish." under the
+status), `test_stale_board` (no notice, no age in the header), `test_a_board_without_schedule_fields_still_draws`
+(docstring: a kept board, not "once a day"), the fixture league (the other team built with the owner, every board's
+next build due 3 h after it). `test_build_status_breaks`' "old warning back" break now patches the new comment line
+(the old anchor went with the `meta.other` block); it still fails the smoke as before. The More menu is compared by
+item and label (its sub-lines carry the team's own odds and needs).
+
+**Rules.** CLAUDE.md: Every league member's board gains "Every board is the same" with the two owner-only items
+(season guard's lines, `config.json`'s trade watch list); Owner first: built, written and deployed first, then every
+build builds the other 11 and deploys again (~6.5 min later, estimated), stale "a failure, never the schedule"; the
+Schedule bullet's minutes sentence adds ~2,510 runner minutes in the busiest month, not billed. `.claude/rules/page.md`:
+the age-notice sentence becomes the same-look sentence; the Header bullet adds "the same line, cut-offs and schedule
+on every league member's board (`build_due.stamp`, one cron list)". `reports/rules_detail.md` Part 2: Page › Every
+league member's board, Page › Header, Build › Schedule (minutes, Owner first) with task 1's numbers. Replaced wording:
+`reports/archive/2026-12-30-claude-board-parity.md`. `docs_check.py --base origin/main`: 0 missing.
+
+**Strict audit (`scripts/dev/parity/audit.py --strict`).** Exit 1 when a path differs by ownership: on the owner's
+board and on none of the 11 others (or the reverse, or null or typed that way on all 11), outside the roster-state
+keys of 7.2 (`ROSTER_STATE`: `late_swap`, `qb_changes`, `waivers.held`, `waivers.returns_demoted`, `players[].ros`,
+`suggestions.week`) and `--allow`; also on a "skipped:" or "queued:" `teams.json` row, a missing board,
+`wrap.prev.by_roster` on the owner's board, a warning on all 11 others but not his, or one only he has that is not
+the season guard's. A failed team is listed, not a fault.
+
+| Set | strict |
+|---|---|
+| branch, 18:00Z | **PASS** (0 faults) |
+| branch, 15:30Z | **PASS** (0 faults) |
+| origin/main, 18:00Z | FAIL (3): `wrap.players[]`, `wrap.scenarios[]` on the owner's only, `wrap.lineup` null on all 11 others (row 24) |
+
+Without the Week 16 stat lines (the plain snapshot) the branch set fails on the same three wrap paths: offline only,
+the others' wrap part needs Sleeper's stat lines (CI has the network).
+
+**Before/after text of the 12 boards** (`boards.py diff`, every field; roster 11 is the owner's).
+
+| Clock | Boards | What differs | Intended? |
+|---|---|---|---|
+| 18:00Z, plain snapshot | 12 of 12 identical | nothing (all parity changes dormant here: the trade window is closed, Week 17's next build at 04:10 is in both cron lists, no `by_roster` in the cached wrap, no shared warning, no pre-kickoff win chance yet, others' wrap offline) | yes |
+| 18:00Z, with Week 16 lines | 11 others change, owner identical | `wrap` (469 to 598 fields a board: lineup, players with review and lessons, scenarios) and `suggestions.wrap` (14 fields: "Week 16: N points left on your bench", "Lesson: ...", the scorecard line moves to third) | yes: row 24 / parity (same sections on every board) |
+| 15:30Z, with Week 16 lines | 11 others change, owner identical | the same wrap fields, plus `build_due_utc` 2026-12-30T04:10Z → 2026-12-29T16:10Z (the owner's) on all 11 | yes: build status, one cron list |
+
+No other path changed: 512 changed lines at 15:30Z, 401 under `wrap.players`, 51 `wrap.scenarios`, 45
+`suggestions.wrap`, 11 `build_due_utc`. Not exercised on these snapshots (unit-tested in tasks 1 and 2): the 25 s
+trade search (window closed), `by_roster` leaving the owner's board, per-team `win_prob_before`, shared warnings.
+`boards.py texts` on the branch set: 184 texts on 12 boards, 0 over 140 characters. **Odd rosters:** the lineup,
+waiver and card texts (shared surnames, long names, unknown listings, no cover) are byte for byte the same on all 12
+boards; the new Wrap text names players in full ("Jalen Coker instead of Nico Collins (WR)") and is the owner's
+existing wording; the page fixtures keep the long team name (team 12) and the sideways-scroll checks, which pass.
+The audit's "owner's team name on another board" (11 of 11) is `waivers.league[].team`, the league table, not text
+naming the owner.
+
+**Summary of the three tasks against the registered conditions (primary `two_publishes`).**
+
+| Condition | Status | Shown by |
+|---|---|---|
+| (1) owner never later than today (no step before his deploy; start to upload-pages-artifact ≤ today's p90; `pages-<ref>` hold ≤ +60 s at p90) | by construction: no new step or job before the owner's deploy, the others outside `pages-<ref>` (7.1); **to measure on the PR's CI run with `scripts/dev/parity/deploy_lag.py`** | `test_owner_is_deployed_before_the_others_are_built`; `board.yml` diff (7.1) |
+| (2) others' lag B ≤ 10 min median (full builds and a local `FAST_BUILD=1` others-only run) | local others-only run 153 s; B estimated ~6.5 min median, ~9.5 min with trades open; **to measure on the PR's CI run with `scripts/dev/parity/deploy_lag.py`** | 7.1 timings |
+| (3) every other board on every build type, no "skipped:" row on a default build | met offline | 3.2 tests 1-3 (7.1); strict audit PASS on the branch set (no skipped or queued row); every other board carries its Wrap (row 24, 7.2; before/after above) |
+| (4) owner safety | met offline | `test_others_only_run_never_rewrites_the_owners_board`, `test_second_deploy_never_replaces_a_newer_owner_board`, `scripts/others_gate.py` (7.1); owner's board byte-identical before/after at both clocks |
+| (5) the 17 tests of 3.2 written first, seen failing, then passing | met | 1-8: `a62b1006` → `df8f9f6c`; 9-13: `5a40484e` → `392d99eb`; 14-17: `85c58ec2` → `346dba11` |
+| (6) 12-board before/after differs only as intended | met on the exercised paths | table above (build status, Wrap on every board); the other intended items unit-tested (7.1, 7.2) |
+
+Extra runner minutes: ~2,510 in the busiest month (Oct), not billed (public repo; 7.1).
+
+**Open points.**
+
+1. Conditions (1) and (2), the `github-pages` environment accepting a `workflow_run` deploy, and row 24's one-off
+   rebuild time: the PR's CI run (7.1, 7.2).
+2. The strict audit passes offline only with Sleeper's Week 16 stat lines added to the snapshot; on the plain
+   snapshot it fails on the three wrap paths for want of the network (CI has it).
+3. `scripts/dev/parity/render.mjs` (round 1's render probe) still reports the old notice's fields, now always empty;
+   research only, run by no test.
