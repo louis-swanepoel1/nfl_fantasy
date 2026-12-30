@@ -1,0 +1,5 @@
+{
+ "id": "pm-review",
+ "status": "done",
+ "summary": "PM review on Opus (Fable call failed; owner 26 Dec 2026: 'Carry on on Opus (Recommended)'). Primary shipped_pre_deploy_gate PASS on all five; fresh checker found no gaps and re-ran all five itself (AFTER 327.0 s, breaks 320.2 s, slot break exit 1, pr_ready three PASS). PM re-checked: split 116/25/0 = timing.json classes and origin/main's 141 ids; deploy needs build only; tests.test_smoke_split tests.test_ci_gate tests.test_private_assets_ci numpy-free: 85 OK. Added the Result section (primary and every variant) to reports/faster_smoke_timing.md. No switch touched. Open: 'Bench slot' header passes the smoke test (on main too)."
+}

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 
 import timing_fixture as TF  # noqa: E402
+from smoke_split import on_purpose  # noqa: E402  (deliberate-break tests: off the deploy path)
 
 
 def _browser_ready() -> bool:
@@ -194,6 +195,7 @@ class WeekTiming(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0, "the build's final was ignored, and the test didn't notice")
         self.assertIn("Start/Sit keeps it as the matchup", out.stderr + out.stdout)
 
+    @on_purpose
     def test_each_rule_broken_on_purpose_fails(self):
         # The "live" board's played rows carry pre-game context only when the page prints it; give them some.
         live = json.loads(json.dumps(self.live))
