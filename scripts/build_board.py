@@ -580,6 +580,49 @@ def main() -> None:
 
 
 
+def others_wide(ctx, inputs, owner_id, out_dir: Path):
+    """The second build's wide-ledger collector (ledger_wide.Collector with owner_board=False): what the other boards add
+    (their shown free agents with rows, plan counts, each team's start/sit call and slot, K/DEF priced weeks, FAAB, derive
+    tables and drops, per-team weights), for `ledger.py update-others` (owner, 30 Dec 2026: "Record them in the second
+    build (Recommended)"). The owner's rows, rostered base rows and earlier entries are the owner's step's doc. Any old
+    file is removed first (never a stale week's rows); None if the collector can't start."""
+    path = out_dir / LW.LEDGER_WIDE_OTHERS
+    try:
+        path.unlink()
+    except OSError:
+        pass
+    try:
+        return LW.Collector(ctx, inputs, {"team": {"roster_id": owner_id}}, owner_board=False,
+                            store=LW.pregame_store(inputs.season, inputs.week))
+    except Exception as e:  # noqa: BLE001  (the ledger never fails the second build)
+        print(f"others' wide ledger rows skipped: {type(e).__name__}: {e}")
+        return None
+
+
+def write_others_wide(wide, owner_id, out_dir: Path) -> None:
+    """Write the second build's doc (Collector.doc plus weights, "source": "others", the owner's roster id), stamped at
+    write time (after every board: a row whose kickoff has passed by then is never recorded). Nothing when no board
+    was added; any failure leaves no file."""
+    path = out_dir / LW.LEDGER_WIDE_OTHERS
+    if wide is None or not wide.boards_n:
+        return
+    try:
+        from sources import iso
+        wide.generated_at = iso(datetime.now(timezone.utc))
+        doc = wide.doc()
+        if getattr(wide, "weights", None):
+            doc["weights"] = wide.weights
+        doc.update(source=LW.OTHERS_SOURCE, owner_roster_id=owner_id, boards=wide.boards_n)
+        path.write_text(json.dumps(doc, separators=(",", ":")))
+        print(f"others' wide ledger rows: {len(doc['rows'])} players from {wide.boards_n} boards")
+    except Exception as e:  # noqa: BLE001
+        print(f"others' wide ledger rows not written: {type(e).__name__}: {e}")
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
 def wrap_for(wrap: dict | None, roster_id) -> dict | None:
     """The owner's wrap through wrap.for_roster like every other team's (board parity row 10)."""
     if not wrap:
@@ -591,12 +634,17 @@ def wrap_for(wrap: dict | None, roster_id) -> dict | None:
 def others_only(args) -> None:
     """The second publish's build (.github/workflows/others.yml, after the owner's deploy): rebuild the shared Ctx from
     the cache the owner's run left, then the other 11 boards into data/boards, .cache/boards and data/teams.json.
-    Never writes data/board.json, data/ledger_board.json, signals, usage or the wide ledger (the owner's step
-    published those), never the owner's data/boards file. Exits 0 whatever fails: the owner's board is already live,
-    and a team not built keeps its last good board with the reason in teams.json."""
+    Never writes data/board.json, data/ledger_board.json, signals, usage or the owner's wide ledger (the owner's step
+    published those), never the owner's data/boards file; writes the other boards' wide rows to
+    data/ledger_wide_others.json (others_wide; `ledger.py update-others` folds them in). Exits 0 whatever fails: the
+    owner's board is already live, and a team not built keeps its last good board with the reason in teams.json."""
     t0 = time.monotonic()
     out = args.out or ROOT / "data" / "board.json"
     boards_dir = out.parent / "boards"
+    try:
+        (out.parent / LW.LEDGER_WIDE_OTHERS).unlink()     # never a stale run's rows, whatever fails below
+    except OSError:
+        pass
     try:
         inputs = gather(week=args.week)
         owner_id = inputs.roster_id
@@ -611,7 +659,10 @@ def others_only(args) -> None:
         base_warnings.extend(w for w in inputs.warnings[len(base_warnings):] if w not in base_warnings)   # row 13
         t_ctx = time.monotonic() - t0
         seconds = args.others_budget if args.others_budget is not None else LB.budget()
-        status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock)
+        wide = others_wide(ctx, inputs, owner_id, out.parent)
+        status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock,
+                                  on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
+        write_others_wide(wide, owner_id, out.parent)
         idx = LB.teams_index(inputs, owner_id, status, boards_dir)
         (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
         built = sum(1 for s in status.values() if s.get("built"))
