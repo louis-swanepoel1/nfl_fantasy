@@ -315,6 +315,26 @@ SS_PAIRS = [
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 
 
+class PageWords(unittest.TestCase):
+    """Words the page can draw, read from index.html with its comments taken out (no browser needed)."""
+
+    @staticmethod
+    def drawable() -> str:
+        import re
+        src = (ROOT / "index.html").read_text()
+        src = re.sub(r"<!--.*?-->", " ", src, flags=re.S)
+        src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
+        return re.sub(r"(^|[\s;,(){}])//[^\n]*", r"\1", src, flags=re.M)
+
+    def test_no_page_text_says_the_owners(self):
+        """Board parity test 15 (owner, 29 Dec 2026: "Other teams' boars should look the same as mine"): no string the
+        page can draw says "the owner's", "once a day" or "few hours older" (rows 4 and 5: reasonText, openTeams)."""
+        text = self.drawable().lower().replace("\u2019", "'")
+        for w in ("the owner's", "once a day", "few hours older"):
+            hits = [ln.strip()[:120] for ln in text.splitlines() if w in ln]
+            self.assertEqual(hits, [], w)
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -2432,7 +2452,7 @@ class Page(unittest.TestCase):
                 self.assertRegex(out.stderr + out.stdout, words)
 
     def test_a_board_without_schedule_fields_still_draws(self):
-        """Another team's board is rebuilt once a day at most, so one from before the schedule view can be
+        """A team whose last update failed keeps its last good board, so one from before the schedule view can be
         served with this page: no tags, the opponent as plain text, and nothing else missing."""
         b = self.sched_board()
 
@@ -3390,16 +3410,19 @@ class Page(unittest.TestCase):
         self.assertIn("Suggestions shows", out.stderr + out.stdout)
 
     def test_stale_board(self):
+        """A board 2 days old: the build status says so (How this works); no age notice or old warning on the page and
+        no age in the header (board parity: one status rule for every board)."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "stale")
+        self.render(b, "stale", {"notext": {"#alerts": ["This board is", "update may have failed"], "#subtitle": ["ago"]}})
 
     # ---- Every league member's board (multi-user page): data/teams.json + data/boards/{id}.json ----
     OWNER, OTHER, STALE, MISSING = 1, 4, 7, 9
 
     def league_site(self) -> tuple[dict, dict]:
-        """The owner's board (with league odds, so records show), other teams' boards (one fresh,
-        the rest 3 days old) and teams.json with 12 teams, one of them without a board."""
+        """The owner's board (with league odds, so records show), other teams' boards (one built with the owner's,
+        the rest 3 days old, kept after a failed update) and teams.json with 12 teams, one of them without a board.
+        Every board's next build is due 3 h after it was built (board.build_due_utc)."""
         now = datetime.now(timezone.utc)
         stamp = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         names = {i: f"Team Number {i}" for i in range(1, 13)}
@@ -3412,6 +3435,7 @@ class Page(unittest.TestCase):
         def board_for(rid: int, built: datetime, prefix: str) -> dict:
             b = build_board(fixtures.inputs())
             b["generated_at"] = stamp(built)
+            b["build_due_utc"] = stamp(built + timedelta(hours=3))
             b["team"] = {"name": names[rid], "roster_id": rid}
             for p in b["players"]:
                 p["name"] = prefix + p["name"]
@@ -3423,7 +3447,7 @@ class Page(unittest.TestCase):
 
         owner = board_for(self.OWNER, now, "")
         boards = {f"boards/{self.OWNER}.json": owner,
-                  f"boards/{self.OTHER}.json": board_for(self.OTHER, now - timedelta(hours=5), "Zed "),
+                  f"boards/{self.OTHER}.json": board_for(self.OTHER, now, "Zed "),
                   f"boards/{self.STALE}.json": board_for(self.STALE, now - timedelta(days=3), "Old ")}
         teams = []
         for i in names:
@@ -3436,6 +3460,7 @@ class Page(unittest.TestCase):
             teams.append(row)
         teams_json = {"league": "Test League", "season": owner["season"], "week": owner["week"], "owner_roster_id": self.OWNER,
                       "generated_at": stamp(now), "teams": teams}
+        self.names = list(names.values())
         return owner, {"teams.json": teams_json, **boards}
 
     def multi_expect(self, owner: dict, files: dict) -> dict:
@@ -3445,32 +3470,52 @@ class Page(unittest.TestCase):
                 "owner": {"id": self.OWNER, "name": owner["team"]["name"], "starter": starter(owner)},
                 "other": {"id": self.OTHER, "name": other["team"]["name"], "starter": starter(other)},
                 "stale": {"id": self.STALE, "name": files[f"boards/{self.STALE}.json"]["team"]["name"], "days": 3},
-                "missing": {"id": self.MISSING, "name": "We will we will Brock you"}}
+                "missing": {"id": self.MISSING, "name": "We will we will Brock you"},
+                "names": sorted(self.names, key=len, reverse=True), "prefixes": ["Zed ", "Old "]}
 
     def test_league_default_owner(self):
-        """The owner's plain link: his board, no picker (every page check), then the picker flow:
-        Switch team from More, ?team=, remembered choice, stale notice, missing board, ?pick."""
+        """The owner's plain link: his board, no picker, every page check, no age notice."""
         owner, files = self.league_site()
-        self.render(owner, "league: owner default", {"multi": self.multi_expect(owner, files),
-                                                     "notext": {"#alerts": ["This board is"]}}, files)
+        self.render(owner, "league: owner default", {"notext": {"#alerts": ["This board is"]}}, files)
 
     def test_league_other_team(self):
-        """?team=<other>: that team's name, lineup and every page check; no owner's name in the header."""
+        """?team=<other>: that team's name, lineup and every page check; no owner's name in the header; then the
+        picker flow (smoke.mjs multiFlow): Switch team from More, ?team=, remembered choice, the same look as the
+        owner's page at 360x640 and 390x664 (headings, bottom bar, More menu, build status; board parity test 16),
+        a kept board's reason under the build status, missing board, ?pick."""
         owner, files = self.league_site()
         other = files[f"boards/{self.OTHER}.json"]
         self.render(owner, "league: other team", {
-            "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json",
+            "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json", "multi": self.multi_expect(owner, files),
             "text": {"#title": [other["team"]["name"]], "#mi-team": [other["team"]["name"]], "#week #compare": ["Zed "]},
-            "notext": {"header": [owner["team"]["name"]], "#alerts": ["This board is", "update may have failed"]}}, files)
+            "notext": {"header": [owner["team"]["name"]], "#alerts": ["This board is", "update may have failed"],
+                       "#subtitle": ["ago"]}}, files)
 
     def test_league_stale_team(self):
-        """A stale team's board: the notice with the reason, and every page check (lineup still on the first screen)."""
+        """A team that kept its last good board (3 days old, its update failed): no age notice of its own; the build
+        status with the teams.json reason in words under it; every page check (lineup still on the first screen)."""
         owner, files = self.league_site()
         self.render(owner, "league: stale team", {
             "url": f"?team={self.STALE}", "board": f"boards/{self.STALE}.json",
-            "text": {"#stale": ["This board is 3 days old", "didn't finish", "Check Sleeper before you lock"],
-                     "#subtitle": ["3 days ago"]},
-            "notext": {"#alerts": ["update may have failed"]}}, files)
+            "text": {"#about #build-why": ["Its last update didn't finish."]},
+            "notext": {"#alerts": ["update may have failed", "This board is", "Check Sleeper"], "#subtitle": ["ago"]}}, files)
+
+    def test_one_build_status_for_every_board(self):
+        """Board parity test 14 (owner, 29 Dec 2026: "Same look, same schedule"): the owner's page and ?team=<id>, from
+        boards with the same build time, show the same build status, notices and header line at +1, +9, +20 and +44 h
+        (green, orange, red, red: next build due 3.5 h after the build); no age notice; OTHER_STALE_H is gone."""
+        self.assertNotIn("OTHER_STALE_H", (ROOT / "index.html").read_text())
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        for hours, want in ((1, "good"), (9, "warn"), (20, "bad"), (44, "bad")):
+            with self.subTest(hours=hours):
+                owner, files = self.league_site()
+                built = now - timedelta(hours=hours)
+                for b in (owner, files[f"boards/{self.OWNER}.json"], files[f"boards/{self.OTHER}.json"]):
+                    b["generated_at"], b["build_due_utc"] = iso(built), iso(built + timedelta(hours=3.5))
+                self.render(owner, f"one build status +{hours} h", {
+                    "buildStatus": {"want": want}, "buildStatusOnly": True,
+                    "bsSame": {"team": self.OTHER, "names": sorted(self.names, key=len, reverse=True), "prefixes": ["Zed "]}}, files)
 
     # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
     LONGEST_GEN, LONGEST_SAST = "2026-09-16T21:59:00Z", "Wed, 16 Sept, 23:59 SAST"
@@ -3535,8 +3580,8 @@ class Page(unittest.TestCase):
                   ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
                   ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
                   ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
-                      "  }   // the build's own status is the first line of How this works",
-                      '  } else if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`);\n  //'))]
+                      "  // the build's own status is the first line of How this works",
+                      '  { const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000; if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`); }\n  //'))]
         for name, b, want, page in breaks:
             with self.subTest(name):
                 out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)

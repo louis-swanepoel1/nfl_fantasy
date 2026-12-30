@@ -161,6 +161,12 @@ class PageWarning(Files):
         self.assertNotIn("base_warnings", src[snap + 40:call])              # not re-taken in between
         self.assertEqual(src.count("season_guard.owner_warnings("), 1)
         self.assertNotIn("season_guard", (ROOT / "scripts" / "league_boards.py").read_text())
+        # Board parity row 13 (30 Dec 2026): lines raised while building the shared Ctx join base_warnings, counted
+        # from AFTER the guard's line, so the guard never reaches another team.
+        mark = src.index("n_ctx = len(inputs.warnings)")
+        self.assertLess(call, mark)
+        self.assertLess(mark, src.index("ctx = Ctx(inputs)", mark))
+        self.assertIn("base_warnings.extend(w for w in inputs.warnings[n_ctx:]", src[mark:others])
         guard = src[call - 300:call + 300]
         self.assertNotIn("inputs.warnings.append", guard)                 # a failure is a build-log note only
         self.assertIn("season guard (build log only)", guard)
@@ -177,6 +183,11 @@ class PageWarning(Files):
         src = Path(LB.__file__).read_text()
         self.assertIn("warnings=list(base_warnings)", src)
         self.assertNotIn("inp.warnings", src)
+        # Board parity row 13: the only other lines a team gets are those the shared Ctx's inputs are told during
+        # that team's own build (a fresh list for it), never the owner's list with the guard's line in it.
+        swap = src.index("shared_in.warnings = []")
+        self.assertLess(swap, src.index("board = build(team_inputs(", swap))
+        self.assertIn("shared_in.warnings = saved", src[swap:swap + 600])
 
 
 # ------------------------------------------------------------------ the Wrap's Scorecard notes

@@ -14,12 +14,13 @@ NEW build (registry reports/registry/build_status.jsonl, variant build_due_statu
   only through the first gated cron the gate would let build; a window with no gated cron falls to
   the next regular cron. This build counts as the only run (it closes a window it started after).
 
-Another league member's board is rebuilt only by the crons in OTHERS_CRONS (board.yml's
-OTHER_TEAMS_BUDGET line; a test keeps them in step), so its field counts only those (others=True).
-Pushes to main also rebuild, but nobody can schedule them: they are left out.
+Every league member's board is rebuilt on every build (owner, 29 Dec 2026: "Same look, same schedule
+(Recommended)"; the others' second publish, .github/workflows/others.yml, follows each board.yml run), so
+every board counts the same one cron list. Pushes to main also rebuild, but nobody can schedule them: they
+are left out.
 
-    build_due(built, games, kickoff, workflow_text=None, others=False, warnings=None) -> datetime | None
-    stamp(board, schedule, others=False, warnings=None, workflow_text=None)   # writes board["build_due_utc"]
+    build_due(built, games, kickoff, workflow_text=None, warnings=None) -> datetime | None
+    stamp(board, schedule, warnings=None, workflow_text=None)   # writes board["build_due_utc"]
 """
 from __future__ import annotations
 
@@ -36,7 +37,6 @@ from sources import iso, kickoff_utc  # noqa: E402  (generated_at's format; nflv
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "board.yml"
 LOOKAHEAD = timedelta(hours=48)           # the schedule always has a regular build within a day
-OTHERS_CRONS = ("10 4 * * *", "10 16 * * 3")   # board.yml OTHER_TEAMS_BUDGET: the crons that rebuild other teams
 _CRON = re.compile(r'^\s*- cron:\s*"([^"]+)"', re.M)
 _REGULAR = re.compile(r"startsWith\(\s*github\.event\.schedule\s*,\s*'([^']+)'\s*\)")
 
@@ -96,12 +96,9 @@ def firings(cron: str, t0: datetime, t1: datetime) -> list[datetime]:
     return out
 
 
-def counts(cron: str, t: datetime, built: datetime, games: list[dict], kickoff, prefix: str,
-           others: bool = False) -> bool:
+def counts(cron: str, t: datetime, built: datetime, games: list[dict], kickoff, prefix: str) -> bool:
     """Does this cron's firing at t make a new build after `built`? (the rules in the module docstring;
     `prefix` is regular_prefix(board.yml))"""
-    if others:
-        return cron in OTHERS_CRONS
     if cron.startswith(prefix):
         return True
     if cron in ci_gate.RANKS_CRONS:
@@ -124,7 +121,7 @@ def _games(games, kickoff) -> tuple[list[dict], object]:
 
 
 def build_due(built: datetime, games: list[dict], kickoff, workflow_text: str | None = None,
-              others: bool = False, warnings: list | None = None) -> datetime | None:
+              warnings: list | None = None) -> datetime | None:
     """The earliest cron firing t > built (within LOOKAHEAD) at which the schedule makes a new build, or None
     (workflow unreadable, or nothing due). Never raises: a problem appends a plain line to `warnings`."""
     def warn(msg):
@@ -150,14 +147,14 @@ def build_due(built: datetime, games: list[dict], kickoff, workflow_text: str | 
             except Exception:  # noqa: BLE001
                 warn(f"Build schedule: cron {c!r} unreadable, left out of the build status")
         for t, c in sorted(cands):
-            if counts(c, t, built, games, ko, prefix, others):
+            if counts(c, t, built, games, ko, prefix):
                 return t
     except Exception as e:  # noqa: BLE001
         warn(f"Build-due time unavailable ({type(e).__name__}: {e})")
     return None
 
 
-def stamp(board: dict, schedule: list[dict], others: bool = False, warnings: list | None = None,
+def stamp(board: dict, schedule: list[dict], warnings: list | None = None,
           workflow_text: str | None = None, kickoff=None) -> None:
     """board["build_due_utc"] (ISO UTC, generated_at's format) from board["generated_at"]; left out when it
     can't be worked out (the page then reads the build as far behind). Never raises."""
@@ -168,7 +165,7 @@ def stamp(board: dict, schedule: list[dict], others: bool = False, warnings: lis
         return
     try:
         built = datetime.fromisoformat(str(board["generated_at"]).replace("Z", "+00:00"))
-        due = build_due(built, schedule, kickoff or kickoff_utc, workflow_text, others, warnings)
+        due = build_due(built, schedule, kickoff or kickoff_utc, workflow_text, warnings)
     except Exception as e:  # noqa: BLE001
         due = None
         if warnings is not None:

@@ -1,0 +1,12 @@
+{
+ "id": "r2-t3-page-docs",
+ "status": "done",
+ "summary": "No number changes. Local, FAST_BUILD=1, network blocked, scripts/dev/boards.py build --teams all, origin/main 143c4706 vs this branch, one snapshot (deliveryon/snap plus Sleeper's Week 16 stat lines added so others' wraps build offline), clocks 2026-12-29T18:00Z and 15:30Z. Owner's board.json byte-identical at both clocks (526,240 and 526,885 bytes), teams.json identical. The 11 other boards differ only as intended. They gain their Wrap: wrap 469-598 fields and suggestions.wrap 14 (row 24). At 15:30Z their build_due_utc moves 2026-12-30T04:10Z -> 2026-12-29T16:10Z, the owner's (one cron list). On the plain snapshot at 18:00Z all 12 boards are identical. 512 changed lines at 15:30Z: 401 wrap.players, 51 wrap.scenarios, 45 suggestions.wrap, 11 build_due_utc. boards.py texts: 184 texts, 0 over 140. Strict audit (audit.py --strict, new): branch PASS (0 faults) at both clocks; origin/main FAIL (3 wrap paths); branch without the Week 16 lines FAIL on the same 3 (offline only). Page (index.html): OTHER_STALE_H, the age notice, the header's age, the stale style and the Switch team legend are gone. reasonText says only a failure. buildStatus is the one rule for every board; a kept board's reason sits under the status line (#build-why), not in it, so the line stays one line at 360/390 px. Tests 14-17 were written first, seen failing in 85c58ec2 and pass in 346dba11. Test 16 also failed on the old page through its kept-board half. test_league_*, test_stale_board and the schedule-fields docstring changed as 3.2 lists; test_build_status_breaks' break anchor followed the new line. Rules: CLAUDE.md, .claude/rules/page.md and rules_detail.md Part 2 (Page, Build) updated; archive reports/archive/2026-12-30-claude-board-parity.md; docs_check 0 missing. Report: reports/board_parity.md 7.3, with a summary vs conditions (1)-(6); (1) and (2) are to be measured on the PR's CI run with deploy_lag.py. Browser: test_page 132 tests OK (skipped=2). pr_ready: gate PASS | numpy: Ran 4805 tests in 551.065s OK (skipped=3) | no numpy: Ran 4805 tests in 566.703s OK (skipped=104); docs: PASS | missing lines and tokens: 0; merge: PASS | no conflicts with origin/main. Deterministic, 1 seed, no refit, nothing recorded in the registry.",
+ "commits": [
+  "85c58ec2",
+  "346dba11",
+  "be2fcfa5",
+  "c65086ee",
+  "72515217"
+ ]
+}

@@ -40,8 +40,8 @@ def games_at(*kickoffs, week=15):
     return out
 
 
-def due(built, games=(), text=WF, others=False, warnings=None):
-    return BD.build_due(built, list(games), kickoff_utc, text, others=others, warnings=warnings)
+def due(built, games=(), text=WF, warnings=None):
+    return BD.build_due(built, list(games), kickoff_utc, text, warnings=warnings)
 
 
 # A synthetic workflow: one regular build a day and a gated cron every 20 minutes, all day; the gate job's
@@ -148,24 +148,17 @@ class Crons(unittest.TestCase):
 
 
 class Others(unittest.TestCase):
-    def test_others_count_only_the_crons_that_rebuild_other_teams(self):
-        g = games_at(T(13, 18), T(15, 1, 15))
-        seen = set()
-        t = T(10, 0)
-        while t < T(17, 0):
-            d = due(t, g, others=True)
-            self.assertTrue((d.hour, d.minute) == (4, 10) or (d.weekday(), d.hour, d.minute) == (2, 16, 10), (t, d))
-            seen.add((d.weekday(), d.hour))
-            t += timedelta(minutes=47)
-        self.assertIn((2, 16), seen)
-        self.assertEqual(due(T(16, 5), g, others=True), T(16, 16, 10))     # Wednesday
+    """Board parity round 2 (owner, 29 Dec 2026: "Same look, same schedule (Recommended)"): the other boards are
+    rebuilt on every build (others.yml after each board.yml run), so they count the owner's cron list."""
 
-    def test_others_crons_match_the_workflow_budget_line(self):
-        line = next(ln for ln in WF.splitlines() if "OTHER_TEAMS_BUDGET:" in ln)
-        named = tuple(re.findall(r"github\.event\.schedule == '([^']+)'", line))
-        self.assertEqual(named, BD.OTHERS_CRONS)
-        for c in named:
-            self.assertIn(c, BD.crons(WF))
+    def test_others_count_the_same_crons_as_the_owner(self):
+        g = games_at(T(13, 18), T(15, 1, 15))
+        self.assertEqual(due(T(16, 5), g), T(16, 16, 10))     # Wednesday's 16:10, as the owner's
+        self.assertEqual(due(T(14, 5), g), T(14, 16, 10))     # Monday's 16:10 rebuilds every board now
+
+    def test_no_budget_line_names_crons(self):
+        self.assertNotIn("OTHER_TEAMS_BUDGET", WF)
+        self.assertFalse(hasattr(BD, "OTHERS_CRONS"))
 
 
 class RegularRule(unittest.TestCase):
@@ -233,8 +226,6 @@ class Stamp(unittest.TestCase):
         BD.stamp(b, [], warnings=[])
         self.assertEqual(b["build_due_utc"], "2026-12-28T16:10:00Z")
         self.assertEqual(display.public_board(b)["build_due_utc"], "2026-12-28T16:10:00Z")
-        BD.stamp(b, [], others=True)
-        self.assertEqual(b["build_due_utc"], "2026-12-29T04:10:00Z")
 
     def test_stamp_leaves_the_field_out_on_failure(self):
         b = {"generated_at": "2026-12-28T12:56:00Z", "build_due_utc": "old"}
@@ -264,7 +255,29 @@ class Boards(unittest.TestCase):
             LB.build_others(inp, ctx, Path(d), 1, base, 60.0, store=None, log=lambda *_: None)
             other = json.loads((Path(d) / "2.json").read_text())
         ob = datetime.fromisoformat(other["generated_at"].replace("Z", "+00:00"))
-        self.assertEqual(other["build_due_utc"], BD.iso(BD.build_due(ob, inp.schedule, kickoff_utc, others=True)))
+        self.assertEqual(other["build_due_utc"], BD.iso(BD.build_due(ob, inp.schedule, kickoff_utc)))
+
+
+class OneSchedule(unittest.TestCase):
+    """Board parity round 2, test 5 (row 20): every board is due at the owner's time, from one cron list."""
+
+    def test_every_board_is_due_at_the_owners_time(self):
+        import inspect
+        import fixtures
+        import league_boards as LB
+        from model import Ctx, build_board
+        self.assertFalse(hasattr(BD, "OTHERS_CRONS"))
+        for f in (BD.counts, BD.build_due, BD.stamp):
+            self.assertNotIn("others", inspect.signature(f).parameters, f.__name__)
+        inp = fixtures.league_inputs()
+        base = list(inp.warnings)
+        ctx = Ctx(inp)
+        build_board(inp, ctx)
+        with tempfile.TemporaryDirectory() as d:
+            LB.build_others(inp, ctx, Path(d), 1, base, 60.0, store=None, log=lambda *_: None)
+            other = json.loads((Path(d) / "2.json").read_text())
+        ob = datetime.fromisoformat(other["generated_at"].replace("Z", "+00:00"))
+        self.assertEqual(other["build_due_utc"], BD.iso(BD.build_due(ob, inp.schedule, kickoff_utc)))
 
 
 if __name__ == "__main__":
