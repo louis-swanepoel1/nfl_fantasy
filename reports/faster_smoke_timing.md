@@ -91,6 +91,29 @@ Parallel alone does not reach the bar: all 141 ids on 4 workers took 751 s (> 60
 **Split + parallel reaches it with the fewest moving parts:** the build job's pre-deploy step runs the guard and mixed tests (116 ids, every passing render, including the mixed tests' own breaks) on 4 workers: **376 s** locally (guard alone 220 s). The 25 break tests run in their own job, started alongside the build on pull_request and push (4 workers: 331 s; serial 1065 s). Make deploy `needs: [build, <break job>]` (accepting skipped on schedule runs) so a push to main still waits for every break test without lengthening the build: the break job finishes well inside the build job's offline tests + build (~10-13 min in CI).
 The split marker should be data, not names: e.g. a `BREAK_TESTS` id list or a module split checked by a test that the union equals the 141 ids. One runner (work queue over test ids, fork, longest first) serves both steps. Keep every subprocess timeout and Playwright wait as is: the slow break calls are Playwright's default waits on broken pages, and lowering them is out of scope (owner: never weaken a test).
 
+## Result (t3 scored, PM review 30 Dec 2026)
+
+**Primary `shipped_pre_deploy_gate` (pre-registered 1b574a44, before any measurement): PASS on all five criteria.** No MAE or pick-right score exists for a test-harness change and none is claimed; `protocol.verdict` needs paired per-row errors, so it does not apply: the registered measure is pass/fail.
+
+| Criterion | Result |
+|---|---|
+| 1. AFTER (board.yml build step, `python tests/run_smoke.py --set guard --workers 0 tests.test_page tests.test_week_timing_page`, 4 workers) under 600 s | 343.5 s and 356.0 s, median **349.8 s** (BEFORE, origin/main's gate one at a time, back to back: **2,252 s**; 6.4x). Fresh checker's own run: 327.0 s |
+| 2. Union of ids run on pull_request and push to main = BEFORE's 141, all passing, no new skips | guard 116 + breaks 25, overlap 0, union = origin/main's 141 ids; same 2 skips before and after (`test_live_board_if_built`: no local build, runs in CI after the build; the PAGE_BOARDS dev check, skipped on main too) |
+| 3. No assertion, expectation, smoke*.mjs check or timeout removed or lowered | tests/ diff: one import and 25 `@on_purpose` lines; `test_private_assets_ci` made stricter (smoke-breaks must fetch first); three new files; no `*.mjs` change |
+| 4. A "slot" break in index.html fails the pre-deploy command | "Your lineup slots": exit 1, 111 failures (t3 226 s; checker 216 s) |
+| 5. pr_ready three PASS lines | full gate both modes: 4,822 tests OK (numpy 395 s; no numpy 369 s, skipped=104); docs PASS; merge PASS |
+
+Every variant (diagnostics, never adoptable):
+
+| Variant | Result |
+|---|---|
+| before_per_test | 2,123 s serial; 382 browser calls, 1,985 s in node; guard 94 tests 710 s, mixed 22 tests 347 s, break 25 tests 1,065 s |
+| parallel_only | all 141 on 4 workers: 751 s, over the bar |
+| split_only | guard + mixed serial 1,057 s (from per-test times), over the bar; on 4 workers 376 s |
+| breaks_job_time | smoke-breaks command, 25 tests on 4 workers: 323 s (t2), 327.9 s (t3), 320.2 s (checker); off the deploy path |
+
+Design as shipped: deploy still `needs: build` only (owner first, 30 Nov; `tests/test_ci_gate.py`), so t1's idea of deploy waiting on smoke-breaks was not taken; smoke-breaks runs beside the build on every pull request and push. Open, and on main too: a "Bench slot" group header passes the smoke test (scope of this project was runner, marker, sharding and CI wiring only).
+
 ## Test ids by class
 
 **Break (25):** `test_a_broken_schedule_tag_fails_the_smoke_test`, `test_a_flat_or_misplaced_range_bar_fails_the_smoke_test`, `test_a_mark_or_chip_on_the_wrong_basis_fails_the_smoke_test`, `test_a_row_that_repeats_itself_fails_the_smoke_test`, `test_a_wrong_number_bar_or_total_for_a_player_in_doubt_fails_the_smoke_test`, `test_build_status_breaks`, `test_dec24_page_trims_breaks`, `test_dec4_changes_reverted_fail_the_smoke_test`, `test_draft_board_rules_are_load_bearing`, `test_effect_chips_after_kickoff_fail_the_smoke_test`, `test_future_weeks_name_breaks`, `test_playoff_rules_are_load_bearing`, `test_rest_of_season_one_basis_break`, `test_smoke_counts_suggestions_by_the_pages_rule`, `test_start_sit_deliberate_breaks`, `test_start_sit_next_game_breaks`, `test_suggestion_words_are_capped_on_the_page`, `test_the_free_agent_check_outside_how_this_works_fails_the_smoke_test`, `test_the_go_for_it_rules_are_load_bearing`, `test_the_return_note_is_load_bearing`, `test_the_stud_heir_rules_are_load_bearing`, `test_unlisted_practice_note_is_neutral`, `test_waivers_after_kickoff_rule_is_load_bearing`, `test_wrap_live_breaks`, `test_each_rule_broken_on_purpose_fails`
