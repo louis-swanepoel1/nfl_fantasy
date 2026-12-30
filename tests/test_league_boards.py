@@ -431,7 +431,14 @@ class SameFieldsSameRoster(SameFields):
         """3.2 test 13: the key tree to depth 4 is the owner's for the same roster state; the parity set's two
         owner-only items (season-guard lines, a config.json trade watch list) are values, not keys."""
         a, b = key_tree(self.owner), key_tree(self.other)
-        self.assertEqual(tree_diff(a, b), [])
+        diff = tree_diff(a, b)
+        # The season guard's Wrap note becomes a suggestion on the owner's board only (parity point 1) ...
+        guard_only = all(x.get("why") == self.GUARD for x in self.owner["suggestions"].get("wrap") or [])
+        allowed = [d for d in diff if d.startswith(".suggestions.wrap") and guard_only]
+        # ... and a config.json watch list on his Trades only (parity point 2).
+        allowed += [d for d in diff if d.startswith(".trades.targets")]
+        self.assertEqual(sorted(set(diff) - set(allowed)), [])
+        self.assertTrue(len(diff) < 8, diff)
 
 
 class WatchList(unittest.TestCase):

@@ -89,7 +89,14 @@ def team_inputs(inp: Inputs, roster: dict, users: dict, base_warnings: list, wra
         inp, roster_id=roster["roster_id"], roster_name=team_name(roster, users),
         roster_players=list(dict.fromkeys(players + reserve)), starters=list(roster.get("starters") or []),
         reserve=list(reserve), warnings=list(base_warnings), wrap=wrap, primary=False, all_teams=True,
-        trade_budget=OTHER_TRADE_BUDGET)
+        trade_budget=OTHER_TRADE_BUDGET,
+        # its own pre-kickoff win chance (board parity row 6; build_board.live_wrap_inputs)
+        pregame_matchup=(getattr(inp, "pregame_matchups", None) or {}).get(roster["roster_id"]))
+
+
+def pregame_dir(store: Path | None = None) -> Path:
+    """Beside .cache/boards: the kept pre-kickoff win chances (wrap_live.keep_pregame, read_pregame)."""
+    return _store(store).parent / "pregame_matchups"
 
 
 class _Timeout(BaseException):   # not Exception: build_board's own section guards must not swallow it
@@ -196,7 +203,20 @@ def build_others(inp: Inputs, ctx: Ctx, out_dir: Path, owner_id: int, base_warni
             import wrap as W
             w = W.for_roster(league_wrap if league_wrap is not None else inp.wrap, rid, owner_id) \
                 if (league_wrap or inp.wrap) else None
-            board = build(team_inputs(inp, r, users, base_warnings, w), ctx)
+            # Shared work that tells the shared Ctx's inputs (line_estimate's later-week lines, once a build, deduped
+            # against that list) tells this team too (board parity row 13): a fresh list for the build, then its lines.
+            shared_in = getattr(ctx, "inp", None)
+            saved = getattr(shared_in, "warnings", None)
+            if isinstance(saved, list):
+                shared_in.warnings = []
+            try:
+                board = build(team_inputs(inp, r, users, base_warnings, w), ctx)
+            finally:
+                told = shared_in.warnings if isinstance(saved, list) else []
+                if isinstance(saved, list):
+                    shared_in.warnings = saved
+            if isinstance(board, dict) and isinstance(board.get("warnings"), list):
+                board["warnings"].extend(x for x in told if x not in board["warnings"])
             # Every board is rebuilt on every build: one cron list, the owner's due time (build_due).
             if isinstance(board, dict):
                 import build_due

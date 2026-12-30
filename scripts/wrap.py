@@ -475,8 +475,10 @@ def _build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: di
     (epoch seconds: the week's last kickoff + SETTLED_DAYS) is kept for good. any_age: the fast
     path for team-news builds keeps whatever is cached (the wrap takes ~15-25 minutes on CI).
     all_rosters: every roster id in the league: each other team's matchup, lineup and player review
-    go in out["by_roster"] (read with for_roster). A fresh cache without them gets them added
-    without re-running the experiments (not on the fast path, which keeps the cache as is)."""
+    go in out["by_roster"] (read with for_roster). A cache without them gets them added without
+    re-running the experiments, on the fast path too (board parity row 24, 30 Dec 2026: the other boards are
+    built on a fast run after the owner's deploy, so without this their Wrap had no review); kept, so it runs
+    once a cache."""
     cache = f.cache_dir / f"wrap_{season}_{week:02d}.json"
     if use_cache and cache.exists() and wrap_cache_fresh(cache.stat().st_mtime, time.time(), settled_after, any_age):
         cached = json.loads(cache.read_text())
@@ -493,7 +495,7 @@ def _build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: di
     else:
         cached = None
     if cached is not None:
-        if any_age or all_rosters is None or "by_roster" in cached:
+        if all_rosters is None or "by_roster" in cached:
             return cached
         extra = _build(U, f, league_id, roster_id, sleeper_players, scoring, season, week, run_experiments=False,
                        ledger_dir=ledger_dir, all_rosters=all_rosters, use_cache=False)
@@ -693,7 +695,8 @@ def _build(U: M.Universe, f, league_id: str, roster_id: int, sleeper_players: di
 def for_roster(wrap: dict | None, roster_id: int, owner_id: int) -> dict | None:
     """One team's wrap from the league's (build with all_rosters): its own matchup, lineup, player
     review and scenarios; the league-wide parts (accuracy, misses, experiments) are shared. The
-    owner's is the wrap as built. A team missing from an older cache gets the league parts only."""
+    owner's is the wrap as built, without every other team's part (board parity row 10: about 107 KB the owner's
+    page never reads), his season-guard notes kept. A team missing from an older cache gets the league parts only."""
     if not wrap:
         return wrap
     out = {k: v for k, v in wrap.items() if k != "by_roster"}

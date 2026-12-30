@@ -133,6 +133,13 @@ def live_wrap_inputs(inputs: Inputs, f: Fetcher, schedule: list[dict], now: date
         # Published before the first lock, or it isn't what we showed before kickoff.
         inputs.pregame_matchup = dec.get("matchup") if pub and datetime.strptime(
             pub, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < first_ko else None
+        # Every roster's own (board parity row 6): the ledger's frozen snapshot of every game, else the store a
+        # pre-kickoff build kept beside .cache/boards (main: wrap_live.keep_pregame). Read only, point-in-time.
+        import wrap_live as WL
+        by = WL.pregame_from_ledger(rec, first_ko) or WL.read_pregame(LB.pregame_dir(), season, wk, first_ko)
+        inputs.pregame_matchups = by      # league_boards.team_inputs hands each team its own
+        if inputs.pregame_matchup is None:
+            inputs.pregame_matchup = by.get(inputs.roster_id)
     except Exception as e:  # noqa: BLE001
         inputs.warnings.append(f"Pre-kickoff matchup odds unreadable ({type(e).__name__})")
     print(f"live wrap inputs: {time.monotonic() - t0:.1f}s")
@@ -500,8 +507,15 @@ def main() -> None:
     # --owner-only keeps the shared path (row 18): the owner's league odds read the same draws as when the others
     # followed in this step, so his board's bytes don't change.
     inputs.all_teams = others > 0 or (args.owner_only and bool(LB.rosters_of(inputs)))
+    n_ctx = len(inputs.warnings)
     ctx = Ctx(inputs)
+    # Raised while building the shared Ctx: league-wide, so on every board (board parity row 13); the owner's
+    # roster-only lines (from his board's build below) stay his, and so does the season guard's (taken before).
+    base_warnings.extend(w for w in inputs.warnings[n_ctx:] if w not in base_warnings)
+    # The owner's wrap without every other team's part (board parity row 10); the league's is kept for the others.
+    league_wrap, inputs.wrap = inputs.wrap, wrap_for(inputs.wrap, inputs.roster_id)
     board = board_with_clock(inputs, ctx)
+    inputs.wrap = league_wrap
     out.parent.mkdir(parents=True, exist_ok=True)
     # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
     # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
@@ -509,6 +523,11 @@ def main() -> None:
     out.write_text(json.dumps(public_board(board), indent=1))   # team codes as the page shows them
     if not args.replay:
         (out.parent / LEDGER_BOARD).write_text(json.dumps(page_board(board), indent=1))
+        try:    # every roster's pre-kickoff win chance, for the Wrap when the ledger can't be read (row 6)
+            import wrap_live as WL
+            WL.keep_pregame(board, LB.pregame_dir(), inputs.now or datetime.now(timezone.utc))
+        except Exception as e:  # noqa: BLE001 - display only
+            print(f"pre-kickoff win chances not kept ({type(e).__name__}: {e})")
     t_owner = time.monotonic() - t0
     if getattr(ctx, "blend_summary", None):      # the model blend's counts and cost (build log only)
         print(f"model blend: {json.dumps(ctx.blend_summary, default=str)}")
@@ -561,6 +580,14 @@ def main() -> None:
 
 
 
+def wrap_for(wrap: dict | None, roster_id) -> dict | None:
+    """The owner's wrap through wrap.for_roster like every other team's (board parity row 10)."""
+    if not wrap:
+        return wrap
+    import wrap as W
+    return W.for_roster(wrap, roster_id, roster_id)
+
+
 def others_only(args) -> None:
     """The second publish's build (.github/workflows/others.yml, after the owner's deploy): rebuild the shared Ctx from
     the cache the owner's run left, then the other 11 boards into data/boards, .cache/boards and data/teams.json.
@@ -581,6 +608,7 @@ def others_only(args) -> None:
         base_warnings = list(inputs.warnings)
         inputs.all_teams = True
         ctx = Ctx(inputs)
+        base_warnings.extend(w for w in inputs.warnings[len(base_warnings):] if w not in base_warnings)   # row 13
         t_ctx = time.monotonic() - t0
         seconds = args.others_budget if args.others_budget is not None else LB.budget()
         status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock)

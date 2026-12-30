@@ -675,11 +675,88 @@ def attach(board: dict, inp, values: dict, kickoffs: dict, now: datetime, first_
     if rec:
         rec = refresh_frozen(rec, inp, now, warnings, cache_dir, rid)
         review = inp.wrap if review_ready(inp.wrap, fw) else rec.get("prev")
+        if isinstance(review, dict) and "by_roster" in review:     # an owner's block kept before 30 Dec 2026
+            review = {k: v for k, v in review.items() if k != "by_roster"}
         done = final_at(getattr(inp, "schedule", None), board.get("season"), fw)
         # final_next: a block kept with its inputs is rebuilt by the next build after the final whistle; one
         # kept without them (written before 16 Dec 2026) never is, so the page promises nothing.
         board["wrap"] = compose(review, {**rec["live"], "frozen": True, "final_in": has_finals(rec["live"], done),
                                          "final_next": bool(rec.get("inputs"))}, fw, board["season"])
+
+
+# ---------------------------------------------------------------------------
+# Every team's pre-kickoff win chance (board parity row 6, 30 Dec 2026; owner, 29 Dec: "Other teams' boars should
+# look the same as mine"). Point-in-time: published before the week's first lock, never recomputed after it.
+# ---------------------------------------------------------------------------
+PREGAME_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob")
+
+
+def _by_roster(games) -> dict[int, dict]:
+    """{roster id: {win_prob, my_mean, their_mean, beat_median_prob}} from sim.league_games' rows (one per game,
+    the first team's side; ties count half, so the second's chance is 1 - the first's)."""
+    out = {}
+    for g in games or []:
+        try:
+            a, b, p = int(g["a"]), int(g["b"]), float(g["a_win_prob"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        out[a] = {"win_prob": p, "my_mean": g.get("a_mean"), "their_mean": g.get("b_mean"),
+                  "beat_median_prob": g.get("a_beat_median_prob")}
+        out[b] = {"win_prob": round(1 - p, 4), "my_mean": g.get("b_mean"), "their_mean": g.get("a_mean"),
+                  "beat_median_prob": g.get("b_beat_median_prob")}
+    return out
+
+
+def _before(published_at, first_ko: datetime | None) -> bool:
+    try:
+        return bool(published_at and first_ko and datetime.fromisoformat(
+            str(published_at).replace("Z", "+00:00")) < first_ko)
+    except ValueError:
+        return False
+
+
+def pregame_from_ledger(rec: dict | None, first_ko: datetime | None) -> dict[int, dict]:
+    """Each roster's pre-kickoff win chance from the private ledger's week record as it already stands
+    (ledger.update_matchups: "matchups" -> "last", every game's chance from the owner's board's one simulation,
+    the last version before the first lock). Nothing when it was published at or after the first lock."""
+    snap = ((rec or {}).get("matchups") or {}).get("last") or {}
+    return _by_roster(snap.get("league_games")) if _before(snap.get("published_at"), first_ko) else {}
+
+
+def pregame_path(store_dir, season, week: int) -> Path | None:
+    return Path(store_dir) / f"pregame_{season}_{int(week):02d}.json" if store_dir else None
+
+
+def keep_pregame(board: dict, store_dir, now: datetime) -> None:
+    """The store beside .cache/boards (league_boards.pregame_dir) for builds without the ledger: a build before the
+    week's first lock keeps every roster's chance from its board's simulation (board.matchup.league_games, the
+    board's own team from board.matchup); at or after the lock nothing is written, so it is never recomputed."""
+    lock = board.get("first_lock_utc")
+    path = pregame_path(store_dir, board.get("season"), board.get("week") or 0)
+    if not path or not lock or not _before(_iso(now), datetime.fromisoformat(str(lock).replace("Z", "+00:00"))):
+        return
+    mb = board.get("matchup") or {}
+    by = _by_roster(mb.get("league_games"))
+    rid = (board.get("team") or {}).get("roster_id")
+    if rid is not None and mb.get("win_prob") is not None:
+        by[int(rid)] = {k: mb.get(k) for k in PREGAME_KEYS}
+    if not by:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"published_at": board.get("generated_at") or _iso(now),
+                                "rosters": {str(k): v for k, v in sorted(by.items())}}))
+
+
+def read_pregame(store_dir, season, week: int, first_ko: datetime | None) -> dict[int, dict]:
+    """The kept store's chances, if they were published before the first lock; {} otherwise or unreadable."""
+    path = pregame_path(store_dir, season, week)
+    try:
+        doc = json.loads(path.read_text()) if path and path.exists() else {}
+    except (OSError, ValueError):
+        return {}
+    if not _before(doc.get("published_at"), first_ko):
+        return {}
+    return {int(k): v for k, v in (doc.get("rosters") or {}).items()}
 
 
 def final_at(schedule: list[dict] | None, season, week: int) -> datetime | None:
@@ -734,8 +811,8 @@ def refresh_frozen(rec: dict, inp, now: datetime, warnings: list, cache_dir=None
         live = run(state, matchups, lines, kos, now, None,
                    GC.team_confirmations(getattr(inp, "schedule", None) or [], season, week))
     except Exception as e:  # noqa: BLE001  (display only: the kept block stands, marked not final)
-        if getattr(inp, "primary", True):
-            warnings.append(f"Week {week}'s final scores unavailable ({type(e).__name__}); the Wrap keeps its last scores")
+        # every board's own warnings: the team it concerns (board parity row 12)
+        warnings.append(f"Week {week}'s final scores unavailable ({type(e).__name__}); the Wrap keeps its last scores")
         return rec
     rec = {**rec, "live": live}
     _freeze_write(cache_dir, season, week, roster_id, live, rec.get("prev"), state)
@@ -807,7 +884,8 @@ def frozen_inputs(board: dict, inp, values: dict) -> dict:
             "names": [[k, v] for k, v in (inp.team_names or {}).items()],
             "team_of": team_of, "matchup_ids": [[m.get("roster_id"), m.get("matchup_id")] for m in mus],
             "median": bool(sim.median_week((inp.league or {}).get("settings"), board.get("week"))),
-            "pregame_matchup": getattr(inp, "pregame_matchup", None) if inp.primary else None}
+            # every team's own pre-kickoff win chance (board parity row 6: build_board.live_wrap_inputs, pregame_*)
+            "pregame_matchup": getattr(inp, "pregame_matchup", None)}
 
 
 def run(state: dict, matchups: list[dict], lines: dict, kickoffs: dict, now: datetime,
