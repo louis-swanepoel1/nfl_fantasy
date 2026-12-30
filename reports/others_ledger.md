@@ -71,3 +71,59 @@ owner's next run; dropping the undo on a second merge; ignoring kickoff in the m
 Left for task 2: others.yml (the merge step after the second publish, workflow_run on main only, LEDGER_TOKEN in that
 step's env only), the push helper with retry, `tests.test_ledger_others` in board.yml's gate list, CLAUDE.md and
 rules_detail.md wording.
+
+## 2. Task 2: the push and the wiring
+
+Miss size (MAE) and pick-right on close pairs: unchanged by construction (CI wiring only; no model, decision or board
+code moves). No season table applies.
+
+**The push helper** (`scripts/ledger_push.py`, standard library): `python3 scripts/ledger_push.py --dir ../ledger
+--message "..." [--remote URL] [--tries 5] [--backoff 1] -- <update command>`. No `LEDGER_TOKEN`, no checkout or no
+command: one `::warning::` line, nothing run, nothing pushed, exit 0. Otherwise: run the update, `git add -A`, commit
+(nothing new -> exit 0), push `ledger:ledger` to the private repo (token in the URL, checkout's extraheader cleared). A
+rejected push fetches the branch, `git reset --hard FETCH_HEAD`, re-runs the update on top, commits and pushes again
+(backoff 1, 2, 4, 8 s); never `--force`, never a `+` refspec. Out of tries: `::warning::`, exit 0. Every output line goes
+through `redact` (the token value and any `x-access-token:...@` become `***`); the URL is never printed.
+
+**Why not "fetch-rebase-retry like the existing step":** the existing owner step pushed once, with no retry; and a text
+rebase of a JSON week file conflicts. With a second writer, an others push landing first would make the owner's push fail
+non-fast-forward and lose that build's owner records, so the owner's step uses the same helper (owner first: no delay
+unless a push is rejected).
+
+**What the build wrote into the ledger folder survives a retry.** The owner's build writes files into `../ledger` itself
+(trade values history, ADP history) before the record step, which commits them with `git add -A`. A plain reset would drop
+them on a retry, so the helper snapshots the folder's changes before the update command and puts them back after the
+reset; a file the other writer also changed keeps the other writer's copy, with a warning
+(`test_2b_a_file_the_other_writer_also_changed_keeps_its_copy`).
+
+**Wiring.**
+- board.yml `Record predictions in the ledger`: same main-only `if:`, continue-on-error, message format and no-token
+  warning; the add/commit/push lines replaced by `ledger_push.py -- python scripts/ledger.py update data/ledger_board.json
+  ../ledger`. `tests.test_ledger_others` and `tests.test_ledger_push` added to the offline gate.
+- others.yml: `Check out the prediction ledger` before the build (workflow_run only, data cache hit, continue-on-error;
+  board.yml's pattern, but it never starts a new branch and writes no `LEDGER_UNRECORDED`, so the other teams' pages get
+  no ledger warning); `LEDGER_DIR: ../ledger` on the build step; `Record the other teams' rows in the ledger` right after
+  the build (workflow_run only, data cache hit, continue-on-error, no id, token in its env only) running
+  `ledger_push.py -- python scripts/ledger.py update-others data/ledger_wide_others.json ../ledger`. Right after the
+  build so the merge time stays close to the doc's time (fewer rows lost to kickoff); continue-on-error so Assemble site
+  and the deploy never wait on its failure. Permissions unchanged (contents: read).
+- On a pull request board.yml calls others.yml (workflow_call), where `github.event_name` is `pull_request`, so neither
+  ledger step runs. `data/ledger_wide_others.json` is never copied into `_site` (Assemble site copies only
+  `data/boards/*.json` and `teams.json`; run in `test_others_assemble_site_never_copies_the_wide_file`).
+
+**Diagnostics** (registry lines `push_retry`, `token_scope`; tests/test_ledger_push.py, one deterministic run, no seeds):
+
+| Check | Result | Test |
+|---|---|---|
+| push_retry (1) clean run, one commit | pass | `PushRetry.test_1_clean_run_pushes_one_commit` |
+| push_retry (2) competing push kept, linear, ours re-applied on top | pass | `PushRetry.test_2_competing_push_is_kept_and_ours_reapplied_on_top`, `test_2b_...` |
+| push_retry (3) no token: warning, exit 0, nothing run or pushed | pass | `PushRetry.test_3_no_token_runs_nothing_and_pushes_nothing` |
+| push_retry (4) token never printed (git error with it in the URL) | pass | `PushRetry.test_4_token_never_printed` |
+| push_retry (5) all rejected: warning, exit 0, <= tries pushes, never forced | pass | `PushRetry.test_5_every_push_rejected_warns_and_never_forces`, `test_helper_code_has_no_force_and_no_plus_refspec` |
+| token_scope: workflow_run only, continue-on-error, token reach, no echo/set -x/printenv/env dump, no forced push, main-only owner step, gate list, no wide file in _site | pass; 20 deliberate breakages each caught | `TokenScope.*` |
+
+The open item in reports/board_parity.md section 8 item 3 (the other boards' ledger rows) is closed by this project
+(sections 1 and 2 here).
+
+Open: with `LEDGER_DIR` set, the other boards now read the ledger's pre-kickoff entries for kicked-off players and the
+pre-lock matchup, as the owner's board does (parity); before, their build had no ledger and recomputed.
