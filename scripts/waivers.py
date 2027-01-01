@@ -2701,6 +2701,8 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
     adds injury cover is no row, so the K/DEF moves have every drop the skill step leaves."""
     my_left = out["faab_left"]
     fin = bool(out.get("final_week"))       # the season's last week: "this week" words only (owner, 1 Jan 2027)
+    # A gamble (add_reason: no reason) is never the plan's claim, nor named as a row left unclaimed (owner, 1 Jan 2027).
+    skill_rows = [r for r in skill_rows if (r.get("add_reason") or {}).get("kind") != "gamble"]
     steps, used = [], set()
     top = plan_top(skill_rows)
     # A stand-out stash (stash_next) is the skill step when no add that starts for me this week is there,
@@ -4407,7 +4409,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
         out["_week"] = wk
-        out["plan"] = build_plan(out, drop_all, [r for r in rows if r["add_reason"]["kind"] != "gamble"], market)
+        out["plan"] = build_plan(out, drop_all, rows, market)
         reasons = {str(r["player_id"]): r["add_reason"] for r in rows + second}
         reasons.update({str(q["id"]): q["add_reason"] for q in stash_rows if q.get("add_reason")})
         for k_ in ("kicker", "defense"):
