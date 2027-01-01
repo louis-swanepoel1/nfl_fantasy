@@ -125,6 +125,12 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Projection under the score; keepers vs experts; getting a 6th (owner, 1 Jan 2027)
+- **Owner** (1 Jan, verbatim): "For the suggested keepers, how do they compare to the expert adp? Caleb for a 6th could be good, but how do I get one? Trade someone's 6th for mine of next year? Also, when looking at "this week", when I select a player, I want his projection to come up small under what he actually received. Like in the black circle I drawded in the screenshot"
+- **Page change (simple, top of the plan):** an opened played row shows his pre-kickoff projection small under the scored number (right column), e.g. 16.9 over "Proj 8.7"; the separate "Projected 8.7 before kickoff" line goes (one fact, one place). Job started 1 Jan.
+- **Experts' ADP:** next season's FantasyPros redraft ADP isn't published (the 2027 page reads "Consensus of 0 Sources"; about February). Keeper-ADP round 2 (the owner's 29 Dec choices: rows show "Experts: Nth-round price · costs a 6th", "ADP from February" until then; experts' preseason rank judged on 2027) was not built yet; started 1 Jan.
+- **Getting a 2027 6th:** trades are closed until the off-season; the board's Get a pick lists 8 spare holders (Brown's Recovery Centre holds two). A 2028 6th for a 2027 6th is the owner's idea; our chart values only next season, so a future pick isn't priced yet (backlog: value future-season picks in trade_tools so a pick-for-future-pick swap can be scored).
+
 ### Board parity live; owner's build time and the others' free agents (owner, 30 Dec 2026)
 - **PR 175 merged** (every team's board on every build, two publishes). Measured on its own run: owner's build 57 min 6 s (main's push build of the same night 58 min 7 s); others' second publish 7.5 min after (bar 10); no extra hold on the owner's queue. The registered "owner never later" bar failed only against the 1-29 Dec PR baseline (3,415 s vs p90 2,962 s); today's PR builds without parity: 2,595-3,260 s. The owner's board step takes the league-wide path on every build (one source for win chances): 302 s vs 193-257 s on today's other PR builds.
 - **Owner, option card** (30 Dec): "Accept it, speed up the test (Recommended)": merged; next, a job cuts the 40-minute browser test that runs before every owner deploy.
