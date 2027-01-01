@@ -183,7 +183,7 @@ class FetchFirst(unittest.TestCase):
                         self.fail(f"{wf.name} {job}: '{names[i]}' runs before the fetch")
                 seen.append(f"{wf.name}:{job}")
         self.assertEqual(set(seen), {"board.yml:build", "board.yml:live-tests", "board.yml:numpy-tests",
-                                     "train_blend.yml:train"})
+                                     "board.yml:smoke-breaks", "train_blend.yml:train"})
 
     def test_named_readers_come_after_the_fetch(self):
         wf = ttw.workflow(BOARD)

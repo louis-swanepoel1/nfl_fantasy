@@ -9,6 +9,7 @@ data/boards/
 data/teams.json
 data/usage.json
 data/ledger_wide.json
+data/ledger_wide_others.json
 # private assets: scripts/assets.py fetch (the private repo's `assets` branch; reports/private_assets.md)
 data/models/
 data/keepers_carry_params.json

@@ -670,6 +670,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 ## Build (CLAUDE.md: Build and deploy)
 - **Build:** `python scripts/build_board.py` (`--week N`, `--replay N`).
 - **CI** (`.github/workflows/board.yml`): offline tests → build → browser smoke test → deploy from `main`.
+  - **Faster smoke** (owner, 30 Dec 2026: "Accept it, speed up the test (Recommended)"; "Never skip, disable or weaken a test"; `reports/faster_smoke_timing.md`, `reports/archive/2026-12-30-claude-faster-smoke.md`): the browser smoke test before deploy is the guard set (every test that renders a passing page, the two that read the build's output included) on every core (`tests/run_smoke.py --set guard --workers 0`, about 5 minutes locally, was about 35 one at a time). The 25 tests that break the page on purpose and assert the smoke test fails (`@on_purpose`, `tests/smoke_split.py`) run in the `smoke-breaks` job beside the build on every pull request and push, off the deploy path (deploy needs only the build; owner first, 30 Nov). `tests/test_smoke_split.py` holds the split and the wiring.
   - Live-data tests warn only.
   - A failing section is left out and named at the top of the page.
 - **Schedule** (UTC; times in `board.yml`): 19 regular builds a week at :10 (04:10 daily, 16:10 Mon–Sat after the waiver run, 01:10 Thu/Sat/Sun, 22:10 Thu/Fri/Sat).
@@ -689,7 +690,7 @@ Tests are rolling origin, 2021–26: each week is predicted only from data befor
 
 ## Tests (CLAUDE.md)
 - `python -m unittest discover tests`.
-- The deploy gate runs every offline suite listed in `board.yml`, with no network, plus the browser smoke test.
+- The deploy gate runs every offline suite listed in `board.yml`, with no network, plus the browser smoke test's guard set (`tests/run_smoke.py`, in parallel); its deliberate-break tests run beside it (`smoke-breaks`) on every pull request and push.
 - CI has no numpy: test with numpy hidden (a `numpy.py` that raises `ImportError` on `PYTHONPATH`).
 - Every new rule or data source gets an offline test. Deliberately breaking a rule must fail a test.
 

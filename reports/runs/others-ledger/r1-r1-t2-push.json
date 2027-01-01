@@ -1,0 +1,9 @@
+{
+  "id": "r1-t2-push",
+  "status": "done",
+  "summary": "Miss size (MAE vs actual fantasy points) and pick-right on close pairs: unchanged by construction (CI wiring only; no model, decision or board code moved). protocol.verdict has no MAE arm, so no season table. Diagnostics: push_retry PASS 5/5 (tests.test_ledger_push.PushRetry: clean run, one commit; competing push kept, linear history, ours re-applied on top, build-written files carried over; no token: warning, exit 0, nothing run or pushed; token never printed, including git errors with it in the URL; all pushes rejected: warning, exit 0, at most --tries pushes, never forced). token_scope PASS (tests.test_ledger_push.TokenScope; 20 deliberate breakages each caught). One deterministic run, 1 seed. Built: scripts/ledger_push.py (fetch, reset to FETCH_HEAD, re-run the update, retry with backoff 1/2/4/8 s; redacts the token); board.yml record step now uses the helper (same main-only if); tests.test_ledger_others and tests.test_ledger_push added to the gate; others.yml gets a ledger checkout plus 'Record the other teams' rows in the ledger' (workflow_run only, continue-on-error, token in step env only) and LEDGER_DIR on the build. Docs: CLAUDE.md ledger bullet, archive file, reports/others_ledger.md section 2. One existing assertion in tests/test_train_workflow.py test_board_permissions_unchanged was changed, not just added to: it pinned the old git push line. pr_ready: gate PASS (numpy 4829 OK, no numpy 4829 OK); docs PASS (0 missing); merge PASS (no conflicts).",
+  "commits": [
+    "8bcfdcfe",
+    "bf89a829"
+  ]
+}

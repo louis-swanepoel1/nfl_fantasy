@@ -21,6 +21,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import fixtures  # noqa: E402
 from model import build_board  # noqa: E402
 import model  # noqa: E402
+from smoke_split import on_purpose  # noqa: E402  (deliberate-break tests: off the deploy path)
 
 
 def _browser_ready() -> bool:
@@ -574,6 +575,7 @@ class Page(unittest.TestCase):
         the opened row shows the board's note, with or without a listing, never the raw practice text beside it."""
         self.render(self.practice_board(), "practice notes")
 
+    @on_purpose
     def test_unlisted_practice_note_is_neutral(self):
         """Broken on purpose (review nit): an unlisted player's note in the in-doubt line must fail the smoke test."""
         old = '"doubt" : "prac"'
@@ -989,6 +991,7 @@ class Page(unittest.TestCase):
             x.pop("ret_note", None)
         self.render(b, "no return note", {"notext": {"#waivers": ["Return yards", "kick and punt returns"]}})
 
+    @on_purpose
     def test_the_return_note_is_load_bearing(self):
         """A page that stops drawing the chip, or draws it on every row, fails the smoke test."""
         b = self.ret_board()
@@ -1080,6 +1083,7 @@ class Page(unittest.TestCase):
             x.pop("stud_heir", None)
         self.render(b, "no stud heir", {"count": {"#adds .studheir": 0}, "notext": {"#waivers": ["Stud down"]}})
 
+    @on_purpose
     def test_the_stud_heir_rules_are_load_bearing(self):
         """Breaks: the line gone; on every row; on both his rows; over the cap; the All in button gone."""
         b = self.stud_board()
@@ -1124,6 +1128,7 @@ class Page(unittest.TestCase):
         b["waivers"]["targets"][0].pop("go_for_it")
         self.render(b, "no go for it", {"notext": {"#waivers": ["Go for it on", "if others chase"]}})
 
+    @on_purpose
     def test_the_go_for_it_rules_are_load_bearing(self):
         """A band that says a figure twice, or a Best adds box that repeats the band's bid, fails the smoke test."""
         b = self.go_for_it_board()
@@ -1496,6 +1501,7 @@ class Page(unittest.TestCase):
             '`<div class="ss-verdict" role="status" hidden></div>`}<p class="meta">Week ${esc(S.week)}: the higher number is lit green. It\'s his chance to play times his healthy points.</p>`;'))
         self.assertIn("the view explains itself", out.stderr + out.stdout)
 
+    @on_purpose
     def test_start_sit_deliberate_breaks(self):
         """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
         a ruled-out player not losing, the slot line gone, the word "slot", a Doubtful player lit to start, a player with no
@@ -1521,6 +1527,7 @@ class Page(unittest.TestCase):
         self.ss_breaks("winner column not green", lambda h: h.replace('.ss-half.win .ss-head { background: var(--good); color: var(--on-good); }', ''))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
+    @on_purpose
     def test_future_weeks_name_breaks(self):
         """Owner, 14 Dec 2026 ("I want coming weeks name changed to future weeks"): the old name shown anywhere, or
         #/future-weeks not opening the view, fails the smoke test."""
@@ -1534,6 +1541,7 @@ class Page(unittest.TestCase):
         writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
         self.assertIn("not #/future-weeks", writes.stderr)
 
+    @on_purpose
     def test_dec24_page_trims_breaks(self):
         """Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab ... State it once only"): a Future weeks
         card back on This week, or the auto-sub's kickoff line back beside its words, fails the smoke test."""
@@ -1565,6 +1573,7 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("states its deadline", out.stderr + out.stdout)
 
+    @on_purpose
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
         smoke test: a game that ended after the build kept as the matchup (the page's clock ignored), a later week's
@@ -1744,6 +1753,7 @@ class Page(unittest.TestCase):
                 {"q": "spare DEF", "value": "Packers", "not": ["0.0/wk"], "where": [["waivers", '#waivers [data-drop="Packers"]']]}]
         self.render(b, "rest of season, one basis", {"same": same})
 
+    @on_purpose
     def test_rest_of_season_one_basis_break(self):
         """Deliberate break: Waivers' "Yours" line back on the K/DEF card's own delivered number fails the smoke test."""
         b, _ = self.ros_board()
@@ -1959,6 +1969,7 @@ class Page(unittest.TestCase):
         self.render(b, "wrap old shape", {"views": [["wrap", ["Player review"]]],
                                           "count": {"#wrap #wrap-misses": 0, "#wrap #review": 1}, "notext": {"#wrap": ["Game by game", "Still to play"]}})
 
+    @on_purpose
     def test_wrap_live_breaks(self):
         """Each rule broken on purpose fails the smoke test: a JS error on either shape, a sideways scroll, and a
         projection (or a beat) for a player who hasn't played."""
@@ -2036,6 +2047,7 @@ class Page(unittest.TestCase):
                      "#draft #draft-list details.row[data-pid=d0] .dnum": ["1.3"]},   # no expert list: the ADP is the number
             "notext": {"#draft": ["Experts", "Show likely keepers", "Your pick"]}})
 
+    @on_purpose
     def test_draft_board_rules_are_load_bearing(self):
         """Each rule broken on purpose fails the smoke test: an entry with no board.draft, a keeper not struck
         through, rows left in ADP order, an arrow beside the ADP, a second number in the opened row, the ADP on another view,
@@ -2235,6 +2247,7 @@ class Page(unittest.TestCase):
         "How this works without the rank's line": ((" Projections after next week don't use them.", ""), r"How this works doesn't say what the opponent rank is"),
     }
 
+    @on_purpose
     def test_a_broken_schedule_tag_fails_the_smoke_test(self):
         b = self.sched_board()
         for what, ((old, new), words) in self.SCHED_BREAKS.items():
@@ -2264,6 +2277,7 @@ class Page(unittest.TestCase):
         b["waivers"]["fa_check"] = []
         self.render(b, "free-agent check empty", {"notext": {"#about": ["Free agents Sleeper projects highest"]}})
 
+    @on_purpose
     def test_the_free_agent_check_outside_how_this_works_fails_the_smoke_test(self):
         b = self.fa_board()
         for what, page, words in (
@@ -2367,6 +2381,7 @@ class Page(unittest.TestCase):
             self.render(b, f"life support at {odds:.0%}",
                         {"text": want} if shown else {"notext": want, "text": {f"{q} .rowbody": ["form −15.0 pts/game"]}})
 
+    @on_purpose
     def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
         """Broken on purpose: chips on a played row must fail the smoke test's own check."""
         old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
@@ -2402,6 +2417,7 @@ class Page(unittest.TestCase):
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
+    @on_purpose
     def test_a_row_that_repeats_itself_fails_the_smoke_test(self):
         b = self.concise_board()
         html = (ROOT / "index.html").read_text()
@@ -2443,6 +2459,7 @@ class Page(unittest.TestCase):
         b = self.shaded_board()
         self.render(b, "range shading", {"noLeague": True, "count": {"#week .lrange .span i": 4, "#week .range .span i": 4}})
 
+    @on_purpose
     def test_a_flat_or_misplaced_range_bar_fails_the_smoke_test(self):
         b = self.shaded_board()
         for what, ((old, new), words) in self.SHADE_BREAKS.items():
@@ -2610,6 +2627,7 @@ class Page(unittest.TestCase):
             self.assertIn("an Auto-subs / Late swap item", out.stderr + out.stdout)
             self.assertIn(said, out.stderr + out.stdout)
 
+    @on_purpose
     def test_suggestion_words_are_capped_on_the_page(self):
         """No suggestion's line or why on the loaded board is over 140 characters: the build caps them
         (model.say_cap), and the smoke test fails on a board where one isn't."""
@@ -2923,6 +2941,7 @@ class Page(unittest.TestCase):
         "the mark on every total": (("&& isNum(P[l.player_id].exp_pts)) ? AST_SUM : \"\";", "&& isNum(P[l.player_id].exp_pts)) || true ? AST_SUM : \"\";"), None),
     }
 
+    @on_purpose
     def test_a_wrong_number_bar_or_total_for_a_player_in_doubt_fails_the_smoke_test(self):
         b, q, bn, ok = self.doubt_board()
         calm = self.doubt_board()[0]
@@ -3101,6 +3120,7 @@ class Page(unittest.TestCase):
                                                   r"doesn't say it compares expected points"),
     }
 
+    @on_purpose
     def test_a_mark_or_chip_on_the_wrong_basis_fails_the_smoke_test(self):
         b, bn, ref = self.mark_board()
         html = (ROOT / "index.html").read_text()
@@ -3192,6 +3212,7 @@ class Page(unittest.TestCase):
                                           r"/week: still has the .Week N lineup. teaser"),
     }
 
+    @on_purpose
     def test_dec4_changes_reverted_fail_the_smoke_test(self):
         b = self.dec4_board()[0]
         html = (ROOT / "index.html").read_text()
@@ -3326,6 +3347,7 @@ class Page(unittest.TestCase):
         and a this-week-only K/DEF stream about him is gone; a free agent still to play keeps "free now"."""
         self.render(self.waivers_kicked_board(), "waivers after kickoff", self.WAIVERS_KICKED)
 
+    @on_purpose
     def test_waivers_after_kickoff_rule_is_load_bearing(self):
         """Deliberately breaking the page's rule fails the smoke test: the kickoff check, or the deadline
         the waiver suggestions carry."""
@@ -3400,6 +3422,7 @@ class Page(unittest.TestCase):
                     {"text": {"#sugg-waivers": [claim["text"], "Claim Late at the next run", "Claim Spare at the next run"]},
                      "notext": {"#sugg-waivers": ["Add Late now", "Stream Gone", "Next waiver run", "Add Fresh now"]}})
 
+    @on_purpose
     def test_smoke_counts_suggestions_by_the_pages_rule(self):
         """Breaking the page's rule fails the smoke on the mid-slate board: a waiver item judged by its
         players' kickoffs (the drop) is dropped, and the smoke's expected list says it should show."""
@@ -3569,6 +3592,7 @@ class Page(unittest.TestCase):
         self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
                                                        "text": {"#about #build-status": ["Far behind · build time unknown"]}})
 
+    @on_purpose
     def test_build_status_breaks(self):
         """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
         breaks = [("ok cut-off 0.25 h", self.status_board(0.5), "good", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 0.25,")),
@@ -3796,6 +3820,7 @@ class Page(unittest.TestCase):
             row["record"] = f"{14 - row['roster_id'] // 2}–{row['roster_id'] // 2}"
         self.render(owner, "playoffs: picker records", {"multi": self.multi_expect(owner, files)}, files)
 
+    @on_purpose
     def test_playoff_rules_are_load_bearing(self):
         """Each playoff rule fails the smoke test when broken on purpose."""
         def broken(label, kind, page, why):

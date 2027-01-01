@@ -150,12 +150,47 @@ jobs:
             git show "$BT:line_estimate/line_estimate_params.json" > ../line-params/line_estimate_params.json
             python3 scripts/dev/train_weekly.py line-params-overlay ../line-params/line_estimate_params.json
           fi
+      # The prediction ledger (owner, 30 Dec 2026: "Record them in the second build (Recommended)"): branch "ledger"
+      # of the PRIVATE repo $LEDGER_REPO, checked out next to the repo as board.yml does, main runs only (never a
+      # pull request: there github.event_name is 'pull_request'). The build reads the pre-kickoff entries from it as
+      # the owner's build does; the step after it records the other boards' rows. No secret, the repo unreachable or
+      # no ledger branch yet: a warning, no ../ledger, nothing recorded (the owner's run starts the branch).
+      - name: Check out the prediction ledger
+        if: github.event_name == 'workflow_run' && steps.data.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: |
+          git config user.name "board-bot"
+          git config user.email "board-bot@users.noreply.github.com"
+          skip() { echo "::warning::$1: the other teams' rows are not recorded this build"; exit 0; }
+          [ -n "$LEDGER_TOKEN" ] || skip "LEDGER_TOKEN secret missing"
+          # The token rides in the URL (masked as a secret, never printed); checkout's credential is cleared.
+          lgit() { git -c http.https://github.com/.extraheader= "$@" "https://x-access-token:${LEDGER_TOKEN}@github.com/${LEDGER_REPO}.git" ledger 2>/dev/null; }
+          heads=$(lgit ls-remote --heads) || skip "ledger repo unreachable"
+          [ -n "$heads" ] || skip "no ledger branch yet"
+          lgit fetch -q && git branch -f ledger FETCH_HEAD || skip "ledger fetch failed"
+          git worktree add -q ../ledger ledger
       # The 11 other boards, the same budget on every build (league_boards.FULL_BUDGET); exits 0 whatever fails.
       - name: Build the other teams' boards
         if: steps.data.outputs.cache-hit == 'true'
         env:
           OTHER_TEAMS_BUDGET: "600"
+          LEDGER_DIR: ../ledger
         run: python scripts/build_board.py --others-only
+      # Their rows (data/ledger_wide_others.json, git-ignored, never in _site: it carries factor tables) merged into
+      # the week's record (`ledger.py update-others`; no record yet -> a warning, nothing written) and pushed. It
+      # races the owner's push only if that one is late: a rejected push fetches, resets to the fetched head,
+      # re-runs the merge and pushes again, never a force push (scripts/ledger_push.py). continue-on-error: the
+      # second publish never waits on or fails for it.
+      - name: Record the other teams' rows in the ledger
+        if: github.event_name == 'workflow_run' && steps.data.outputs.cache-hit == 'true'
+        continue-on-error: true
+        env:
+          LEDGER_TOKEN: ${{ secrets.LEDGER_TOKEN }}
+        run: |
+          python3 scripts/ledger_push.py --dir ../ledger --message "Ledger others $(date -u +%Y-%m-%dT%H:%MZ)" \
+            -- python scripts/ledger.py update-others data/ledger_wide_others.json ../ledger
       # The site: that run's own Pages artifact (the owner's board as deployed), with the other boards and the
       # picker's index from this build on top. The owner's files are never replaced.
       - name: Download the owner's run's site
