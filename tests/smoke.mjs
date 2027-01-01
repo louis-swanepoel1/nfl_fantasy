@@ -2240,14 +2240,15 @@ try {
       const W = board.waivers || {};
       const R = {};
       for (const r of [].concat(W.targets || [], W.blocks || [])) if (r && r.add_reason && r.add_reason.text) R[String(r.player_id)] = r.add_reason.text;
-      for (const s of [].concat((W.plan && W.plan.steps) || [])) if (s && s.add && s.add_reason && s.add_reason.text) R[String(s.add.id)] ??= s.add_reason.text;
+      for (const s of [].concat((W.plan && W.plan.steps) || [])) if (s && s.add && s.add_reason && s.add_reason.text) { R[String(s.add.id)] ??= s.add_reason.text; R["p" + s.add.id] = s.add_reason.text; }
       for (const q of W.stash_next || []) if (q && q.add_reason && q.add_reason.text) R["s" + q.id] = q.add_reason.text;
       const G = (W.gamble || []).filter(g => g && g.name);
       if (Object.keys(R).length || G.length || W.final_week) {
         await go("waivers");
         const leads = await page.$$eval("#adds details.row[data-pid] > summary .who > .meta, #plan li.plan-step[data-pid] .rsnline, #blocks .blockrow[data-pid] .meta, #stashnext details.gbrow[data-stash] .gbwhy",
-          els => els.map(e => { const h = e.closest("[data-pid],[data-stash]"); return [h.dataset.pid ? h.dataset.pid : "s" + h.dataset.stash, e.textContent.replace(/\s+/g, " ").trim()]; }));
-        for (const [id, txt] of leads) if (R[id] && !txt.startsWith(R[id])) fail.push(`${scheme}/waivers: a waiver row doesn't lead with its reason "${R[id]}": "${txt.slice(0, 100)}"`);
+          els => els.map(e => { const h = e.closest("[data-pid],[data-stash]"); return [h.matches("li.plan-step") ? "p" + h.dataset.pid : h.dataset.pid ? h.dataset.pid : "s" + h.dataset.stash, e.textContent.replace(/\s+/g, " ").trim()]; }));
+        // A this-week reason gives way to "Kicked off" once his game has started (the page's leadReason).
+        for (const [id, txt] of leads) if (R[id] && !txt.startsWith(R[id]) && !txt.startsWith("Kicked off")) fail.push(`${scheme}/waivers: a waiver row doesn't lead with its reason "${R[id]}": "${txt.slice(0, 100)}"`);
         const addIds = new Set(await page.$$eval("#adds details.row[data-pid]", els => els.map(e => e.dataset.pid)));
         const spikeTxt = await page.$$eval("#spikes .gamble", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
         for (const g of G) {

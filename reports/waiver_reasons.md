@@ -25,6 +25,7 @@ Pre-registered before any scoring: `reports/registry/waiver_reasons_20270101.jso
   - Your moves steps have a reason line ("Starts at DEF over Bengals · +4.0 this week").
   - Stash for next week: "Covers Olave's bye Week 16, +3.5". Block moves: "Blocks Daybreakers. Bid $1, drop X.".
   - Each K/DEF table row starts with its reason ("Starts at DEF over Bengals · vs MIA · waivers", or "Gamble · vs DAL · waivers").
+  - Once a row's game kicks off, a reason that holds only this week (starts now, auto-sub cover, block) reads "Kicked off" (page `leadReason`).
   - Gambles render under Players to gamble on, labelled Gamble, with bid and drop on tap and no gain. The section shows even when gambles are its only rows. A gamble that is also a role-change row gets the label on that row instead.
 - **The final week on the page:**
   - Gains read " this week" and drops read this week's number.
@@ -126,6 +127,7 @@ K/DEF: the Yours lines drop ROS and Playoffs. Kicker rows start with "Gamble ·"
   - when `waivers.final_week` is set, neither the view nor the waiver suggestions say a later week.
 
   The "Yours ROS · Playoffs" one-basis check is skipped in the final week.
+- Existing page tests updated for the 1 Jan rule: `test_waivers_after_kickoff` and its breaks test, where the pre-kickoff claim now reads "Add Gainwell now to start over Bravo; drop Charlie" and the kicked-off row leads "Kicked off ·", never "Starts at".
 - `tests/test_waiver_rules.py`:
   - `ClaimSuggestionReason.test_a_switch_replaces_the_one_it_drops` fails on the old code with 'Claim Bills for $2 to start over and drop Bengals'.
   - `ClaimSuggestionReason.test_after_kickoff_drops_this_weeks_reason` fails on the old code with 'Claim Turpin for $1 to start over Waddle; drop Price'.

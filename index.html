@@ -2391,6 +2391,10 @@ const WK_UNIT = () => FINAL_WK ? " this week" : "/wk";
 // waivers.add_reason's text leads each row; a row without one is a Gamble, listed under Players to gamble on.
 const addReason = x => (x && x.add_reason && x.add_reason.text) || "";
 const isGamble = x => !!(x && x.add_reason && x.add_reason.kind === "gamble");
+// A reason that holds only this week (starts now, covers a starter in doubt, blocks this week's opponent) ends at his
+// kickoff: the row then leads with "Kicked off" (he helps from a later week, if at all), never "Starts at WR over X".
+const NOW_KINDS = new Set(["start_now", "auto_sub", "block"]);
+const leadReason = (x, gone) => { const t = addReason(x); return t && gone && NOW_KINDS.has(x.add_reason.kind) ? "Kicked off" : t; };
 function waiverKickoffs(w, b) {
   const out = {}, put = (id, ko) => { if (id != null && ko) out[String(id)] = ko; };
   for (const p of (b && b.players) || []) put(p.id, p.kickoff_utc);
@@ -2594,7 +2598,7 @@ function addsCard(w) {
     const over = ((imp && imp.replaces_now) || []).map(lastOf).slice(0, 2).join(" and ");
     const bidTxt = goForItHere(x) ? "Go for it" : r.run === "free now" && !(r.bid > 0) ? "Free" : `Bid ${money(r.bid ?? 0)}`;
     // The reason leads the row's line (owner, 1 Jan 2027), so the tap's first words are his position and team, once.
-    const rsn = addReason(x);
+    const rsn = addReason(x) && leadReason(x, r.gone);
     const tldr = `<p class="tldr">${esc([rsn ? `${r.pos || ""} ${r.team || ""}`.trim() : over ? "Over " + over : (imp && IMP_LABEL[imp.class] ? IMP_LABEL[imp.class][0] : ""), sws.length ? "starts W" + sws.join(", W") : "", bidTxt].filter(Boolean).join(" · "))}</p>`;
     const whyIsMarks = !!(imp && d.why && d.why === imp.why);
     const tiles = [played ? ["–", "Kicked off"] : [n1(wkDoubt && isNum(x.this_week_healthy) ? x.this_week_healthy : x.this_week) + (wkDoubt ? AST : ""), "This week"], ].concat(FINAL_WK ? [] : [[n1(x.ros), "Rest of season/wk"]]).concat(r.kdef ? [] : (FINAL_WK ? [] : [[n1(x.playoff_avg), "Playoff avg"]]).concat(x.pos === "QB" ? [] : [[pct(x.share_l4), "Target share L4"]]));
@@ -2772,7 +2776,7 @@ function planCard(P, w, b) {
     const now = free && !gone;
     const gains = [isNum(s.gain_week) && !gone ? `${plus(s.gain_week)} this week` : "", isNum(s.gain_ros) && !FINAL_WK ? `${plus(s.gain_ros)}/wk rest of season` : ""].filter(Boolean).join(" · ");
     // The reason leads, then the numbers (owner, 1 Jan 2027: "Every waiver needs a reason").
-    const line = [addReason(s), gains].filter(Boolean).join(" · ");
+    const line = [leadReason(s, gone), gains].filter(Boolean).join(" · ");
     return `<li class="plan-step${s.fallback_of != null ? " fallback" : ""}" data-pid="${esc(add.id ?? "")}"><span class="ord">${esc(s.order ?? "")}</span>
       <div style="min-width:0"><div class="act">${now ? "Add" : "Claim"} ${esc(add.name || "?")}${now ? " now" : ""} <span class="meta">${esc(add.pos || "")} ${esc(add.team || "")}</span>${retChip(add)}</div>
         ${line ? `<div class="meta tn rsnline">${esc(line)}</div>` : ""}

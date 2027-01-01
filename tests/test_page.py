@@ -565,7 +565,7 @@ class Page(unittest.TestCase):
         """Deliberately breaking each rule fails the smoke test: the reason no longer leading a Best adds row, a gamble
         rendered as a Best add, and the final week's "/wk" back on a row."""
         html = (ROOT / "index.html").read_text()
-        lead = "const rsn = addReason(x);"
+        lead = "const rsn = addReason(x) && leadReason(x, r.gone);"
         self.assertEqual(html.count(lead), 1)
         gam = "const gambleIds = new Set("
         self.assertEqual(html.count(gam), 1)
@@ -3412,14 +3412,17 @@ class Page(unittest.TestCase):
                                    "drop": {"id": bench["id"], "name": bench["name"], "pos": bench["pos"]}, "bid": None,
                                    "this_week": 12.0, "gain_week": 3.5, "gain_ros": None, "this_week_only": True, "why": "Stream"})
         b["suggestions"] = SG.suggestions(b)
-        self.assertEqual(b["suggestions"]["waivers"][0]["text"], "Add Gainwell now, drop " + step["drop"]["name"].split()[-1])
+        # Every claim leads with its reason (owner, 1 Jan 2027: waivers.add_reason's "to").
+        self.assertEqual(b["suggestions"]["waivers"][0]["text"],
+                         f"Add Gainwell now {step['add_reason']['to']}; drop " + step["drop"]["name"].split()[-1])
         return b
 
     WAIVERS_KICKED = {
         "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
-                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
+                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"],
+                 "#adds details.row[data-pid='20'] > summary .who > .meta": ["Kicked off ·"]},
         "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
-                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now", "Starts at"],
                    # opened, his row says nothing about this week: not "Starts now", not this week's start
                    "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
 
