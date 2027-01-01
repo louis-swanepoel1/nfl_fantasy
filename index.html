@@ -1228,8 +1228,8 @@ const QUIP_USED = new Set();
 const QUIP_ALL = () => window.__QUIPS_ALL === true;
 const QUIPS = {
   adds: [
-    f => f.top && f.top.gain < 1 ? `${f.top.last} adds ${n1(f.top.gain)} a week. Thrilling, in the way a spreadsheet is.` : null,
-    f => f.top && f.top.gain >= 5 ? `+${n1(f.top.gain)} a week sitting on the wire. Somebody in this league fell asleep.` : null,
+    f => f.top && f.top.gain < 1 ? `${f.top.last} adds ${n1(f.top.gain)} ${FINAL_WK ? "this" : "a"} week. Thrilling, in the way a spreadsheet is.` : null,
+    f => f.top && f.top.gain >= 5 ? `+${n1(f.top.gain)} ${FINAL_WK ? "this" : "a"} week sitting on the wire. Somebody in this league fell asleep.` : null,
     f => f.dollar ? `$1 on ${f.dollar.last}. The cheapest way to feel involved.` : null,
     f => f.go ? `Go for it on ${f.go.last}: FAAB is worth nothing in January.` : null,
     f => isNum(f.faab) && f.faab >= 150 ? `${money(f.faab)} of FAAB left. It does not earn interest.` : null,
