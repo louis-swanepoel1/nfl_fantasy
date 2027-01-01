@@ -1,0 +1,1526 @@
+{
+ "about": "Delivery settings switched on (owner 29 Dec 2026, 'Switch on anyway'): what the served switch scores. scripts/research_delivery_on.py; registry reports/registry/delivery_on_20261229.jsonl (primary served_switch_on_walkforward); season rule season-guard-r3-2026-12-25; 0 seeds (no arm refits trees or boosted models); the verdict is reported, not a gate; nothing live changed.",
+ "served_switch_on_walkforward": {
+  "rows": 47739,
+  "player_weeks_scored": 167439,
+  "origin_rows_scored": 23347,
+  "starter_weeks": 56156,
+  "seeds": 0,
+  "today": {
+   "PRIOR": 3000.0,
+   "SNAP_RB": 0.5,
+   "SNAP_WR": 0.65,
+   "SNAP_TE": 0.6,
+   "RETURN_GAMES": 3,
+   "MIN_LEVEL": 3.0,
+   "MIN_P_PLAY": 0.5,
+   "FLATTEN": 5
+  },
+  "derived": {
+   "PRIOR": 100000.0,
+   "SNAP_RB": 0.35,
+   "SNAP_WR": 0.85,
+   "SNAP_TE": 0.45,
+   "RETURN_GAMES": 16,
+   "MIN_LEVEL": 12.0,
+   "MIN_P_PLAY": 0.0,
+   "FLATTEN": 15
+  },
+  "frame": "research_delivery.py's rows (DELIVERY_CACHE job7t1), TODAY's population for both arms (chance 0.5+, level 3+, not absence-priced), weeks w0+1 .. 17, zeros for missed games included, 2021-26 scored, 2020 trains only",
+  "served_switch_on_walkforward": {
+   "weekly": {
+    "pooled": {
+     "pct": 1.06,
+     "z": 9.21,
+     "gain": 0.0642,
+     "se": 0.007,
+     "n": 167439,
+     "mae_today": 6.0644,
+     "mae_arm": 6.0002
+    },
+    "seasons": {
+     "2021": {
+      "pct": 2.008,
+      "z": 8.23156,
+      "n": 31916,
+      "mae_today": 6.2396,
+      "mae_arm": 6.1143
+     },
+     "2022": {
+      "pct": 0.82,
+      "z": 2.70901,
+      "n": 29956,
+      "mae_today": 5.9816,
+      "mae_arm": 5.9325
+     },
+     "2023": {
+      "pct": 0.774,
+      "z": 2.54299,
+      "n": 30271,
+      "mae_today": 5.9315,
+      "mae_arm": 5.8856
+     },
+     "2024": {
+      "pct": 0.381,
+      "z": 1.3816,
+      "n": 30147,
+      "mae_today": 6.1621,
+      "mae_arm": 6.1387
+     },
+     "2025": {
+      "pct": 1.483,
+      "z": 5.40555,
+      "n": 31025,
+      "mae_today": 6.0924,
+      "mae_arm": 6.002
+     },
+     "2026": {
+      "pct": 0.854,
+      "z": 2.96249,
+      "n": 14124,
+      "mae_today": 5.9791,
+      "mae_arm": 5.9281
+     }
+    }
+   },
+   "starters": {
+    "pooled": {
+     "pct": 0.79,
+     "z": 3.8,
+     "gain": 0.0576,
+     "se": 0.0152,
+     "n": 56156,
+     "mae_today": 7.2919,
+     "mae_arm": 7.2343
+    },
+    "seasons": {
+     "2021": {
+      "pct": 2.047,
+      "z": 4.37649,
+      "n": 10224,
+      "mae_today": 7.623,
+      "mae_arm": 7.4669
+     },
+     "2022": {
+      "pct": 0.462,
+      "z": 0.84483,
+      "n": 10201,
+      "mae_today": 7.0448,
+      "mae_arm": 7.0123
+     },
+     "2023": {
+      "pct": 0.286,
+      "z": 0.53126,
+      "n": 10482,
+      "mae_today": 7.1303,
+      "mae_arm": 7.1098
+     },
+     "2024": {
+      "pct": -0.055,
+      "z": -0.11025,
+      "n": 10276,
+      "mae_today": 7.3128,
+      "mae_arm": 7.3168
+     },
+     "2025": {
+      "pct": 1.764,
+      "z": 3.89516,
+      "n": 10361,
+      "mae_today": 7.3526,
+      "mae_arm": 7.2229
+     },
+     "2026": {
+      "pct": 0.152,
+      "z": 0.27667,
+      "n": 4612,
+      "mae_today": 7.2883,
+      "mae_arm": 7.2772
+     }
+    }
+   },
+   "ros_sum": {
+    "pooled": {
+     "pct": -1.49,
+     "z": -2.61,
+     "gain": -0.3659,
+     "se": 0.1401,
+     "n": 23347,
+     "mae_today": 24.584,
+     "mae_arm": 24.9499
+    },
+    "seasons": {
+     "2021": {
+      "pct": 3.037,
+      "z": 2.60536,
+      "n": 4237,
+      "mae_today": 26.768,
+      "mae_arm": 25.955
+     },
+     "2022": {
+      "pct": -2.663,
+      "z": -1.53196,
+      "n": 4051,
+      "mae_today": 25.5757,
+      "mae_arm": 26.2568
+     },
+     "2023": {
+      "pct": -4.721,
+      "z": -3.34749,
+      "n": 4037,
+      "mae_today": 23.9091,
+      "mae_arm": 25.0378
+     },
+     "2024": {
+      "pct": -3.201,
+      "z": -2.30571,
+      "n": 4049,
+      "mae_today": 27.2557,
+      "mae_arm": 28.1281
+     },
+     "2025": {
+      "pct": -1.013,
+      "z": -0.79383,
+      "n": 4178,
+      "mae_today": 25.7933,
+      "mae_arm": 26.0545
+     },
+     "2026": {
+      "pct": -0.356,
+      "z": -0.30009,
+      "n": 2795,
+      "mae_today": 18.2021,
+      "mae_arm": 18.267
+     }
+    }
+   },
+   "ros_sum_starters": {
+    "pooled": {
+     "pct": -2.12,
+     "z": -2.07,
+     "gain": -0.5966,
+     "se": 0.2881,
+     "n": 7825,
+     "mae_today": 28.103,
+     "mae_arm": 28.6995
+    },
+    "seasons": {
+     "2021": {
+      "pct": 5.437,
+      "z": 2.5149,
+      "n": 1369,
+      "mae_today": 30.4841,
+      "mae_arm": 28.8268
+     },
+     "2022": {
+      "pct": -4.694,
+      "z": -1.52581,
+      "n": 1381,
+      "mae_today": 28.8805,
+      "mae_arm": 30.2363
+     },
+     "2023": {
+      "pct": -7.698,
+      "z": -3.04482,
+      "n": 1397,
+      "mae_today": 25.9158,
+      "mae_arm": 27.9108
+     },
+     "2024": {
+      "pct": -3.838,
+      "z": -1.49254,
+      "n": 1377,
+      "mae_today": 32.0039,
+      "mae_arm": 33.2323
+     },
+     "2025": {
+      "pct": -0.928,
+      "z": -0.44788,
+      "n": 1379,
+      "mae_today": 30.2404,
+      "mae_arm": 30.5209
+     },
+     "2026": {
+      "pct": -1.787,
+      "z": -0.73275,
+      "n": 922,
+      "mae_today": 21.0932,
+      "mae_arm": 21.4702
+     }
+    }
+   },
+   "scored_over_delivered": {
+    "+1": {
+     "today": 1.0208,
+     "arm": 1.0814,
+     "n": 21603
+    },
+    "+2": {
+     "today": 1.0161,
+     "arm": 1.0854,
+     "n": 19919
+    },
+    "+3": {
+     "today": 1.0137,
+     "arm": 1.0877,
+     "n": 18210
+    },
+    "+4": {
+     "today": 1.0089,
+     "arm": 1.0886,
+     "n": 16740
+    },
+    "+5": {
+     "today": 1.0049,
+     "arm": 1.0892,
+     "n": 15293
+    },
+    "+6 on": {
+     "today": 0.968,
+     "arm": 1.0909,
+     "n": 75674
+    },
+    "all": {
+     "today": 0.9934,
+     "arm": 1.0881
+    }
+   },
+   "pick_right": {
+    "pair_set": "close under TODAY's served numbers (|difference| <= 3.0, numbers differ), same position, origin week and later week (so the same horizon); every arm on exactly these pairs",
+    "pairs": 4557609,
+    "close_pairs": 2126937,
+    "arms": {
+     "arm": {
+      "close_hit_today": 0.54647,
+      "close_hit_arm": 0.54647,
+      "close_diff_points": 0.0,
+      "close_diff_se_points": 0.0,
+      "close_diff_z": null,
+      "hit_today": 0.62383,
+      "hit_arm": 0.62383,
+      "all_diff_points": 0.0,
+      "seasons": {
+       "2021": {
+        "close_pairs": 405353,
+        "close_hit_today": 0.54595,
+        "close_hit_arm": 0.54595,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       },
+       "2022": {
+        "close_pairs": 374243,
+        "close_hit_today": 0.54026,
+        "close_hit_arm": 0.54026,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       },
+       "2023": {
+        "close_pairs": 390963,
+        "close_hit_today": 0.55219,
+        "close_hit_arm": 0.55219,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       },
+       "2024": {
+        "close_pairs": 377894,
+        "close_hit_today": 0.55022,
+        "close_hit_arm": 0.55022,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       },
+       "2025": {
+        "close_pairs": 392340,
+        "close_hit_today": 0.5431,
+        "close_hit_arm": 0.5431,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       },
+       "2026": {
+        "close_pairs": 186144,
+        "close_hit_today": 0.54753,
+        "close_hit_arm": 0.54753,
+        "close_diff_points": 0.0,
+        "all_diff_points": 0.0
+       }
+      }
+     }
+    }
+   },
+   "verdict": {
+    "adopt": true,
+    "path": "2-SE",
+    "verdict": "adopt",
+    "reasons": [],
+    "two_se": [],
+    "small_win": [],
+    "season_block": [],
+    "guard": null,
+    "season_guard": "none",
+    "wins_or_ties": 6,
+    "seasons_needed": 4,
+    "expected_realised": 0.00731,
+    "realised_factor": 0.69,
+    "rule": "season-guard-r3-2026-12-25",
+    "registry": null,
+    "watch": false,
+    "season_check_weekly": [],
+    "season_check_ros_sum": [
+     {
+      "season": 2023,
+      "z": -3.34749,
+      "gain": -1.12866
+     },
+     {
+      "season": 2024,
+      "z": -2.30571,
+      "gain": -0.87233
+     }
+    ]
+   },
+   "control": {
+    "weekly": {
+     "2021": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2022": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2023": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2024": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2025": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2026": {
+      "gain": 0.0,
+      "z": 0.0
+     }
+    },
+    "ros": {
+     "2021": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2022": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2023": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2024": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2025": {
+      "gain": 0.0,
+      "z": 0.0
+     },
+     "2026": {
+      "gain": 0.0,
+      "z": 0.0
+     }
+    },
+    "pick_right": "0 in every season (close and all pairs)"
+   },
+   "tables_by_season": {
+    "2021": {
+     "today": [
+      0.9755,
+      0.9539,
+      0.9317,
+      0.9107,
+      0.9096
+     ],
+     "derived": [
+      0.932,
+      0.8965,
+      0.8696,
+      0.8451,
+      0.8331,
+      0.8348,
+      0.8185,
+      0.8085,
+      0.8028,
+      0.8028,
+      0.8224,
+      0.8164,
+      0.8188,
+      0.7971,
+      0.7493
+     ]
+    },
+    "2022": {
+     "today": [
+      0.9669,
+      0.9434,
+      0.9125,
+      0.8871,
+      0.8826
+     ],
+     "derived": [
+      0.8995,
+      0.8676,
+      0.8327,
+      0.7969,
+      0.7973,
+      0.7749,
+      0.7645,
+      0.7581,
+      0.7609,
+      0.7568,
+      0.7611,
+      0.7589,
+      0.7302,
+      0.7369,
+      0.7057
+     ]
+    },
+    "2023": {
+     "today": [
+      0.9797,
+      0.9516,
+      0.9243,
+      0.898,
+      0.8944
+     ],
+     "derived": [
+      0.9168,
+      0.8815,
+      0.8547,
+      0.8207,
+      0.8121,
+      0.7941,
+      0.7854,
+      0.7663,
+      0.7662,
+      0.7673,
+      0.7618,
+      0.7619,
+      0.7366,
+      0.7249,
+      0.7007
+     ]
+    },
+    "2024": {
+     "today": [
+      0.9901,
+      0.9587,
+      0.9328,
+      0.9099,
+      0.9047
+     ],
+     "derived": [
+      0.924,
+      0.8891,
+      0.8596,
+      0.8373,
+      0.8282,
+      0.8109,
+      0.8083,
+      0.7935,
+      0.7938,
+      0.7854,
+      0.7789,
+      0.7693,
+      0.7511,
+      0.7428,
+      0.7018
+     ]
+    },
+    "2025": {
+     "today": [
+      0.999,
+      0.9684,
+      0.9426,
+      0.9233,
+      0.9133
+     ],
+     "derived": [
+      0.9362,
+      0.9013,
+      0.8743,
+      0.8552,
+      0.8411,
+      0.8282,
+      0.8244,
+      0.8045,
+      0.8071,
+      0.7952,
+      0.7952,
+      0.7886,
+      0.7741,
+      0.769,
+      0.7297
+     ]
+    },
+    "2026": {
+     "today": [
+      1.0009,
+      0.9724,
+      0.9465,
+      0.9236,
+      0.9138
+     ],
+     "derived": [
+      0.9365,
+      0.9071,
+      0.8794,
+      0.8557,
+      0.8445,
+      0.8269,
+      0.819,
+      0.7976,
+      0.7984,
+      0.7897,
+      0.7895,
+      0.7897,
+      0.7782,
+      0.7655,
+      0.7154
+     ]
+    }
+   }
+  }
+ },
+ "served_insample_refit_table": {
+  "weekly": {
+   "pooled": {
+    "pct": 0.22,
+    "z": 7.21,
+    "gain": 0.0133,
+    "se": 0.0018,
+    "n": 167439,
+    "mae_today": 6.0151,
+    "mae_arm": 6.0018
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.46,
+     "z": 5.33835,
+     "n": 31916,
+     "mae_today": 6.1405,
+     "mae_arm": 6.1123
+    },
+    "2022": {
+     "pct": 0.228,
+     "z": 2.91681,
+     "n": 29956,
+     "mae_today": 5.9547,
+     "mae_arm": 5.9411
+    },
+    "2023": {
+     "pct": 0.202,
+     "z": 2.61235,
+     "n": 30271,
+     "mae_today": 5.9016,
+     "mae_arm": 5.8897
+    },
+    "2024": {
+     "pct": 0.085,
+     "z": 1.15341,
+     "n": 30147,
+     "mae_today": 6.1418,
+     "mae_arm": 6.1366
+    },
+    "2025": {
+     "pct": 0.318,
+     "z": 3.85858,
+     "n": 31025,
+     "mae_today": 6.0215,
+     "mae_arm": 6.0023
+    },
+    "2026": {
+     "pct": 0.026,
+     "z": 0.60041,
+     "n": 14124,
+     "mae_today": 5.9306,
+     "mae_arm": 5.929
+    }
+   }
+  },
+  "starters": {
+   "pooled": {
+    "pct": 0.15,
+    "z": 2.74,
+    "gain": 0.0109,
+    "se": 0.004,
+    "n": 56156,
+    "mae_today": 7.2399,
+    "mae_arm": 7.2291
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.407,
+     "z": 2.52588,
+     "n": 10224,
+     "mae_today": 7.4961,
+     "mae_arm": 7.4656
+    },
+    "2022": {
+     "pct": 0.217,
+     "z": 1.50802,
+     "n": 10201,
+     "mae_today": 7.0173,
+     "mae_arm": 7.0021
+    },
+    "2023": {
+     "pct": 0.049,
+     "z": 0.36352,
+     "n": 10482,
+     "mae_today": 7.1038,
+     "mae_arm": 7.1003
+    },
+    "2024": {
+     "pct": -0.065,
+     "z": -0.4778,
+     "n": 10276,
+     "mae_today": 7.3021,
+     "mae_arm": 7.3069
+    },
+    "2025": {
+     "pct": 0.34,
+     "z": 2.61273,
+     "n": 10361,
+     "mae_today": 7.2481,
+     "mae_arm": 7.2234
+    },
+    "2026": {
+     "pct": -0.053,
+     "z": -0.65508,
+     "n": 4612,
+     "mae_today": 7.2722,
+     "mae_arm": 7.276
+    }
+   }
+  },
+  "ros_sum": {
+   "pooled": {
+    "pct": -0.45,
+    "z": -3.86,
+    "gain": -0.1104,
+    "se": 0.0286,
+    "n": 23347,
+    "mae_today": 24.6477,
+    "mae_arm": 24.7581
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.246,
+     "z": 0.78821,
+     "n": 4237,
+     "mae_today": 26.0476,
+     "mae_arm": 25.9836
+    },
+    "2022": {
+     "pct": -0.4,
+     "z": -1.22505,
+     "n": 4051,
+     "mae_today": 25.686,
+     "mae_arm": 25.7888
+    },
+    "2023": {
+     "pct": -1.119,
+     "z": -4.03592,
+     "n": 4037,
+     "mae_today": 24.3014,
+     "mae_arm": 24.5733
+    },
+    "2024": {
+     "pct": -0.612,
+     "z": -2.28776,
+     "n": 4049,
+     "mae_today": 27.7339,
+     "mae_arm": 27.9037
+    },
+    "2025": {
+     "pct": -0.609,
+     "z": -2.12544,
+     "n": 4178,
+     "mae_today": 25.8842,
+     "mae_arm": 26.0418
+    },
+    "2026": {
+     "pct": -0.134,
+     "z": -1.59988,
+     "n": 2795,
+     "mae_today": 18.2332,
+     "mae_arm": 18.2576
+    }
+   }
+  },
+  "ros_sum_starters": {
+   "pooled": {
+    "pct": -0.57,
+    "z": -2.66,
+    "gain": -0.1605,
+    "se": 0.0604,
+    "n": 7825,
+    "mae_today": 28.1921,
+    "mae_arm": 28.3525
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.592,
+     "z": 0.9568,
+     "n": 1369,
+     "mae_today": 29.0336,
+     "mae_arm": 28.8618
+    },
+    "2022": {
+     "pct": -0.585,
+     "z": -0.95557,
+     "n": 1381,
+     "mae_today": 29.1434,
+     "mae_arm": 29.314
+    },
+    "2023": {
+     "pct": -1.994,
+     "z": -4.11028,
+     "n": 1397,
+     "mae_today": 26.5668,
+     "mae_arm": 27.0967
+    },
+    "2024": {
+     "pct": -0.609,
+     "z": -1.24135,
+     "n": 1377,
+     "mae_today": 32.7002,
+     "mae_arm": 32.8992
+    },
+    "2025": {
+     "pct": -0.73,
+     "z": -1.43438,
+     "n": 1379,
+     "mae_today": 30.2796,
+     "mae_arm": 30.5007
+    },
+    "2026": {
+     "pct": -0.066,
+     "z": -0.39007,
+     "n": 922,
+     "mae_today": 21.4287,
+     "mae_arm": 21.4428
+    }
+   }
+  },
+  "scored_over_delivered": {
+   "+1": {
+    "today": 1.0864,
+    "arm": 1.0645,
+    "n": 21603
+   },
+   "+2": {
+    "today": 1.0786,
+    "arm": 1.0636,
+    "n": 19919
+   },
+   "+3": {
+    "today": 1.0719,
+    "arm": 1.0632,
+    "n": 18210
+   },
+   "+4": {
+    "today": 1.0659,
+    "arm": 1.0637,
+    "n": 16740
+   },
+   "+5": {
+    "today": 1.0637,
+    "arm": 1.0626,
+    "n": 15293
+   },
+   "+6 on": {
+    "today": 1.0241,
+    "arm": 1.0744,
+    "n": 75674
+   },
+   "all": {
+    "today": 1.052,
+    "arm": 1.0682
+   }
+  },
+  "pick_right": {
+   "pair_set": "close under TODAY's served numbers (|difference| <= 3.0, numbers differ), same position, origin week and later week (so the same horizon); every arm on exactly these pairs",
+   "pairs": 4557609,
+   "close_pairs": 2126937,
+   "arms": {
+    "arm": {
+     "close_hit_today": 0.54647,
+     "close_hit_arm": 0.54647,
+     "close_diff_points": 0.0,
+     "close_diff_se_points": 0.0,
+     "close_diff_z": null,
+     "hit_today": 0.62383,
+     "hit_arm": 0.62383,
+     "all_diff_points": 0.0,
+     "seasons": {
+      "2021": {
+       "close_pairs": 405353,
+       "close_hit_today": 0.54595,
+       "close_hit_arm": 0.54595,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2022": {
+       "close_pairs": 374243,
+       "close_hit_today": 0.54026,
+       "close_hit_arm": 0.54026,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2023": {
+       "close_pairs": 390963,
+       "close_hit_today": 0.55219,
+       "close_hit_arm": 0.55219,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2024": {
+       "close_pairs": 377894,
+       "close_hit_today": 0.55022,
+       "close_hit_arm": 0.55022,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2025": {
+       "close_pairs": 392340,
+       "close_hit_today": 0.5431,
+       "close_hit_arm": 0.5431,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2026": {
+       "close_pairs": 186144,
+       "close_hit_today": 0.54753,
+       "close_hit_arm": 0.54753,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      }
+     }
+    }
+   }
+  },
+  "verdict": {
+   "adopt": false,
+   "path": null,
+   "verdict": "not adopted",
+   "reasons": [],
+   "two_se": [
+    "pooled gain under 0.5% of the error (0.22%)"
+   ],
+   "small_win": [],
+   "season_block": [],
+   "guard": null,
+   "season_guard": "none",
+   "wins_or_ties": 6,
+   "seasons_needed": 4,
+   "expected_realised": 0.00033,
+   "realised_factor": 0.15,
+   "rule": "season-guard-r3-2026-12-25",
+   "registry": "not the pre-registered primary variant (diagnostic variant)",
+   "watch": false,
+   "season_check_weekly": [],
+   "season_check_ros_sum": [
+    {
+     "season": 2023,
+     "z": -4.03592,
+     "gain": -0.27189
+    },
+    {
+     "season": 2024,
+     "z": -2.28776,
+     "gain": -0.16985
+    },
+    {
+     "season": 2025,
+     "z": -2.12544,
+     "gain": -0.15757
+    }
+   ],
+   "rule_alone": {
+    "adopt": true,
+    "path": "small win",
+    "verdict": "adopt",
+    "reasons": [],
+    "season_block": [],
+    "expected_realised": 0.00033
+   }
+  },
+  "tables": {
+   "before": {
+    "1": 0.919,
+    "2": 0.896,
+    "3": 0.875,
+    "4": 0.854,
+    "5": 0.847
+   },
+   "after": {
+    "1": 0.94,
+    "2": 0.91,
+    "3": 0.883,
+    "4": 0.856,
+    "5": 0.848,
+    "6": 0.829,
+    "7": 0.822,
+    "8": 0.803,
+    "9": 0.801,
+    "10": 0.791,
+    "11": 0.79,
+    "12": 0.79,
+    "13": 0.778,
+    "14": 0.766,
+    "15": 0.715
+   }
+  }
+ },
+ "served_nested_picks": {
+  "weekly": {
+   "pooled": {
+    "pct": 0.71,
+    "z": 6.68,
+    "gain": 0.0432,
+    "se": 0.0065,
+    "n": 167439,
+    "mae_today": 6.0644,
+    "mae_arm": 6.0212
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 31916,
+     "mae_today": 6.2396,
+     "mae_arm": 6.2396
+    },
+    "2022": {
+     "pct": 0.805,
+     "z": 2.72337,
+     "n": 29956,
+     "mae_today": 5.9816,
+     "mae_arm": 5.9334
+    },
+    "2023": {
+     "pct": 0.774,
+     "z": 2.54299,
+     "n": 30271,
+     "mae_today": 5.9315,
+     "mae_arm": 5.8856
+    },
+    "2024": {
+     "pct": 0.381,
+     "z": 1.3816,
+     "n": 30147,
+     "mae_today": 6.1621,
+     "mae_arm": 6.1387
+    },
+    "2025": {
+     "pct": 1.483,
+     "z": 5.40555,
+     "n": 31025,
+     "mae_today": 6.0924,
+     "mae_arm": 6.002
+    },
+    "2026": {
+     "pct": 0.854,
+     "z": 2.96249,
+     "n": 14124,
+     "mae_today": 5.9791,
+     "mae_arm": 5.9281
+    }
+   }
+  },
+  "starters": {
+   "pooled": {
+    "pct": 0.44,
+    "z": 2.29,
+    "gain": 0.0317,
+    "se": 0.0139,
+    "n": 56156,
+    "mae_today": 7.2919,
+    "mae_arm": 7.2602
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 10224,
+     "mae_today": 7.623,
+     "mae_arm": 7.623
+    },
+    "2022": {
+     "pct": 0.472,
+     "z": 0.88321,
+     "n": 10201,
+     "mae_today": 7.0448,
+     "mae_arm": 7.0115
+    },
+    "2023": {
+     "pct": 0.286,
+     "z": 0.53126,
+     "n": 10482,
+     "mae_today": 7.1303,
+     "mae_arm": 7.1098
+    },
+    "2024": {
+     "pct": -0.055,
+     "z": -0.11025,
+     "n": 10276,
+     "mae_today": 7.3128,
+     "mae_arm": 7.3168
+    },
+    "2025": {
+     "pct": 1.764,
+     "z": 3.89516,
+     "n": 10361,
+     "mae_today": 7.3526,
+     "mae_arm": 7.2229
+    },
+    "2026": {
+     "pct": 0.152,
+     "z": 0.27667,
+     "n": 4612,
+     "mae_today": 7.2883,
+     "mae_arm": 7.2772
+    }
+   }
+  },
+  "ros_sum": {
+   "pooled": {
+    "pct": -2.02,
+    "z": -3.85,
+    "gain": -0.4978,
+    "se": 0.1294,
+    "n": 23347,
+    "mae_today": 24.584,
+    "mae_arm": 25.0818
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 4237,
+     "mae_today": 26.768,
+     "mae_arm": 26.768
+    },
+    "2022": {
+     "pct": -2.579,
+     "z": -1.50981,
+     "n": 4051,
+     "mae_today": 25.5757,
+     "mae_arm": 26.2354
+    },
+    "2023": {
+     "pct": -4.721,
+     "z": -3.34749,
+     "n": 4037,
+     "mae_today": 23.9091,
+     "mae_arm": 25.0378
+    },
+    "2024": {
+     "pct": -3.201,
+     "z": -2.30571,
+     "n": 4049,
+     "mae_today": 27.2557,
+     "mae_arm": 28.1281
+    },
+    "2025": {
+     "pct": -1.013,
+     "z": -0.79383,
+     "n": 4178,
+     "mae_today": 25.7933,
+     "mae_arm": 26.0545
+    },
+    "2026": {
+     "pct": -0.356,
+     "z": -0.30009,
+     "n": 2795,
+     "mae_today": 18.2021,
+     "mae_arm": 18.267
+    }
+   }
+  },
+  "ros_sum_starters": {
+   "pooled": {
+    "pct": -3.09,
+    "z": -3.27,
+    "gain": -0.8671,
+    "se": 0.2649,
+    "n": 7825,
+    "mae_today": 28.103,
+    "mae_arm": 28.9701
+   },
+   "seasons": {
+    "2021": {
+     "pct": 0.0,
+     "z": 0.0,
+     "n": 1369,
+     "mae_today": 30.4841,
+     "mae_arm": 30.4841
+    },
+    "2022": {
+     "pct": -4.577,
+     "z": -1.51393,
+     "n": 1381,
+     "mae_today": 28.8805,
+     "mae_arm": 30.2023
+    },
+    "2023": {
+     "pct": -7.698,
+     "z": -3.04482,
+     "n": 1397,
+     "mae_today": 25.9158,
+     "mae_arm": 27.9108
+    },
+    "2024": {
+     "pct": -3.838,
+     "z": -1.49254,
+     "n": 1377,
+     "mae_today": 32.0039,
+     "mae_arm": 33.2323
+    },
+    "2025": {
+     "pct": -0.928,
+     "z": -0.44788,
+     "n": 1379,
+     "mae_today": 30.2404,
+     "mae_arm": 30.5209
+    },
+    "2026": {
+     "pct": -1.787,
+     "z": -0.73275,
+     "n": 922,
+     "mae_today": 21.0932,
+     "mae_arm": 21.4702
+    }
+   }
+  },
+  "scored_over_delivered": {
+   "+1": {
+    "today": 1.0208,
+    "arm": 1.0729,
+    "n": 21603
+   },
+   "+2": {
+    "today": 1.0161,
+    "arm": 1.0737,
+    "n": 19919
+   },
+   "+3": {
+    "today": 1.0137,
+    "arm": 1.0745,
+    "n": 18210
+   },
+   "+4": {
+    "today": 1.0089,
+    "arm": 1.0742,
+    "n": 16740
+   },
+   "+5": {
+    "today": 1.0049,
+    "arm": 1.072,
+    "n": 15293
+   },
+   "+6 on": {
+    "today": 0.968,
+    "arm": 1.0666,
+    "n": 75674
+   },
+   "all": {
+    "today": 0.9934,
+    "arm": 1.0705
+   }
+  },
+  "pick_right": {
+   "pair_set": "close under TODAY's served numbers (|difference| <= 3.0, numbers differ), same position, origin week and later week (so the same horizon); every arm on exactly these pairs",
+   "pairs": 4557609,
+   "close_pairs": 2126937,
+   "arms": {
+    "arm": {
+     "close_hit_today": 0.54647,
+     "close_hit_arm": 0.54647,
+     "close_diff_points": 0.0,
+     "close_diff_se_points": 0.0,
+     "close_diff_z": null,
+     "hit_today": 0.62383,
+     "hit_arm": 0.62383,
+     "all_diff_points": 0.0,
+     "seasons": {
+      "2021": {
+       "close_pairs": 405353,
+       "close_hit_today": 0.54595,
+       "close_hit_arm": 0.54595,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2022": {
+       "close_pairs": 374243,
+       "close_hit_today": 0.54026,
+       "close_hit_arm": 0.54026,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2023": {
+       "close_pairs": 390963,
+       "close_hit_today": 0.55219,
+       "close_hit_arm": 0.55219,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2024": {
+       "close_pairs": 377894,
+       "close_hit_today": 0.55022,
+       "close_hit_arm": 0.55022,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2025": {
+       "close_pairs": 392340,
+       "close_hit_today": 0.5431,
+       "close_hit_arm": 0.5431,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      },
+      "2026": {
+       "close_pairs": 186144,
+       "close_hit_today": 0.54753,
+       "close_hit_arm": 0.54753,
+       "close_diff_points": 0.0,
+       "all_diff_points": 0.0
+      }
+     }
+    }
+   }
+  },
+  "verdict": {
+   "adopt": false,
+   "path": null,
+   "verdict": "not adopted",
+   "reasons": [],
+   "two_se": [],
+   "small_win": [],
+   "season_block": [],
+   "guard": null,
+   "season_guard": "none",
+   "wins_or_ties": 6,
+   "seasons_needed": 4,
+   "expected_realised": 0.00106,
+   "realised_factor": 0.15,
+   "rule": "season-guard-r3-2026-12-25",
+   "registry": "not the pre-registered primary variant (diagnostic variant)",
+   "watch": false,
+   "season_check_weekly": [],
+   "season_check_ros_sum": [
+    {
+     "season": 2023,
+     "z": -3.34749,
+     "gain": -1.12866
+    },
+    {
+     "season": 2024,
+     "z": -2.30571,
+     "gain": -0.87233
+    }
+   ],
+   "rule_alone": {
+    "adopt": true,
+    "path": "2-SE",
+    "verdict": "adopt",
+    "reasons": [],
+    "season_block": [],
+    "expected_realised": 0.0049
+   }
+  },
+  "settings_by_season": {
+   "2021": {
+    "MIN_LEVEL": 3.0,
+    "MIN_P_PLAY": 0.5,
+    "FLATTEN": 5
+   },
+   "2022": {
+    "MIN_LEVEL": 12.0,
+    "MIN_P_PLAY": 0.0,
+    "FLATTEN": 12
+   },
+   "2023": {
+    "MIN_LEVEL": 12.0,
+    "MIN_P_PLAY": 0.0,
+    "FLATTEN": 15
+   },
+   "2024": {
+    "MIN_LEVEL": 12.0,
+    "MIN_P_PLAY": 0.0,
+    "FLATTEN": 15
+   },
+   "2025": {
+    "MIN_LEVEL": 12.0,
+    "MIN_P_PLAY": 0.0,
+    "FLATTEN": 15
+   },
+   "2026": {
+    "MIN_LEVEL": 12.0,
+    "MIN_P_PLAY": 0.0,
+    "FLATTEN": 15
+   }
+  }
+ },
+ "cell_joint_nested_reproduce": {
+  "leaves": 5649,
+  "differing_leaves": 0,
+  "first_differing": [],
+  "weekly": {
+   "pct": 0.63,
+   "z": 5.97,
+   "gain": 0.0383,
+   "se": 0.0064,
+   "n": 167439,
+   "mae_today": 6.068,
+   "mae_arm": 6.0297
+  },
+  "ros_sum": {
+   "pct": -2.69,
+   "z": -5.64,
+   "gain": -0.658,
+   "se": 0.1168,
+   "n": 23347,
+   "mae_today": 24.4846,
+   "mae_arm": 25.1425
+  },
+  "verdict": "adopt with guard",
+  "path": "2-SE",
+  "seeds": 0,
+  "how": "git archive f3fe86c7 (scripts, reports/derived_later_t1.json, registry); PYTHONDONTWRITEBYTECODE=1 python3 -I scripts/research_derived_later.py delivery --cache job7t1 (no --record)"
+ },
+ "board_before_after": {
+  "how": "scripts/dev/boards.py build --teams 11 from one snapshot of .cache (taken 29 Dec 2026 19:30 UTC, research/keyrole and fullcheck4 left out for disk space; neither is read by a build), clock frozen at 2026-12-29T16:00:00Z (the nflverse files' 3-hour freshness; 19:30 would refetch), BEFORE a detached worktree of origin/main d1ce9ef8, AFTER this branch; boards.py diff, then every leaf of board.json and ledger_board.json compared",
+  "week": 17,
+  "diff": "11 of 12 boards identical (only the owner's board was rebuilt; the other 11 are the snapshot's saved boards on both sides). Owner's board: 11 leaves differ: waivers.good_stashes[0..4].miss and .score (10, the switch) and build_due_utc (1, origin/main's PR 168 build-status line, not on this branch: not the switch). ledger_board.json: the same 11. ledger_wide, signals, teams: identical.",
+  "rest_of_season": "none move: Week 17 is the league's last week, so no later week is left to scale (this week is never scaled); players[].ros, the delivered weekly numbers, value and playoff_avg are identical",
+  "drop_costs": "none move (same reason)",
+  "bids": "none move (same reason): amounts and labels identical",
+  "this_week": "no this-week number moved (players[] identical)",
+  "texts": "no text changed (good-stash reasons identical)",
+  "good_stashes": [
+   {
+    "name": "Connor Heyward",
+    "pos": "RB",
+    "team": "LV",
+    "behind": "Jeanty",
+    "miss_before": 0.081,
+    "miss_after": 0.06,
+    "score_before": 1.896,
+    "score_after": 1.405,
+    "change": -0.491,
+    "reason_same": true
+   },
+   {
+    "name": "Sione Vaki",
+    "pos": "RB",
+    "team": "DET",
+    "behind": "Gibbs",
+    "miss_before": 0.081,
+    "miss_after": 0.06,
+    "score_before": 1.764,
+    "score_after": 1.307,
+    "change": -0.457,
+    "reason_same": true
+   },
+   {
+    "name": "Justice Hill",
+    "pos": "RB",
+    "team": "BAL",
+    "behind": "Henry",
+    "miss_before": 0.081,
+    "miss_after": 0.06,
+    "score_before": 1.264,
+    "score_after": 0.937,
+    "change": -0.327,
+    "reason_same": true
+   },
+   {
+    "name": "Joe Mixon",
+    "pos": "RB",
+    "team": "SEA",
+    "behind": "Wilson",
+    "miss_before": 0.081,
+    "miss_after": 0.06,
+    "score_before": 1.225,
+    "score_after": 0.907,
+    "change": -0.318,
+    "reason_same": true
+   },
+   {
+    "name": "Nicholas Singleton",
+    "pos": "RB",
+    "team": "TEN",
+    "behind": "Pollard",
+    "miss_before": 0.081,
+    "miss_after": 0.06,
+    "score_before": 1.169,
+    "score_after": 0.866,
+    "change": -0.303,
+    "reason_same": true
+   }
+  ],
+  "good_stash_note": "waivers.good_stashes' miss rate is 1 - delivery(p, 1): 1 - 0.919 = 0.081 before, 1 - 0.940 = 0.060 after; each score falls by the same 26% (0.06/0.081), the order is unchanged"
+ },
+ "guard_cross_check": {
+  "entry_now": "data/season_guard.json later_delivery remembers 2022 at z -2.24: the CELL arm's weekly measure (joint_nested_delivered), not the served number",
+  "served_weekly_clearly_worse": [],
+  "served_weekly_2022": {
+   "pct": 0.82,
+   "z": 2.71
+  },
+  "served_ros_sum_clearly_worse": [
+   {
+    "season": 2023,
+    "z": -3.35,
+    "pct": -4.721
+   },
+   {
+    "season": 2024,
+    "z": -2.31,
+    "pct": -3.201
+   }
+  ],
+  "differs": true,
+  "proposed_entry": {
+   "id": "later_delivery",
+   "remembers": null,
+   "remembers_note": "served arm (served_switch_on_walkforward), weekly MAE: no season below z -2 (2022 +0.82%, z 2.71)",
+   "also_watch": {
+    "measure": "rest-of-season sum MAE (team-season clusters)",
+    "clearly_worse": [
+     {
+      "season": 2023,
+      "z": -3.35
+     },
+     {
+      "season": 2024,
+      "z": -2.31
+     }
+    ],
+    "why": "the sums read the factor (value, drop cost, bids, trades); on the sum two seasons are clearly worse, which under the season rule would block if the sum decided"
+   },
+   "rule": {
+    "kind": "monitor",
+    "min_weeks": 6,
+    "z": "protocol.SEASON_BLOCK_Z",
+    "rows": "all",
+    "measures": [
+     "weekly",
+     "ros_sum"
+    ]
+   }
+  },
+  "not_edited": "data/season_guard.json is unchanged (the brief: propose, do not edit)"
+ }
+}

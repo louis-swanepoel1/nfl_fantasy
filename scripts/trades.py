@@ -1113,6 +1113,18 @@ def weak_positions(L: League, me: int) -> list[str]:
     return sorted(gap, key=lambda p: gap[p])
 
 
+def watch_targets(roster_id, root: Path | None = None) -> list:
+    """config.json "trade_targets" (names or Sleeper ids, optional): the owner's watch list, on the board of
+    config.json's roster_id only (board parity point 2; owner, 29 Dec 2026: "All four as recommended
+    (Recommended)"); every other board gets DEFAULT_TARGETS."""
+    try:
+        cfg = json.loads(((root or ROOT) / "config.json").read_text())
+    except (OSError, ValueError):
+        cfg = {}
+    mine = roster_id is not None and str(roster_id) == str(cfg.get("roster_id"))
+    return (cfg.get("trade_targets") if mine else None) or list(DEFAULT_TARGETS)
+
+
 def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | None = None,
                  trade_inputs: dict | None = None, targets: list[str] | None = None,
                  write_history: bool = True, universe: dict | None = None,
@@ -1121,11 +1133,7 @@ def trades_block(inp, ctx, players: list[dict], km=None, dm=None, board: dict | 
     reports/trades.md). universe: a ready collect() result (tests, dev)."""
     u = universe or collect(inp, ctx, players, km, dm, board, trade_inputs)
     if targets is None:
-        try:   # config.json "trade_targets": names or Sleeper ids (optional)
-            targets = json.loads((ROOT / "config.json").read_text()).get("trade_targets")
-        except (OSError, ValueError):
-            targets = None
-        targets = targets or list(DEFAULT_TARGETS)
+        targets = watch_targets(getattr(inp, "roster_id", None))
     block = build(u, targets=targets, write_history=write_history,
                   context_fn=(lambda pid, L: team_context(ctx, inp, pid, L)) if ctx is not None else None,
                   report=load_report())

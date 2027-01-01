@@ -42,6 +42,10 @@ from test_returns import TEAM, USAGE, FakeCtx, _inj, _season  # noqa: E402
 from test_sub_slot_value import LATE, OFF, ON, SLOTS, SUN, THU, owner_today, pl  # noqa: E402
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def _ret(live=CONC, injuries=(), now=EARLY, params=None, week=6):
     if week == 6:
         return R.Returns(_ctx(injuries, now), params or _params(), live)
@@ -483,6 +487,7 @@ class TestFallbackWiring(unittest.TestCase):
         self.assertEqual(waivers.unhooked_week(self.RAW, None, 12), 10.0)          # not ruled out: in full
 
 
+@needs_assets("data/returns_params.json")
 class TestOnTheBoard(unittest.TestCase):
     """The fixture league (Week 12), with our model's values as the hook leaves them: the hurt WR
     ("1", returns.py's own state) and the kicker ("10", waivers' fallback by status, the path a QB
@@ -964,6 +969,7 @@ import tempfile  # noqa: E402
 import status as AV  # noqa: E402
 
 
+@needs_assets("data/returns_params.json")
 class TestQBServedInTheRealTable(unittest.TestCase):
     """QB hurt chance back on (adopt and guard, 25 Dec 2026; owner: "On, with a case-count guard"):
     data/returns_params.json as returns_fit.py hurt-served wrote it, not the synthetic table above."""
@@ -1027,6 +1033,7 @@ class TestQBHurtGuard(unittest.TestCase):
         self.assertEqual(warn, [])
         return SG, next(e for e in doc["changes"] if e["id"] == "qb_hurt_this_week")
 
+    @needs_assets("data/returns_params.json")
     def test_watched_while_served_applied_once_the_table_unserves_qb(self):
         SG, e = self.entry()
         self.assertFalse(SG.applied(e))                              # QB served: the switch-off has not landed
@@ -1039,6 +1046,7 @@ class TestQBHurtGuard(unittest.TestCase):
         with mock.patch.object(SG, "RETURNS_PARAMS", p):
             self.assertTrue(SG.applied(e))
 
+    @needs_assets("data/returns_params.json")
     def test_a_fired_guard_leaves_returns_params_byte_identical(self):
         SG, e = self.entry()
         before = SG.RETURNS_PARAMS.read_bytes()

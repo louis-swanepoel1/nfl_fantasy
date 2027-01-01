@@ -22,7 +22,9 @@ Sleeper's weekly stat lines, scripts/actuals.py):
     the ledger's "league"), by roster group (owner, other teams, free agents), and every game's frozen win
     and median-game chance against the result (reports/ledger_wide.md). The owner tables keep their meaning.
 
-    python scripts/grade_ledger.py --git-ref origin/ledger          # reads the branch, writes reports/
+    git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger   # the private repo
+    python scripts/grade_ledger.py                  # reads ledger.ledger_ref() (env LEDGER_REF, else ledger/ledger)
+    python scripts/grade_ledger.py --git-ref ledger/ledger          # the same ref, named
     python scripts/grade_ledger.py --ledger ../ledger               # a checked-out ledger
 
 Standard library only. Games not yet final are listed as pending and left out.
@@ -181,7 +183,10 @@ def entry_row(season: int, week: int, pid: str, e: dict, stats: dict, scoring: d
                    "cluster": ST.game_cluster(season, week, e.get("team"), e.get("opp")),
                    # the season guard's ledger kinds (season_guard.ledger_pairs): the chance's basis, the matrix
                    # design's number (own_switch_pos) and the mix's factor line (mate_mix_pos; None: no table kept)
-                   "p_basis": e.get("p_basis"), "bench_pts": e.get("bench_pts"), "mate_doubt": _mate_doubt(e)}
+                   "p_basis": e.get("p_basis"), "bench_pts": e.get("bench_pts"), "mate_doubt": _mate_doubt(e),
+                   # the rest-of-season guard (season_guard.ledger_ros_pairs, later_delivery): his frozen later weeks
+                   "ros_weekly": e.get("ros_weekly"), "ros_if_plays": e.get("ros_if_plays"),
+                   "ros_delivery": e.get("ros_delivery")}
 
 
 def _mate_doubt(e: dict):
@@ -724,14 +729,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--ledger", default=None, help="a checked-out ledger directory")
-    ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (e.g. origin/ledger)")
+    ap.add_argument("--git-ref", default=None, help="read the ledger from this git ref (default: ledger.ledger_ref(), "
+                                                    "the private repo's branch fetched as ledger/ledger)")
     ap.add_argument("--out", default=str(ROOT / "reports" / "scorecard_{season}"))
     ap.add_argument("--guard", default=None,
                     help="the season guard's state file (default: $SEASON_GUARD_STATE, else .cache/season_guard.json "
                          "if present, else data/season_guard.json), merged with data/season_guard.json's entries")
     a = ap.parse_args()
     if not a.ledger and not a.git_ref:
-        a.git_ref = "origin/ledger"
+        import ledger as LG
+        a.git_ref = LG.ledger_ref()
+        if subprocess.run(["git", "rev-parse", "--verify", "-q", a.git_ref], capture_output=True, cwd=ROOT).returncode:
+            raise SystemExit(LG.missing_ref_message(a.git_ref))
     from actuals import _proj_files, week_projections, week_stats
     from sources import Fetcher
     now = datetime.now(timezone.utc)
@@ -744,8 +753,10 @@ def main() -> None:
     all_rows, all_pending, decisions, jumps = [], [], {}, []
     wide_all, wide_pend, game_rows = [], [], []
     po_start = (league.get("settings") or {}).get("playoff_week_start") or 99
+    stats_by_week = {}
     for w, rec in sorted(weeks.items()):
         st = week_stats(f, a.season, w, final=False)
+        stats_by_week[w] = st
         proj = week_projections(f, a.season, w)
         rows, pending = player_rows(a.season, w, rec, st, scoring, now, proj)
         all_rows += rows
@@ -812,7 +823,9 @@ def main() -> None:
     # evaluated here from the graded rows, the owner's board and the wide rows (no second model, 0 training minutes).
     try:
         import season_guard as SG
-        _, sg_notes = SG.write_ledger_state(a.season, ledger_guard_rows(all_rows, wide_all))
+        _, sg_notes = SG.write_ledger_state(a.season, ledger_guard_rows(all_rows, wide_all),
+                                            actual_of=actual_lookup(stats_by_week, scoring),
+                                            graded_weeks=graded_weeks(all_rows + wide_all, all_pending + wide_pend))
     except Exception as ex:  # noqa: BLE001  (never a failed grade)
         sg_notes = [f"season guard (ledger): failed softly ({type(ex).__name__})"]
     for n in sg_notes:
@@ -829,6 +842,25 @@ def ledger_guard_rows(rows: list[dict], wide: list[dict]) -> list[dict]:
     hold him (the same entry), else the wide row."""
     seen = {(r["week"], r["id"]) for r in rows}
     return list(rows) + [r for r in wide if (r["week"], r["id"]) not in seen]
+
+
+def actual_lookup(stats_by_week: dict, scoring: dict):
+    """Pure: (player id, week, pos) -> Sleeper's scored points under league scoring for that week (0.0 when he
+    did not play, as entry_row), or None when the week's stat lines were not read (no week, an empty file): the
+    rest-of-season guard counts those as missing (season_guard.ledger_ros_pairs), never filled in."""
+    def actual_of(pid, week, pos=None):
+        st = stats_by_week.get(int(week))
+        if not st:
+            return None
+        line = st.get(str(pid))
+        return _score(line, scoring) if (line and _played(line, pos or "")) else 0.0
+    return actual_of
+
+
+def graded_weeks(rows: list[dict], pending: list[dict]) -> set:
+    """Pure: the weeks graded so far: a graded row and no row still waiting for its game ("game not final")."""
+    waiting = {r["week"] for r in pending if r.get("why") == "game not final"}
+    return {r["week"] for r in rows} - waiting
 
 
 def season_guard_block(path: str | None, season: int) -> dict:

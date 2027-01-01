@@ -168,6 +168,7 @@ SNAP_PENDING_MIN = GUARD_MIN_ROWS
 # Plain words for the page (no file, member or column names; the build log keeps the detail).
 REASON = {
     "file_missing": "the new model's weekly file is missing or unreadable",
+    "assets_missing": "the new model's weekly file wasn't fetched from the private assets",
     "file_mismatch": "the new model's weekly file doesn't match this week or this code",
     "file_old": "the new model's weekly file is out of date",
     "no_rows": "the player data it needs couldn't be loaded",
@@ -802,11 +803,22 @@ def load_models(positions, season, wk, rep=None) -> tuple[dict, dict]:
             models[p] = m
         except Exception as e:  # noqa: BLE001
             msg = f"{type(e).__name__}: {e}"
-            code = ("file_old" if "weekly fits behind" in msg else
+            code = ("assets_missing" if not export_present(p) else "file_old" if "weekly fits behind" in msg else
                     "file_mismatch" if isinstance(e, BM.ExportMismatch) else "file_missing")
             why[p] = code
             rep.note(f"{p} not loaded ({code}): {msg}")
     return models, why
+
+
+def export_present(p) -> bool:
+    """Is position p's export folder (blend_model.model_path, a private asset: scripts/assets.py) there and non-empty?
+    Absent, the position falls back to own_model with the 'assets_missing' line."""
+    import blend_model as BM
+    d = BM.model_path(p)
+    try:
+        return d.is_dir() and any(d.iterdir())
+    except OSError:
+        return False
 
 
 def missing_cols(model, cols) -> list:
@@ -1385,6 +1397,8 @@ def _read_copy(path, season, wk, now):
     if (kept.get("season"), kept.get("week")) != (season, wk):
         return None, "no_copy"
     stale = [p for p in kept.get("pos", []) if kept.get("exports", {}).get(p) != export_sha(p)]
+    if any(not export_present(p) for p in stale):     # the private assets weren't fetched (scripts/assets.py)
+        return None, "assets_missing"
     if stale:
         return None, "copy_changed"
     kept["_stale"] = now is not None and now - saved > CACHE_STALE

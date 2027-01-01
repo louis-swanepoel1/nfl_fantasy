@@ -33,4 +33,7 @@ if __name__ == "__main__":
            "fitted": {"season": s, "through_week": w, "listed_rows": int(L.sum()), "from_season": min(r["s"] for r in T)},
            "note": "scripts/dev/playshurt/params.py; reports/plays_hurt.md"}
     (ROOT / "data" / "plays_hurt.json").write_text(json.dumps(out, indent=1) + "\n")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import assets
+    assets.note_written(ROOT / "data" / "plays_hurt.json")
     print(out)

@@ -57,6 +57,10 @@ from pathlib import Path
 import own_model as OM
 
 LEDGER_WIDE = "ledger_wide.json"
+# The second build's doc (build_board.others_only, owner 30 Dec 2026: "Record them in the second build (Recommended)"):
+# what the other 11 boards add (Collector(..., owner_board=False)), folded in by `ledger.py update-others`.
+LEDGER_WIDE_OTHERS = "ledger_wide_others.json"
+OTHERS_SOURCE = "others"
 FA = "fa"
 RANGE_KEYS = ("p10", "p25", "p50", "p75", "p90")
 # The free agents a board shows: waivers lists that carry a player id
@@ -523,7 +527,10 @@ class Collector:
     agents each other team's board shows. Every method fails softly: the board never depends on it."""
 
     def __init__(self, ctx, inp, board: dict, now: datetime | None = None, prior_ids=(), store=None,
-                 prior_claims=()):
+                 prior_claims=(), owner_board: bool = True):
+        """owner_board=False (the second build, build_board.others_only): `board` is only a stub naming the owner's
+        roster; nothing of the owner's is collected (no owner board, no rostered or earlier rows, no claims), so the
+        doc holds exactly what the other boards add through add_board. The owner's step's doc holds the rest."""
         import model
         import sim
         from sources import iso, nflverse_team
@@ -576,6 +583,8 @@ class Collector:
         except Exception:  # noqa: BLE001
             self._trending = {}
         self.claims, self.results = [], {}
+        if not owner_board:
+            return
         try:      # the owner's plan's claims and, from Sleeper's transactions, how each run on them went
             self.claims = plan_claims(board)
             tx = (inp.waiver or {}).get("transactions") or []
@@ -600,6 +609,8 @@ class Collector:
         """The free agents one team's board shows (any team's), with their rows, and that team's start/sit call
         and slot for each of its players (graded league-wide: season review item 8)."""
         rid = (board.get("team") or {}).get("roster_id")
+        if not self.switch:        # the second build's collector has no owner board: the first board's (shared Ctx)
+            self.switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
         self.boards_n += 1
         for pid in plan_adds(board):
             self.plan_n[pid] = self.plan_n.get(pid, 0) + 1

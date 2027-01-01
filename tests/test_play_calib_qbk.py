@@ -26,6 +26,10 @@ BOTH = {"version": 1, "coef": {"K": K, "QB": QB}, "fitted": FIT}
 PAIR = ("PLAY_CALIB", "PLAY_CALIB_CUTS", "PLAYS_HURT")
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def on(*names):
     return mock.patch.object(R6, "ON", frozenset(names))
 
@@ -64,6 +68,7 @@ class Default(unittest.TestCase):
         self.assertEqual(src.count("PC.apply_qbk("), 1)
         self.assertIn("if live and PC.qbk_on():\n", src)
 
+    @needs_assets("data/play_calib_qbk.json")
     def test_the_shipped_file_serves_kickers_only(self):
         d = PC.load_qbk(PC.QBK_PARAMS_PATH)
         self.assertIsNotNone(d)

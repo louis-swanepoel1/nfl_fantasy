@@ -21,6 +21,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import fixtures  # noqa: E402
 from model import build_board  # noqa: E402
 import model  # noqa: E402
+from smoke_split import on_purpose  # noqa: E402  (deliberate-break tests: off the deploy path)
 
 
 def _browser_ready() -> bool:
@@ -315,6 +316,26 @@ SS_PAIRS = [
 SS_EXPECT = {"startSit": {"pairs": SS_PAIRS}}
 
 
+class PageWords(unittest.TestCase):
+    """Words the page can draw, read from index.html with its comments taken out (no browser needed)."""
+
+    @staticmethod
+    def drawable() -> str:
+        import re
+        src = (ROOT / "index.html").read_text()
+        src = re.sub(r"<!--.*?-->", " ", src, flags=re.S)
+        src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
+        return re.sub(r"(^|[\s;,(){}])//[^\n]*", r"\1", src, flags=re.M)
+
+    def test_no_page_text_says_the_owners(self):
+        """Board parity test 15 (owner, 29 Dec 2026: "Other teams' boars should look the same as mine"): no string the
+        page can draw says "the owner's", "once a day" or "few hours older" (rows 4 and 5: reasonText, openTeams)."""
+        text = self.drawable().lower().replace("\u2019", "'")
+        for w in ("the owner's", "once a day", "few hours older"):
+            hits = [ln.strip()[:120] for ln in text.splitlines() if w in ln]
+            self.assertEqual(hits, [], w)
+
+
 class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -554,6 +575,7 @@ class Page(unittest.TestCase):
         the opened row shows the board's note, with or without a listing, never the raw practice text beside it."""
         self.render(self.practice_board(), "practice notes")
 
+    @on_purpose
     def test_unlisted_practice_note_is_neutral(self):
         """Broken on purpose (review nit): an unlisted player's note in the in-doubt line must fail the smoke test."""
         old = '"doubt" : "prac"'
@@ -969,6 +991,7 @@ class Page(unittest.TestCase):
             x.pop("ret_note", None)
         self.render(b, "no return note", {"notext": {"#waivers": ["Return yards", "kick and punt returns"]}})
 
+    @on_purpose
     def test_the_return_note_is_load_bearing(self):
         """A page that stops drawing the chip, or draws it on every row, fails the smoke test."""
         b = self.ret_board()
@@ -1060,6 +1083,7 @@ class Page(unittest.TestCase):
             x.pop("stud_heir", None)
         self.render(b, "no stud heir", {"count": {"#adds .studheir": 0}, "notext": {"#waivers": ["Stud down"]}})
 
+    @on_purpose
     def test_the_stud_heir_rules_are_load_bearing(self):
         """Breaks: the line gone; on every row; on both his rows; over the cap; the All in button gone."""
         b = self.stud_board()
@@ -1104,6 +1128,7 @@ class Page(unittest.TestCase):
         b["waivers"]["targets"][0].pop("go_for_it")
         self.render(b, "no go for it", {"notext": {"#waivers": ["Go for it on", "if others chase"]}})
 
+    @on_purpose
     def test_the_go_for_it_rules_are_load_bearing(self):
         """A band that says a figure twice, or a Best adds box that repeats the band's bid, fails the smoke test."""
         b = self.go_for_it_board()
@@ -1476,6 +1501,7 @@ class Page(unittest.TestCase):
             '`<div class="ss-verdict" role="status" hidden></div>`}<p class="meta">Week ${esc(S.week)}: the higher number is lit green. It\'s his chance to play times his healthy points.</p>`;'))
         self.assertIn("the view explains itself", out.stderr + out.stdout)
 
+    @on_purpose
     def test_start_sit_deliberate_breaks(self):
         """Each rule fails the smoke test when broken: a preselected player, the lower number lit, equal numbers lit,
         a ruled-out player not losing, the slot line gone, the word "slot", a Doubtful player lit to start, a player with no
@@ -1501,6 +1527,7 @@ class Page(unittest.TestCase):
         self.ss_breaks("winner column not green", lambda h: h.replace('.ss-half.win .ss-head { background: var(--good); color: var(--on-good); }', ''))
         self.ss_breaks("green on colour only", lambda h: h.replace('<span class="ss-tag">Start</span>', '<span class="ss-tag"></span>'))
 
+    @on_purpose
     def test_future_weeks_name_breaks(self):
         """Owner, 14 Dec 2026 ("I want coming weeks name changed to future weeks"): the old name shown anywhere, or
         #/future-weeks not opening the view, fails the smoke test."""
@@ -1514,6 +1541,7 @@ class Page(unittest.TestCase):
         writes = self.ss_breaks("writes #/coming", lambda h: h.replace('const VIEW_HASH = { coming: "future-weeks" };', "const VIEW_HASH = {};", 1))
         self.assertIn("not #/future-weeks", writes.stderr)
 
+    @on_purpose
     def test_dec24_page_trims_breaks(self):
         """Owner, 24 Dec 2026 ("Remove future weeks from bottom of this week tab ... State it once only"): a Future weeks
         card back on This week, or the auto-sub's kickoff line back beside its words, fails the smoke test."""
@@ -1545,6 +1573,7 @@ class Page(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("states its deadline", out.stderr + out.stdout)
 
+    @on_purpose
     def test_start_sit_next_game_breaks(self):
         """Owner, 14 Dec 2026 ("These matchups have passed already ... This should never happen"): each break fails the
         smoke test: a game that ended after the build kept as the matchup (the page's clock ignored), a later week's
@@ -1724,6 +1753,7 @@ class Page(unittest.TestCase):
                 {"q": "spare DEF", "value": "Packers", "not": ["0.0/wk"], "where": [["waivers", '#waivers [data-drop="Packers"]']]}]
         self.render(b, "rest of season, one basis", {"same": same})
 
+    @on_purpose
     def test_rest_of_season_one_basis_break(self):
         """Deliberate break: Waivers' "Yours" line back on the K/DEF card's own delivered number fails the smoke test."""
         b, _ = self.ros_board()
@@ -1939,6 +1969,7 @@ class Page(unittest.TestCase):
         self.render(b, "wrap old shape", {"views": [["wrap", ["Player review"]]],
                                           "count": {"#wrap #wrap-misses": 0, "#wrap #review": 1}, "notext": {"#wrap": ["Game by game", "Still to play"]}})
 
+    @on_purpose
     def test_wrap_live_breaks(self):
         """Each rule broken on purpose fails the smoke test: a JS error on either shape, a sideways scroll, and a
         projection (or a beat) for a player who hasn't played."""
@@ -2016,6 +2047,7 @@ class Page(unittest.TestCase):
                      "#draft #draft-list details.row[data-pid=d0] .dnum": ["1.3"]},   # no expert list: the ADP is the number
             "notext": {"#draft": ["Experts", "Show likely keepers", "Your pick"]}})
 
+    @on_purpose
     def test_draft_board_rules_are_load_bearing(self):
         """Each rule broken on purpose fails the smoke test: an entry with no board.draft, a keeper not struck
         through, rows left in ADP order, an arrow beside the ADP, a second number in the opened row, the ADP on another view,
@@ -2215,6 +2247,7 @@ class Page(unittest.TestCase):
         "How this works without the rank's line": ((" Projections after next week don't use them.", ""), r"How this works doesn't say what the opponent rank is"),
     }
 
+    @on_purpose
     def test_a_broken_schedule_tag_fails_the_smoke_test(self):
         b = self.sched_board()
         for what, ((old, new), words) in self.SCHED_BREAKS.items():
@@ -2244,12 +2277,13 @@ class Page(unittest.TestCase):
         b["waivers"]["fa_check"] = []
         self.render(b, "free-agent check empty", {"notext": {"#about": ["Free agents Sleeper projects highest"]}})
 
+    @on_purpose
     def test_the_free_agent_check_outside_how_this_works_fails_the_smoke_test(self):
         b = self.fa_board()
         for what, page, words in (
                 ("on another view", lambda h: h.replace('<div id="coming" class="view" hidden></div>',
                  '<div id="coming" class="view" hidden><details id="fa-check"><summary>Free agents Sleeper projects highest at FLEX this week</summary></details></div>', 1)
-                 .replace('el.innerHTML = `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = `<section class="card about"><h2>How this works', 1),
+                 .replace('el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 'document.getElementById("coming").insertAdjacentHTML("beforeend", "<p>Free agents Sleeper projects highest at FLEX this week</p>"); el.innerHTML = buildStatus(b) + `<section class="card about"><h2>How this works', 1),
                  r"shows the free-agent check outside How this works"),
                 ("missing from How this works", lambda h: h.replace("+ model + bench + faCheck + notes", "+ model + bench + notes"),
                  r"the free-agent check has 0 of 3 rows"),
@@ -2347,6 +2381,7 @@ class Page(unittest.TestCase):
             self.render(b, f"life support at {odds:.0%}",
                         {"text": want} if shown else {"notext": want, "text": {f"{q} .rowbody": ["form −15.0 pts/game"]}})
 
+    @on_purpose
     def test_effect_chips_after_kickoff_fail_the_smoke_test(self):
         """Broken on purpose: chips on a played row must fail the smoke test's own check."""
         old = "const chips = (playedP(p) ? [] : (p.adjustments || []))"
@@ -2382,6 +2417,7 @@ class Page(unittest.TestCase):
                                                      r"closed row spells out his chance instead of the asterisk"),
     }
 
+    @on_purpose
     def test_a_row_that_repeats_itself_fails_the_smoke_test(self):
         b = self.concise_board()
         html = (ROOT / "index.html").read_text()
@@ -2423,6 +2459,7 @@ class Page(unittest.TestCase):
         b = self.shaded_board()
         self.render(b, "range shading", {"noLeague": True, "count": {"#week .lrange .span i": 4, "#week .range .span i": 4}})
 
+    @on_purpose
     def test_a_flat_or_misplaced_range_bar_fails_the_smoke_test(self):
         b = self.shaded_board()
         for what, ((old, new), words) in self.SHADE_BREAKS.items():
@@ -2432,7 +2469,7 @@ class Page(unittest.TestCase):
                 self.assertRegex(out.stderr + out.stdout, words)
 
     def test_a_board_without_schedule_fields_still_draws(self):
-        """Another team's board is rebuilt once a day at most, so one from before the schedule view can be
+        """A team whose last update failed keeps its last good board, so one from before the schedule view can be
         served with this page: no tags, the opponent as plain text, and nothing else missing."""
         b = self.sched_board()
 
@@ -2590,6 +2627,7 @@ class Page(unittest.TestCase):
             self.assertIn("an Auto-subs / Late swap item", out.stderr + out.stdout)
             self.assertIn(said, out.stderr + out.stdout)
 
+    @on_purpose
     def test_suggestion_words_are_capped_on_the_page(self):
         """No suggestion's line or why on the loaded board is over 140 characters: the build caps them
         (model.say_cap), and the smoke test fails on a board where one isn't."""
@@ -2903,6 +2941,7 @@ class Page(unittest.TestCase):
         "the mark on every total": (("&& isNum(P[l.player_id].exp_pts)) ? AST_SUM : \"\";", "&& isNum(P[l.player_id].exp_pts)) || true ? AST_SUM : \"\";"), None),
     }
 
+    @on_purpose
     def test_a_wrong_number_bar_or_total_for_a_player_in_doubt_fails_the_smoke_test(self):
         b, q, bn, ok = self.doubt_board()
         calm = self.doubt_board()[0]
@@ -3081,6 +3120,7 @@ class Page(unittest.TestCase):
                                                   r"doesn't say it compares expected points"),
     }
 
+    @on_purpose
     def test_a_mark_or_chip_on_the_wrong_basis_fails_the_smoke_test(self):
         b, bn, ref = self.mark_board()
         html = (ROOT / "index.html").read_text()
@@ -3172,6 +3212,7 @@ class Page(unittest.TestCase):
                                           r"/week: still has the .Week N lineup. teaser"),
     }
 
+    @on_purpose
     def test_dec4_changes_reverted_fail_the_smoke_test(self):
         b = self.dec4_board()[0]
         html = (ROOT / "index.html").read_text()
@@ -3306,6 +3347,7 @@ class Page(unittest.TestCase):
         and a this-week-only K/DEF stream about him is gone; a free agent still to play keeps "free now"."""
         self.render(self.waivers_kicked_board(), "waivers after kickoff", self.WAIVERS_KICKED)
 
+    @on_purpose
     def test_waivers_after_kickoff_rule_is_load_bearing(self):
         """Deliberately breaking the page's rule fails the smoke test: the kickoff check, or the deadline
         the waiver suggestions carry."""
@@ -3380,6 +3422,7 @@ class Page(unittest.TestCase):
                     {"text": {"#sugg-waivers": [claim["text"], "Claim Late at the next run", "Claim Spare at the next run"]},
                      "notext": {"#sugg-waivers": ["Add Late now", "Stream Gone", "Next waiver run", "Add Fresh now"]}})
 
+    @on_purpose
     def test_smoke_counts_suggestions_by_the_pages_rule(self):
         """Breaking the page's rule fails the smoke on the mid-slate board: a waiver item judged by its
         players' kickoffs (the drop) is dropped, and the smoke's expected list says it should show."""
@@ -3390,16 +3433,19 @@ class Page(unittest.TestCase):
         self.assertIn("Suggestions shows", out.stderr + out.stdout)
 
     def test_stale_board(self):
+        """A board 2 days old: the build status says so (How this works); no age notice or old warning on the page and
+        no age in the header (board parity: one status rule for every board)."""
         b = build_board(fixtures.inputs())
         b["generated_at"] = (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        self.render(b, "stale")
+        self.render(b, "stale", {"notext": {"#alerts": ["This board is", "update may have failed"], "#subtitle": ["ago"]}})
 
     # ---- Every league member's board (multi-user page): data/teams.json + data/boards/{id}.json ----
     OWNER, OTHER, STALE, MISSING = 1, 4, 7, 9
 
     def league_site(self) -> tuple[dict, dict]:
-        """The owner's board (with league odds, so records show), other teams' boards (one fresh,
-        the rest 3 days old) and teams.json with 12 teams, one of them without a board."""
+        """The owner's board (with league odds, so records show), other teams' boards (one built with the owner's,
+        the rest 3 days old, kept after a failed update) and teams.json with 12 teams, one of them without a board.
+        Every board's next build is due 3 h after it was built (board.build_due_utc)."""
         now = datetime.now(timezone.utc)
         stamp = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
         names = {i: f"Team Number {i}" for i in range(1, 13)}
@@ -3412,6 +3458,7 @@ class Page(unittest.TestCase):
         def board_for(rid: int, built: datetime, prefix: str) -> dict:
             b = build_board(fixtures.inputs())
             b["generated_at"] = stamp(built)
+            b["build_due_utc"] = stamp(built + timedelta(hours=3))
             b["team"] = {"name": names[rid], "roster_id": rid}
             for p in b["players"]:
                 p["name"] = prefix + p["name"]
@@ -3423,7 +3470,7 @@ class Page(unittest.TestCase):
 
         owner = board_for(self.OWNER, now, "")
         boards = {f"boards/{self.OWNER}.json": owner,
-                  f"boards/{self.OTHER}.json": board_for(self.OTHER, now - timedelta(hours=5), "Zed "),
+                  f"boards/{self.OTHER}.json": board_for(self.OTHER, now, "Zed "),
                   f"boards/{self.STALE}.json": board_for(self.STALE, now - timedelta(days=3), "Old ")}
         teams = []
         for i in names:
@@ -3436,6 +3483,7 @@ class Page(unittest.TestCase):
             teams.append(row)
         teams_json = {"league": "Test League", "season": owner["season"], "week": owner["week"], "owner_roster_id": self.OWNER,
                       "generated_at": stamp(now), "teams": teams}
+        self.names = list(names.values())
         return owner, {"teams.json": teams_json, **boards}
 
     def multi_expect(self, owner: dict, files: dict) -> dict:
@@ -3445,32 +3493,134 @@ class Page(unittest.TestCase):
                 "owner": {"id": self.OWNER, "name": owner["team"]["name"], "starter": starter(owner)},
                 "other": {"id": self.OTHER, "name": other["team"]["name"], "starter": starter(other)},
                 "stale": {"id": self.STALE, "name": files[f"boards/{self.STALE}.json"]["team"]["name"], "days": 3},
-                "missing": {"id": self.MISSING, "name": "We will we will Brock you"}}
+                "missing": {"id": self.MISSING, "name": "We will we will Brock you"},
+                "names": sorted(self.names, key=len, reverse=True), "prefixes": ["Zed ", "Old "]}
 
     def test_league_default_owner(self):
-        """The owner's plain link: his board, no picker (every page check), then the picker flow:
-        Switch team from More, ?team=, remembered choice, stale notice, missing board, ?pick."""
+        """The owner's plain link: his board, no picker, every page check, no age notice."""
         owner, files = self.league_site()
-        self.render(owner, "league: owner default", {"multi": self.multi_expect(owner, files),
-                                                     "notext": {"#alerts": ["This board is"]}}, files)
+        self.render(owner, "league: owner default", {"notext": {"#alerts": ["This board is"]}}, files)
 
     def test_league_other_team(self):
-        """?team=<other>: that team's name, lineup and every page check; no owner's name in the header."""
+        """?team=<other>: that team's name, lineup and every page check; no owner's name in the header; then the
+        picker flow (smoke.mjs multiFlow): Switch team from More, ?team=, remembered choice, the same look as the
+        owner's page at 360x640 and 390x664 (headings, bottom bar, More menu, build status; board parity test 16),
+        a kept board's reason under the build status, missing board, ?pick."""
         owner, files = self.league_site()
         other = files[f"boards/{self.OTHER}.json"]
         self.render(owner, "league: other team", {
-            "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json",
+            "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json", "multi": self.multi_expect(owner, files),
             "text": {"#title": [other["team"]["name"]], "#mi-team": [other["team"]["name"]], "#week #compare": ["Zed "]},
-            "notext": {"header": [owner["team"]["name"]], "#alerts": ["This board is", "update may have failed"]}}, files)
+            "notext": {"header": [owner["team"]["name"]], "#alerts": ["This board is", "update may have failed"],
+                       "#subtitle": ["ago"]}}, files)
 
     def test_league_stale_team(self):
-        """A stale team's board: the notice with the reason, and every page check (lineup still on the first screen)."""
+        """A team that kept its last good board (3 days old, its update failed): no age notice of its own; the build
+        status with the teams.json reason in words under it; every page check (lineup still on the first screen)."""
         owner, files = self.league_site()
         self.render(owner, "league: stale team", {
             "url": f"?team={self.STALE}", "board": f"boards/{self.STALE}.json",
-            "text": {"#stale": ["This board is 3 days old", "didn't finish", "Check Sleeper before you lock"],
-                     "#subtitle": ["3 days ago"]},
-            "notext": {"#alerts": ["update may have failed"]}}, files)
+            "text": {"#about #build-why": ["Its last update didn't finish."]},
+            "notext": {"#alerts": ["update may have failed", "This board is", "Check Sleeper"], "#subtitle": ["ago"]}}, files)
+
+    def test_one_build_status_for_every_board(self):
+        """Board parity test 14 (owner, 29 Dec 2026: "Same look, same schedule"): the owner's page and ?team=<id>, from
+        boards with the same build time, show the same build status, notices and header line at +1, +9, +20 and +44 h
+        (green, orange, red, red: next build due 3.5 h after the build); no age notice; OTHER_STALE_H is gone."""
+        self.assertNotIn("OTHER_STALE_H", (ROOT / "index.html").read_text())
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        for hours, want in ((1, "good"), (9, "warn"), (20, "bad"), (44, "bad")):
+            with self.subTest(hours=hours):
+                owner, files = self.league_site()
+                built = now - timedelta(hours=hours)
+                for b in (owner, files[f"boards/{self.OWNER}.json"], files[f"boards/{self.OTHER}.json"]):
+                    b["generated_at"], b["build_due_utc"] = iso(built), iso(built + timedelta(hours=3.5))
+                self.render(owner, f"one build status +{hours} h", {
+                    "buildStatus": {"want": want}, "buildStatusOnly": True,
+                    "bsSame": {"team": self.OTHER, "names": sorted(self.names, key=len, reverse=True), "prefixes": ["Zed "]}}, files)
+
+    # ---- Build status (owner, 28 Dec 2026; scripts/build_due.py, board.build_due_utc) ----
+    LONGEST_GEN, LONGEST_SAST = "2026-09-16T21:59:00Z", "Wed, 16 Sept, 23:59 SAST"
+
+    def status_board(self, due_h: float | None, age_h: float = 2.0, raw=None, raw_gen=None) -> dict:
+        """The fixture board built age_h hours ago, its next scheduled build due_h hours ago (None: field left out;
+        raw: the field's literal value; raw_gen: generated_at's literal value)."""
+        now = datetime.now(timezone.utc)
+        iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        b = build_board(fixtures.inputs())
+        b["generated_at"] = iso(now - timedelta(hours=age_h))
+        if raw_gen is not None:
+            b["generated_at"] = raw_gen
+        b.pop("build_due_utc", None)
+        if raw is not None:
+            b["build_due_utc"] = raw
+        elif due_h is not None:
+            b["build_due_utc"] = iso(now - timedelta(hours=due_h))
+        return b
+
+    def test_build_status(self):
+        """Owner, 28 Dec 2026: "Remove the warning from the main page and add it in the info tab at the top ... green
+        ... Orange for a little behind and red for faaar behind". No main view shows the old "update may have failed" /
+        "Build time unknown" for a board 2 h or 40 h old; How this works starts with one status line read from
+        board.build_due_utc: green to due + 1 h, orange to due + 6 h, red beyond, red when the field is missing or
+        garbage, green when due is still ahead even on a 20 h old board; words carry the state, 4.5:1 words and 3:1
+        dot, light and dark (smoke.mjs buildStatusCheck). One line at 360x640 and 390x664 (chief of staff, 29 Dec 2026:
+        the round-1 orange words wrapped at 390 px), the longest time the page prints ("Wed, 16 Sept, 23:59") included.
+        SHOTS_DIR saves status-<colour>-<theme>-<width>.png."""
+        shots = os.environ.get("SHOTS_DIR") or None
+        cases = [("green", "good", self.status_board(0.5, 2.0), "Up to date"),
+                 ("orange", "warn", self.status_board(3.0, 5.0), "A little behind · "),
+                 ("red", "bad", self.status_board(8.0, 40.0), "Far behind · "),
+                 # either side of each cut-off, so a one-hour move of BUILD_OK_H or BUILD_FAR_H fails
+                 ("orange 1.5 h", "warn", self.status_board(1.5, 3.0), "A little behind · "),
+                 ("orange 5.5 h", "warn", self.status_board(5.5, 7.0), "A little behind · "),
+                 ("red 6.5 h", "bad", self.status_board(6.5, 8.0), "Far behind · "),
+                 ("missing", "bad", self.status_board(None, 2.0), "Far behind · "),
+                 ("garbage", "bad", self.status_board(None, 2.0, raw="soon"), "Far behind"),
+                 ("ahead", "good", self.status_board(-3.0, 20.0), "Up to date"),
+                 # the longest time when() prints (a Wednesday in September, 23:59 SAST), orange and red
+                 ("orange longest", "warn", self.status_board(3.0, raw_gen=self.LONGEST_GEN), f"A little behind · {self.LONGEST_SAST}"),
+                 ("red longest", "bad", self.status_board(8.0, raw_gen=self.LONGEST_GEN), f"Far behind · {self.LONGEST_SAST}")]
+        for colour, want, b, words in cases:
+            with self.subTest(colour):
+                self.render(b, f"build status {colour}", {
+                    "buildStatus": {"want": want, "colour": colour, "shots": shots if colour in ("green", "orange", "red") else None},
+                    "buildStatusOnly": True, "text": {"#about #build-status": [words]}})
+        no_time = self.status_board(None, 2.0)
+        no_time["generated_at"] = "not a time"
+        self.render(no_time, "build status no time", {"buildStatus": {"want": "bad"}, "buildStatusOnly": True,
+                                                       "text": {"#about #build-status": ["Far behind · build time unknown"]}})
+
+    @on_purpose
+    def test_build_status_breaks(self):
+        """Each colour boundary moved once, and the old warning put back, fails the smoke test."""
+        breaks = [("ok cut-off 0.25 h", self.status_board(0.5), "good", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 0.25,")),
+                  ("ok cut-off 4 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 4,")),
+                  ("far cut-off 2 h", self.status_board(3.0, 5.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 2;")),
+                  ("far cut-off 10 h", self.status_board(8.0, 40.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 10;")),
+                  ("ok cut-off 2 h", self.status_board(1.5, 3.0), "warn", lambda h: h.replace("const BUILD_OK_H = 1,", "const BUILD_OK_H = 2,")),
+                  ("far cut-off 5 h", self.status_board(5.5, 7.0), "warn", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 5;")),
+                  ("far cut-off 7 h", self.status_board(6.5, 8.0), "bad", lambda h: h.replace("BUILD_FAR_H = 6;", "BUILD_FAR_H = 7;")),
+                  ("missing reads green", self.status_board(None), "bad", lambda h: h.replace('!isFinite(late) ? "bad"', '!isFinite(late) ? "good"')),
+                  ("old warning back", self.status_board(0.5, 40.0), "good", lambda h: h.replace(
+                      "  // the build's own status is the first line of How this works",
+                      '  { const ageH = (nowMs() - new Date(b.generated_at).getTime()) / 3600000; if (!(ageH <= 8)) alerts.unshift(`<div class="flag high">Built ${Math.round(ageH)}h ago: the update may have failed.</div>`); }\n  //'))]
+        for name, b, want, page in breaks:
+            with self.subTest(name):
+                out = self.run_smoke(b, f"build status break: {name}", {"buildStatus": {"want": want}, "buildStatusOnly": True}, page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name} passed")
+        # Bar W: the round-1 words back (they wrapped at 390 px) fail on the one-line check itself, the smoke's words
+        # pattern widened to accept them so only the height can catch it.
+        round1 = lambda h: h.replace(  # noqa: E731
+            '`${tone === "warn" ? "A little behind" : "Far behind"} · ${gen ? `${gen} SAST` : "build time unknown"}`',
+            '`${tone === "warn" ? "A little behind" : "Far behind"}: ${gen ? `last update ${gen} SAST` : "build time unknown"}`')
+        for colour, want, due in (("orange", "warn", 3.0), ("red", "bad", 8.0)):
+            with self.subTest(f"round-1 words {colour}"):
+                out = self.run_smoke(self.status_board(due, raw_gen=self.LONGEST_GEN), f"build status break: round-1 words {colour}",
+                                     {"buildStatus": {"want": want}, "buildStatusOnly": True, "bsWordsAny": True}, page=round1)
+                self.assertNotEqual(out.returncode, 0, f"round-1 {colour} words passed")
+                self.assertIn("taller than one line", out.stdout + out.stderr)
 
     # ---- Playoff weeks 15-17 (board.bracket, league_odds.bracket; reports/playoff_page.md) ----
     # Synthetic boards in the shapes the build writes (scripts/bracket.py, bracket_odds.py): the fixture board
@@ -3670,6 +3820,7 @@ class Page(unittest.TestCase):
             row["record"] = f"{14 - row['roster_id'] // 2}–{row['roster_id'] // 2}"
         self.render(owner, "playoffs: picker records", {"multi": self.multi_expect(owner, files)}, files)
 
+    @on_purpose
     def test_playoff_rules_are_load_bearing(self):
         """Each playoff rule fails the smoke test when broken on purpose."""
         def broken(label, kind, page, why):

@@ -35,6 +35,10 @@ from test_returns import INJ, TEAM, USAGE, FakeCtx, TestFitAndCurve, _inj, _seas
 EARLY = datetime(2026, 9, 1, 12, 0, tzinfo=timezone.utc)      # well before every fixture kickoff (13 Sep)
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/assets_skip.py
+from assets_skip import needs_assets  # noqa: E402  (private assets: skip with the reason when absent)
+
+
 def _hurt_rows(n=40, pos="RB", body="concussion"):
     """Hurt-family training rows: half play the next game (g = 0), half the one after (g = 1)."""
     st = {"status": R.HURT, "missed": 0, "ir_served": 0, "pos": pos, "body": body}
@@ -413,6 +417,7 @@ class TestServedTable(unittest.TestCase):
         self.assertEqual((h.flags("TE", "knee"), h.flags("QB", "knee"), h.flags("TE", "foot")),
                          ({"week": True, "later": False}, None, None))
 
+    @needs_assets("data/returns_params.json")
     def test_the_real_table_is_what_its_rows_say(self):
         """data/returns_params.json: every verdict equals the rule applied to the numbers beside it."""
         import returns_fit as RF
@@ -444,6 +449,7 @@ class TestServedTable(unittest.TestCase):
         self.assertEqual(h.later_body, set(later["body"]))
         self.assertEqual(h.week_pos, {k for k, r in week["pos"].items() if r["served"]})
 
+    @needs_assets("data/returns_params.json")
     def test_qb_is_served_again_with_a_guard_on_2025(self):
         """Adopt and guard (25 Dec 2026, owner: "On, with a case-count guard"): this week's chance is
         served to QB, RB, WR and TE; QB with 2025 (z -2.57, its one clearly worse season) remembered
@@ -546,6 +552,7 @@ class TestCells(unittest.TestCase):
         with self.assertRaises(SystemExit):
             RF.write_params(old + _zero_rows(), [], path=path, hurt=_hurt_rows(), only_hurt=True)
 
+    @needs_assets("data/returns_params.json")
     def test_the_real_file_has_the_family(self):
         p = R.load_params()
         self.assertIn(R.ROOT_HURT, p["cells"])
@@ -811,6 +818,7 @@ class TestReasonText(unittest.TestCase):
         self.assertEqual(C.hurt_reason(js, 13), C.hurt_reason(p, 13))
 
 
+@needs_assets("data/returns_params.json")
 class TestEveryView(unittest.TestCase):
     """On the fixture league (test_cards_absence's board, Week 12, the players hurt in this week's
     game): the card, the drop, the bid and the trade weeks are one number; a QB and a kicker in the
@@ -917,6 +925,7 @@ class TestEveryView(unittest.TestCase):
 
 
 
+@needs_assets("data/returns_params.json")
 class TestOutCurveBothWeeks(unittest.TestCase):
     """Season rule round 4 (owner, 24 Dec 2026: "Out curve both weeks";
     reports/registry/season_rule_r4_20261224.jsonl): a position the fitted table judged for this

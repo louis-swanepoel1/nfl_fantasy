@@ -7,8 +7,14 @@ before the game, not a recomputation. Lineup, waiver targets and bids, K/DEF
 advice and matchup odds are recorded the same way (frozen at the first lock).
 
 Files: <ledger_dir>/<season>/week_<WW>.json. In CI the ledger lives on the
-`ledger` branch (see .github/workflows/board.yml), so it survives deploys
-without adding commits to main.
+`ledger` branch of a separate PRIVATE repo (LEDGER_REPO, default louis-swanepoel1/nfl_fantasy_ledger;
+owner, 29 Dec 2026: "Move the ledger private"), read and pushed with the LEDGER_TOKEN secret (see
+.github/workflows/board.yml), so the factor tables stay off the public code repo. Without the secret a build
+records nothing and the page says so (UNRECORDED_ENV, unrecorded_warning); it never falls back to the public repo.
+A local run fetches it first (fetch_command), then reads ledger_ref():
+
+    git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger
+    python scripts/grade_ledger.py              # --git-ref defaults to ledger_ref() (env LEDGER_REF, else ledger/ledger)
 
     python scripts/ledger.py update data/ledger_board.json ledger   (the full board; board.json is published without weights)
 
@@ -41,11 +47,45 @@ build polls only players with new news (`news_text_polled_state`).
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import own_model as OM
+
+# Where the ledger lives: the one place scripts read it from (a template copy sets LEDGER_REPO, and LEDGER_REF for
+# a local ref of another name). The workflows set LEDGER_REPO once each (board.yml, train_blend.yml).
+LEDGER_REPO = "louis-swanepoel1/nfl_fantasy_ledger"
+LEDGER_BRANCH = "ledger"
+LOCAL_REF = "ledger/ledger"            # refs/remotes/ledger/ledger, written by fetch_command()
+UNRECORDED_ENV = "LEDGER_UNRECORDED"   # set by board.yml when the ledger can't be checked out (its reason)
+
+
+def ledger_repo() -> str:
+    """owner/name of the private ledger repo (env LEDGER_REPO, else LEDGER_REPO)."""
+    return os.environ.get("LEDGER_REPO") or LEDGER_REPO
+
+
+def ledger_ref() -> str:
+    """The local git ref scripts read the ledger from by default (env LEDGER_REF, else LOCAL_REF)."""
+    return os.environ.get("LEDGER_REF") or LOCAL_REF
+
+
+def fetch_command() -> str:
+    """The command a local run uses to fetch the ledger into LOCAL_REF (your own GitHub login reads it)."""
+    return f"git fetch https://github.com/{ledger_repo()} {LEDGER_BRANCH}:refs/remotes/{LOCAL_REF}"
+
+
+def missing_ref_message(ref: str) -> str:
+    return f"no ledger at git ref {ref!r}: fetch it first ({fetch_command()}) or pass --git-ref / --ledger"
+
+
+def unrecorded_warning(env=None) -> str | None:
+    """The page warning when CI could not check the ledger out (missing LEDGER_TOKEN, repo unreachable), or None."""
+    reason = (os.environ if env is None else env).get(UNRECORDED_ENV, "").strip()
+    return f"Prediction ledger not recorded this build ({reason})" if reason else None
+
 
 PLAYER_KEYS = ("name", "pos", "team", "opp", "kickoff_utc", "exp_pts", "healthy_pts", "p_play", "vol_pts",
                "range", "suggested", "slot", "adjustments",
@@ -75,6 +115,27 @@ FIRST_KEYS = ("published_at", "exp_pts", "healthy_pts", "mean_pts", "own_pts", "
 MATCHUP_KEYS = ("win_prob", "my_mean", "their_mean", "beat_median_prob", "their_beat_median_prob", "opponent",
                 "opponent_roster_id", "my_lineup", "league_games")
 MAX_BUILDS = 200     # build times kept a week (the grader's "last build before his kickoff")
+
+
+ROS_KEYS = ("ros_weekly", "ros_if_plays", "ros_delivery")   # ros.weekly, ros.weekly_if_plays, ros.delivery
+
+
+def ros_fields(ros) -> dict:
+    """{ros_weekly, ros_if_plays, ros_delivery}, each {week (str): value} over the delivered weeks (ros.delivery's,
+    scripts/delivery.deliver), from a board row's ros; {} when the card carries no delivery factors (an
+    absence-priced card, a DEF, no later weeks). The season guard's rest-of-season totals read them
+    (season_guard.ledger_ros_pairs); ledger only, never published (the full board's ros is already public)."""
+    if not isinstance(ros, dict) or not isinstance(ros.get("delivery"), dict) or not ros["delivery"]:
+        return {}
+    from weekkeys import wk_get, wk_items
+    weeks = [w for w, _ in wk_items(ros["delivery"])]
+    if not weeks:
+        return {}
+    ip = ros.get("weekly_if_plays") if isinstance(ros.get("weekly_if_plays"), dict) else {}
+    on = ros.get("weekly") if isinstance(ros.get("weekly"), dict) else {}
+    return {"ros_weekly": {str(w): wk_get(on, w) for w in weeks},
+            "ros_if_plays": {str(w): wk_get(ip, w) for w in weeks},
+            "ros_delivery": {str(w): wk_get(ros["delivery"], w) for w in weeks}}
 
 
 def first_of(entry: dict) -> dict:
@@ -162,6 +223,9 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
                 entry["trig"] = p["matrix"]["trig"]
             if (p.get("matrix") or {}).get("hi_line"):     # the high-line lift's g, applied after the lean
                 entry["hi_line"] = p["matrix"]["hi_line"]
+        # The rest-of-season guard's numbers (season_guard.ledger_ros_pairs, later_delivery): his published later
+        # weeks, the same weeks if he plays and their delivery factors; only on a delivered card. Not in FIRST_KEYS.
+        entry.update(ros_fields(p.get("ros")))
         entry["published_at"] = board.get("generated_at")
         if owner_rid is not None:
             entry["roster"] = owner_rid
@@ -187,6 +251,8 @@ def update(board: dict, ledger_dir: Path, now: datetime | None = None, wide: dic
             if e and row and row.get("ros_wk") and not e.get("frozen") and e.get("published_at") == wide.get("generated_at"):
                 e["ros_wk"] = row["ros_wk"]          # a K/DEF's priced weeks (ledger_wide "derive")
         update_derive(rec, wide)
+        if rec.get("others"):   # the other boards' last word stands until their next run (update_others)
+            _apply_others(rec, rec["others"], wide.get("generated_at"), now)
     _freeze_league(rec, now)
     first_lock = _ts(board.get("first_lock_utc"))
     locked = bool(first_lock and first_lock <= now)
@@ -311,12 +377,21 @@ DERIVE_CHANGES = ("opp", "starters", "adds", "floor", "stash")
 DERIVE_KEYED = ("gains", "trend")
 
 
-def _put_keyed(book: dict, at, table: dict) -> None:
+def _put_keyed(book: dict, at, table: dict, put=None) -> None:
     for k in sorted(set(table) | set(book)):
         v, seen = table.get(k), book.get(k)
         if v is None and (not seen or seen[-1][1] is None):
             continue
-        _put_change(book.setdefault(str(k), []), at, v)
+        (put or _put_change)(book.setdefault(str(k), []), at, v)
+
+
+def _put_completed(seen: list, at, val) -> None:
+    """_put_change for a build completed later (update_others): a rewrite of build `at` that brings the value back to the
+    copy kept before it drops the rewrite, so the book reads as one build of all 12 boards would have kept it."""
+    if seen and seen[-1][0] == at and len(seen) > 1 and seen[-2][1] == val:
+        seen.pop()
+    else:
+        _put_change(seen, at, val)
 
 
 def _derive_refs(book: dict) -> set[str]:
@@ -340,6 +415,157 @@ def _freeze_league(rec: dict, now: datetime) -> None:
             e["frozen"] = True
 
 
+OTHERS_CARRY = ("shown", "plan_n", "ros_wk")   # what the other boards add to an entry the owner's step wrote
+
+
+def _others_contrib(doc: dict, owner_ids: set) -> dict:
+    """The others' doc as rec["others"]: per player what update_others adds to an entry the owner's step wrote (shown
+    marks, plan count, a K/DEF's priced weeks), the boards counted and when they were made."""
+    rows, shown = doc.get("rows") or {}, doc.get("shown") or {}
+    out = {}
+    for pid, row in rows.items():
+        if pid in owner_ids:
+            continue
+        c = {"shown": list(shown.get(pid) or []), "plan_n": row.get("plan_n") or 0, "ros_wk": row.get("ros_wk")}
+        c = {k: v for k, v in c.items() if v}
+        if c:
+            out[pid] = c
+    return {"published_at": doc.get("generated_at"), "boards": int(doc.get("boards") or 0), "rows": out}
+
+
+def _pre_kickoff(e: dict, now: datetime, made: datetime | None) -> bool:
+    ko = _ts(e.get("kickoff_utc"))
+    return bool(ko and ko > now and not (made and made >= ko) and not e.get("frozen"))
+
+
+def _apply_others(rec: dict, others: dict, build, now: datetime) -> None:
+    """Add the other boards' word (others: rec["others"]) to every league entry the owner's build `build` wrote, as one
+    build of all 12 boards would have: their shown marks after the owner's (a union, the owner's first and unchanged),
+    plan counts and boards summed, a K/DEF's priced weeks. Point-in-time: only entries still before kickoff, and made
+    before it. What it added is kept in rec["others_added"], so a later merge on the same build takes it off first and
+    never counts twice. Owner's board players ("players") are never touched."""
+    book = rec.get("league") or {}
+    made = _ts(others.get("published_at"))
+    done = rec.get("others_added") or {}
+    if done.get("build") == build:          # a second merge on the same owner build: undo the first
+        for pid, a in (done.get("rows") or {}).items():
+            e = book.get(pid)
+            if not e or e.get("published_at") != build or not _pre_kickoff(e, now, None):
+                continue
+            if a.get("shown"):
+                e["shown"] = [m for m in e.get("shown") or [] if m not in a["shown"]]
+                if not e["shown"]:
+                    e.pop("shown")
+            for k in ("plan_n", "plan_boards"):
+                if a.get(k) and isinstance(e.get(k), int):
+                    e[k] -= a[k]
+            if a.get("ros_wk"):
+                e.pop("ros_wk", None)
+    added = {}
+    boards, rows = int(others.get("boards") or 0), others.get("rows") or {}
+    for pid, e in book.items():
+        if e.get("published_at") != build or not _pre_kickoff(e, now, made):
+            continue
+        c, a = rows.get(pid) or {}, {}
+        if e.get("roster") == LW_FA:
+            new = [m for m in c.get("shown") or [] if m not in (e.get("shown") or [])]
+            if new:
+                e["shown"] = (e.get("shown") or []) + new
+                a["shown"] = new
+            if c.get("plan_n") and isinstance(e.get("plan_n"), int):
+                e["plan_n"] += c["plan_n"]
+                a["plan_n"] = c["plan_n"]
+            if boards and isinstance(e.get("plan_boards"), int):
+                e["plan_boards"] += boards
+                a["plan_boards"] = boards
+        if c.get("ros_wk") and not e.get("ros_wk"):
+            e["ros_wk"] = c["ros_wk"]
+            a["ros_wk"] = True
+        if a:
+            added[pid] = a
+    rec["others_added"] = {"build": build, "rows": added}
+
+
+def _owner_boards(rec: dict, build) -> int:
+    """The boards the owner's build counted in a free agent's plan_boards (1 on an owner-only build), before any
+    merge's additions."""
+    done = rec.get("others_added") or {}
+    for pid, e in (rec.get("league") or {}).items():
+        if e.get("published_at") == build and e.get("roster") == LW_FA and isinstance(e.get("plan_boards"), int):
+            extra = ((done.get("rows") or {}).get(pid) or {}).get("plan_boards", 0) if done.get("build") == build else 0
+            return e["plan_boards"] - extra
+    return 1
+
+
+def update_others(doc: dict, ledger_dir: Path, now: datetime | None = None) -> dict | None:
+    """Fold the second build's doc (data/ledger_wide_others.json: build_board.others_only, what the other 11 boards add;
+    owner, 30 Dec 2026: "Record them in the second build (Recommended)") into the week's record the owner's step wrote,
+    as one build of all 12 boards would have recorded it (ledger_wide.Collector with every board, one `update`). The
+    owner's records come first: no record yet -> nothing written, a warning. Never touches "players", the signals or
+    an owner-keyed entry (the owner's derive teams row and weights). Entries the owner's latest build wrote gain the
+    other boards' marks, plan counts, start/sit calls and K/DEF priced weeks (_apply_others); free agents only the
+    other boards show are new entries (update_league: kicked off, or made after kickoff, never written; frozen stays
+    frozen; published_at = the others' generated_at); their derive tables and weights are filed under the owner's
+    latest build, which they complete. Returns the record, or None when nothing was written."""
+    now = now or datetime.now(timezone.utc)
+    season, week = doc.get("season"), doc.get("week")
+    rec = load(ledger_dir, season, week) if season is not None and week is not None else None
+    if rec is None:
+        print(f"::warning::others' ledger rows not recorded: no ledger record for {season} week {week} yet "
+              "(the owner's step records first)")
+        return None
+    owner_ids = set(rec.get("players") or {})
+    owner_rid = rec.get("owner_roster_id", doc.get("owner_roster_id"))
+    build = rec.get("last_build")
+    pub = doc.get("generated_at")
+    book = rec.setdefault("league", {})
+    contrib = _others_contrib(doc, owner_ids)
+    # start/sit calls and slots of the other teams' own players, on the entries the owner's build wrote
+    for pid, row in (doc.get("rows") or {}).items():
+        e = book.get(pid)
+        if pid in owner_ids or not e or e.get("published_at") != build or not _pre_kickoff(e, now, _ts(pub)):
+            continue
+        if row.get("suggested") is not None and row.get("roster") == e.get("roster"):
+            e.update(suggested=row["suggested"], slot=row.get("slot"), suggested_at=pub)
+    owner_boards = _owner_boards(rec, build)
+    _apply_others(rec, contrib, build, now)
+    # players the owner's build didn't write (free agents only the other boards show): new entries
+    fresh = {pid: (dict(row, plan_boards=(row.get("plan_boards") or 0) + owner_boards) if row.get("roster") == LW_FA
+                   else row)
+             for pid, row in (doc.get("rows") or {}).items()
+             if pid not in owner_ids and (pid not in book or book[pid].get("published_at") != build)}
+    if fresh:
+        update_league(rec, {"generated_at": pub, "rows": fresh, "shown": doc.get("shown") or {}}, owner_ids, now)
+    # derive and weights: the other teams' rows, filed under the owner's build they complete
+    d = doc.get("derive") or {}
+    dbook = rec.setdefault("derive", {}) if d else rec.get("derive")
+    if d:
+        mine = (dbook.get("faab") or [[None, {}]])[-1][1]
+        faab = dict(sorted({**(d.get("faab") or {}), **mine}.items()))
+        if faab and faab != mine:
+            _put_completed(dbook.setdefault("faab", []), build, faab)
+        for rid, tab in sorted((d.get("teams") or {}).items()):
+            if tab and str(rid) != str(owner_rid):
+                _put_change(dbook.setdefault("teams", {}).setdefault(str(rid), []), build, tab)
+        for k in DERIVE_KEYED:
+            have = {pid: seen[-1][1] for pid, seen in (dbook.get(k) or {}).items() if seen and seen[-1][1] is not None}
+            table = {**(d.get(k) or {}), **have}
+            if table != have:
+                _put_keyed(dbook.setdefault(k, {}), build, table, put=_put_completed)
+        refs = _derive_refs(dbook)
+        for pid, pts in sorted((d.get("points") or {}).items()):
+            if str(pid) in refs:
+                dbook.setdefault("points", {})[str(pid)] = pts
+    update_weights(rec, {"generated_at": build, "weights": {rid: e for rid, e in (doc.get("weights") or {}).items()
+                                                             if str(rid) != str(owner_rid)}})
+    _freeze_league(rec, now)
+    rec["others"] = contrib
+    rec["others"]["build"] = build
+    path = path_for(ledger_dir, season, week)
+    path.write_text(json.dumps(rec, indent=1, sort_keys=True))
+    return rec
+
+
 def update_matchups(rec: dict, board: dict, locked: bool) -> None:
     """Every game's pre-kickoff win chance and median-game chance (board.matchup.league_games: all the week's
     regular-season matchups, from one simulation; none in playoff weeks, sim.playoff_week): the first published version and
@@ -360,6 +586,7 @@ def update_matchups(rec: dict, board: dict, locked: bool) -> None:
 
 SIGNALS_FILE = "signals.json"
 WIDE_FILE = "ledger_wide.json"     # ledger_wide.LEDGER_WIDE (the build writes it beside the board)
+LW_FA = "fa"                        # ledger_wide.FA: a free agent's roster
 # Sleeper player fields recorded on change (research 1 Dec 2026)
 NEWS_FIELDS = ("injury_status", "injury_body_part", "injury_notes", "injury_start_date", "practice_participation",
                "practice_description", "depth_chart_position", "depth_chart_order", "news_updated", "team")
@@ -559,9 +786,26 @@ def published(ledger_dir: Path, season: int, week: int) -> dict[str, float]:
     return {pid: e["exp_pts"] for pid, e in (rec.get("players") or {}).items() if e.get("exp_pts") is not None}
 
 
+def main_others(doc_path: Path, ledger_dir: Path) -> None:
+    """`ledger.py update-others <ledger_wide_others.json> <ledger_dir>`: never fails the second publish (exit 0)."""
+    try:
+        doc = json.loads(Path(doc_path).read_text())
+    except (OSError, ValueError) as e:
+        print(f"::warning::others' ledger rows unreadable ({type(e).__name__}): nothing recorded")
+        return
+    rec = update_others(doc, Path(ledger_dir))
+    if rec is not None:
+        lg = rec.get("league") or {}
+        print(f"ledger {rec['season']} week {rec['week']}: others' boards ({doc.get('boards')}) folded in; "
+              f"{len(lg)} league-wide, {sum(1 for e in lg.values() if e.get('roster') == LW_FA)} free agents")
+
+
 def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "update-others":
+        return main_others(Path(sys.argv[2]), Path(sys.argv[3]))
     if len(sys.argv) != 4 or sys.argv[1] != "update":
-        raise SystemExit("usage: python scripts/ledger.py update <board.json> <ledger_dir>")
+        raise SystemExit("usage: python scripts/ledger.py update <board.json> <ledger_dir>\n"
+                         "       python scripts/ledger.py update-others <ledger_wide_others.json> <ledger_dir>")
     board = json.loads(Path(sys.argv[2]).read_text())
     wide = None
     wide_path = Path(sys.argv[2]).parent / WIDE_FILE

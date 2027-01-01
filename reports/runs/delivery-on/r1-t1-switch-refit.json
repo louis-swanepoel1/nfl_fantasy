@@ -1,0 +1,9 @@
+{
+ "id": "t1-switch-refit",
+ "status": "done",
+ "commits": [
+  "27003e4f",
+  "d0d132e0"
+ ],
+ "summary": "derived_later ON (owner 29 Dec 2026 'Switch on anyway'): all six delivery values served, HELD (). delivery.TABLE refit to 15 horizons, pooled 0.940 0.910 0.883 0.856 0.848 0.829 0.822 0.803 0.801 0.791 0.790 0.790 0.778 0.766 0.715 (was 0.919..0.847, 5 horizons). Identity vs research_derived_later.Frame.fit: 465 values, 0 mismatches. Scorer re-run from f3fe86c7: joint_nested_delivered weekly MAE 6.068->6.0297 (+0.63% z 5.97), ROS sum 24.4846->25.1425 (-2.69% z -5.64); that is the nested CELL arm, served pooled arm served_pooled_factor weekly +0.71% z 6.68, ROS sum -2.02% z -3.85 (scored by t2). Season guard later_delivery (2022 z -2.24, kind derived_later_value). Only five-horizon reader fixed: research_delivery.Cells (h>5 -> DL.HORIZONS[-1]). No cache key changes (derived_later.state() has no caller). Tests pin derived values and refit; 2 waiver test pins and cards/trades tests updated. Mutations: ON=False 7 fails; MIN_LEVEL out of SERVED 3 fails; TABLE pooled edit 2-8 fails. Rules bullet lives in .claude/rules/injuries.md (not CLAUDE.md) and was edited there; archive reports/archive/2026-12-29-claude-delivery-on.md. pr_ready: gate PASS both modes (4613 tests), docs FAIL 13 (all from origin/main PR 168 build-status lines not yet on this branch; 0 missing vs merge base 55a97130), merge PASS. Ran on Opus."
+}

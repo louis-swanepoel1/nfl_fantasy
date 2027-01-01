@@ -52,8 +52,9 @@ def multiplier(coef: dict, x: dict) -> tuple[float, dict]:
     return m, parts
 
 
-def load(path: Path = TABLE) -> dict:
+def load(path: Path | None = None) -> dict:
     global _cache
+    path = path or TABLE        # read at call time (a private asset: scripts/assets.py; missing reads as no layer)
     if path == TABLE and _cache is not None:
         return _cache
     table = json.loads(path.read_text()) if path.exists() else {}

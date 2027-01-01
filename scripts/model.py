@@ -25,6 +25,7 @@ import playoff_weight
 import team_weight
 import status as AV
 import healthy_share as HS
+import derived_keyrole as _DKR
 from sources import iso, kickoff_utc, nflverse_team, norm_name, num, sast
 
 HEALTHY_FLOOR = 0.20       # a game is healthy at 20%+ snaps and 60%+ of his usual share
@@ -33,8 +34,31 @@ SHARE_WINDOW = 4           # rule 1: last four healthy games
 SHARE_WEIGHTS = [4, 3, 2, 1]  # most recent first
 PREV_SEASON_FACTOR = 0.5   # last season's games, used only to fill a thin window
 TEAM_WINDOW = 5            # rule 1: last five games for team/matchup context
+MATCHUP_CAP = 0.10         # rule 1: the matchup nudge is capped at +/-10%
+
+
+def share_weights() -> list:
+    """The role window's weights, most recent first (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.SHARE_WEIGHTS", SHARE_WEIGHTS)
+
+
+def team_window() -> int:
+    """Games of team and matchup context (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.TEAM_WINDOW", TEAM_WINDOW)
+
+
+def matchup_cap() -> float:
+    """The cap on rule 1's matchup nudge (derived value behind derived_keyrole, off)."""
+    return _DKR.get("rule1.MATCHUP_CAP", MATCHUP_CAP)
 BIG_PASS_GAME = 45         # rule 3
 BIG_FAVOURITE = 7.0        # rule 2
+
+
+def volume_risk_spread(spread) -> bool:
+    """Rule 2: is his team favoured by enough for the depth flag? (derived cut behind derived_keyrole, off)"""
+    return spread is not None and not spread < _DKR.get("model.BIG_FAVOURITE", BIG_FAVOURITE)
+
+
 INACTIVES_BEFORE = timedelta(minutes=90)
 LAST_REG_WEEK = 17         # fantasy season ends with Week 17
 PLAYOFF_WEEKS = (15, 16, 17)
@@ -374,6 +398,26 @@ WR_CARRY_POS = ("WR",)
 WR_CARRY_FORM = {"from_game": 3, "c": 0.4, "k": 24, "last": 17}     # F* = (p) c 0.4, fade to game 24, last 17 games
 RANK_RATIO = 0.9          # only a teammate used at least about as much as him inflates his role
 RB_INFLATED_JUMP = 0.10   # carry share at least this much over his usual (and 1.5x) to count as inflated
+
+
+def rb_core_share() -> float:
+    """A core back's median carry share (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RB_CORE_SHARE", RB_CORE_SHARE)
+
+
+def core_min_games() -> int:
+    """Games with the team before a teammate counts as core (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.CORE_MIN_GAMES", CORE_MIN_GAMES)
+
+
+def rank_ratio() -> float:
+    """The absent teammate's usual share against the player's (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RANK_RATIO", RANK_RATIO)
+
+
+def rb_inflated_jump() -> float:
+    """A back's carry-share jump that counts as inflated (derived value behind derived_keyrole, off)."""
+    return _DKR.get("model.RB_INFLATED_JUMP", RB_INFLATED_JUMP)
 # Rule 3, conditional (Nov 2026): an inflated-role game is noise only while the absent
 # teammate is expected back this week. When he is out again (his gsis is in `out_now`,
 # or d.out_now set by the caller), that game is the current role and counts fully.
@@ -446,7 +490,7 @@ def core_receivers(d: Data, team: str, before: int | None = None) -> dict[str, s
             if num(r["targets"]) > 0:
                 per[r["player_id"]].append(num(r["targets"]) / tt["tgt"])
                 names[r["player_id"]] = r["player_display_name"]
-    out = {g: names[g] for g, s in per.items() if len(s) >= CORE_MIN_GAMES and statistics.mean(s) >= 0.15}
+    out = {g: names[g] for g, s in per.items() if len(s) >= core_min_games() and statistics.mean(s) >= 0.15}
     usual_share(d)[("tgt", team, before)] = {g: statistics.mean(per[g]) for g in out}
     d._core[(team, before)] = out
     return out
@@ -487,13 +531,13 @@ def _mark_noise(d: Data, games: list[dict], gsis: str | None, team: str, before:
     pos = next((g["row"].get("position") for g in games if g.get("row")), None)
     rb = pos == "RB"
     core = core_backs(d, team, before) if rb else core_receivers(d, team, before)
-    key, jump = ("carry_share", RB_INFLATED_JUMP) if rb else ("share", 0.06)
+    key, jump = ("carry_share", rb_inflated_jump()) if rb else ("share", 0.06)
     healthy = [g for g in games if g["healthy"]]
     # Only a teammate ranked at or above him counts: a WR1 out makes the WR2's week
     # (Lamb out, Pickens soars); a WR2 or WR3 out barely moves the WR1.
     usual = usual_share(d).get(("car" if rb else "tgt", team, before), {})
     mine = statistics.median([h[key] for h in healthy]) if healthy else 0.0
-    core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= RANK_RATIO * mine}
+    core = {g: n for g, n in core.items() if usual.get(g, 0.0) >= rank_ratio() * mine}
     if out_now is None:
         out_now = getattr(d, "out_now", None)
     out_now = set(out_now or ()) if (NOISE_IF_BACK_ONLY and pos in NOISE_IF_BACK_ONLY_POS) else set()
@@ -535,7 +579,7 @@ def core_backs(d: Data, team: str, before: int | None = None) -> dict[str, str]:
             if r.get("position") == "RB" and num(r["carries"]) > 0:
                 per[r["player_id"]].append(num(r["carries"]) / tt["car"])
                 names[r["player_id"]] = r["player_display_name"]
-    out = {g: names[g] for g, v in per.items() if len(v) >= CORE_MIN_GAMES and statistics.median(v) >= RB_CORE_SHARE}
+    out = {g: names[g] for g, v in per.items() if len(v) >= core_min_games() and statistics.median(v) >= rb_core_share()}
     usual_share(d)[("car", team, before)] = {g: statistics.median(per[g]) for g in out}
     return out
 
@@ -611,7 +655,7 @@ def role(d: Data, gsis: str | None, name: str, team: str, before: int | None = N
                     and not (fully and g["week"] in prev_hurt)][:SHARE_WINDOW - len(window)]
             window = window + fill
             factors += [PREV_SEASON_FACTOR * noise_weight(g, pos) for g in fill]
-        weights = [w * f for w, f in zip(SHARE_WEIGHTS, factors)]
+        weights = [w * f for w, f in zip(share_weights(), factors)]
         wsum = sum(weights) or 1
         share = sum(w * g["share"] for w, g in zip(weights, window)) / wsum
         cshare = sum(w * g["carry_share"] for w, g in zip(weights, window)) / wsum
@@ -707,7 +751,7 @@ def recent_team(d: Data, team: str, before: int, key: str) -> float | None:
     if key == "att":
         clean = [v for v in vals if v < BIG_PASS_GAME]
         vals = clean if len(clean) >= 3 else vals
-    vals = vals[:TEAM_WINDOW]
+    vals = vals[:team_window()]
     return statistics.mean(vals) if vals else None
 
 
@@ -751,7 +795,7 @@ class TeamModel:
         for key, base in (("att", out["base_att"]), ("car", out["base_car"])):
             a, b, c, dd = self.coef[key]
             out[key] = max(15.0, a + b * base + c * (spread or 0.0) + dd * ((total or 44.0) - 44.0))
-        recent = [d.team[(team, w)] for w in range(before - 1, 0, -1) if (team, w) in d.team][:TEAM_WINDOW]
+        recent = [d.team[(team, w)] for w in range(before - 1, 0, -1) if (team, w) in d.team][:team_window()]
         ratio = (sum(t["tgt"] for t in recent) / sum(t["att"] for t in recent)) if recent else 0.95
         out["tgt"] = out["att"] * ratio
         return out
@@ -778,11 +822,12 @@ class Matchups:
             vals = [self.allowed[(t, pos)][w] for t in self.played for w in self.played[t]]
             self._avg[pos] = statistics.mean(vals) if vals else 0.0
         avg = self._avg[pos]
-        weeks = sorted(self.played.get(opp, []), reverse=True)[:TEAM_WINDOW]
+        weeks = sorted(self.played.get(opp, []), reverse=True)[:team_window()]
         if not weeks or not avg:
             return 1.0
         ratio = statistics.mean([self.allowed[(opp, pos)][w] for w in weeks]) / avg
-        return max(0.9, min(1.1, 1 + 0.5 * (ratio - 1)))
+        cap = matchup_cap()      # 1 - 0.10 == 0.9 and 1 + 0.10 == 1.1 exactly: today's cap, to the bit
+        return max(1 - cap, min(1 + cap, 1 + 0.5 * (ratio - 1)))
 
 
 # ---------------------------------------------------------------------------
@@ -1870,6 +1915,44 @@ def with_without_rows(ctx: Ctx, inp: Inputs, wk: int, players: list[dict], locke
             p["with_without"] = rows
 
 
+def private_asset_paths() -> list[Path]:
+    """The private asset files (scripts/assets.py MANIFEST) this build reads, at the path each reader reads them
+    from (read at call time, so a reader's constant is the one checked). The blend exports (data/models) are not
+    here: blend_live's own fallback line names them ("wasn't fetched from the private assets"). A file read only
+    behind a switch (sim_params_tuned, range_spread, line_estimate_params, play_calib, play_calib_qbk, plays_hurt,
+    next_week_band) counts only while that switch is on."""
+    import blend_live
+    import ecr_hist
+    import keepers
+    import play_calib
+    import plays_hurt
+    import qb_quality
+    import returns
+    import script_adj
+    import sim
+    out = [sim.PARAMS_PATH, sim.RANGE_PATH, returns.PARAMS_PATH, keepers.PARAMS_PATH, keepers.CARRY_PARAMS_PATH,
+           qb_quality.UPGRADE_PARAMS, script_adj.TABLE, ecr_hist.TRAINING]
+    gated = [(sim.tune_on, sim.TUNED_PATH), (sim.range_spread_on, sim.RANGE_SPREAD_PATH),
+             (lambda: any(LE.load_switch().values()), LE.PARAMS), (play_calib.is_on, play_calib.PARAMS_PATH),
+             (play_calib.qbk_on, play_calib.QBK_PARAMS_PATH), (plays_hurt.is_on, plays_hurt.PARAMS_PATH),
+             (lambda: any(blend_live.load_next_switch().values()), blend_live.NEXT_BAND)]
+    for on, path in gated:      # read only while its switch is on: off, a missing file changes nothing (no line)
+        try:
+            if on():
+                out.append(path)
+        except Exception:  # noqa: BLE001  (a switch that can't be read: the reader's own rule; no asset line)
+            pass
+    return [Path(p) for p in out]
+
+
+def private_asset_warnings() -> list[str]:
+    """One line per private asset file this build reads that isn't there ('<file> missing: private assets not
+    fetched (scripts/assets.py fetch)'). Each reader already serves its own default when its file is absent
+    (an empty table, the report's chance, no ranks): nothing here changes a number. Never a public copy."""
+    import assets
+    return list(dict.fromkeys(assets.missing_reason(p) for p in private_asset_paths() if not p.is_file()))
+
+
 def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     import kdef
     import waivers
@@ -1885,6 +1968,8 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
     fs_warning = fit_seasons().get("warning")   # data/fit_seasons.json unreadable: today's weights, said
     if fs_warning and fs_warning not in warnings:
         warnings.append(fs_warning)
+    # Private assets not fetched (scripts/assets.py): one line per missing file, once per board.
+    warnings.extend(w for w in private_asset_warnings() if w not in warnings)
     # ---- decision matrix: every free signal, weighted by what has worked -------
     ctx.matrix_values = {}
     # Games already kicked off (point-in-time or nothing): their players keep the projection, chance
@@ -2232,7 +2317,7 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
 
     # ---- rule 2: depth on a big favourite -----------------------------------
     for p in players:
-        if p["pos"] not in ("WR", "TE") or p["spread"] is None or p["spread"] < BIG_FAVOURITE:
+        if p["pos"] not in ("WR", "TE") or not volume_risk_spread(p["spread"]):
             continue
         rank, ahead = _depth_rank(inp, ctx, p, role_cache)
         p["depth_rank"] = rank
@@ -2573,6 +2658,14 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                                   getattr(inp, "game_status", None) is not None)
     if fb_note and fb_note not in warnings:
         warnings.append(fb_note)
+    # When the schedule makes the next build (scripts/build_due.py; the page's build status). Another member's
+    # board gets the crons that rebuild other teams instead (league_boards.build_others). Left out on failure.
+    try:
+        import build_due
+        build_due.stamp(board, inp.schedule, warnings=warnings)
+    except Exception as e:  # noqa: BLE001
+        board.pop("build_due_utc", None)
+        warnings.append(f"Build-due time unavailable ({type(e).__name__}: {e})")
     # Suggestions on each view (scripts/suggestions.py): at most three short calls per
     # view, each with its reason, read from the finished board.
     try:

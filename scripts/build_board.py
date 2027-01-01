@@ -133,6 +133,13 @@ def live_wrap_inputs(inputs: Inputs, f: Fetcher, schedule: list[dict], now: date
         # Published before the first lock, or it isn't what we showed before kickoff.
         inputs.pregame_matchup = dec.get("matchup") if pub and datetime.strptime(
             pub, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < first_ko else None
+        # Every roster's own (board parity row 6): the ledger's frozen snapshot of every game, else the store a
+        # pre-kickoff build kept beside .cache/boards (main: wrap_live.keep_pregame). Read only, point-in-time.
+        import wrap_live as WL
+        by = WL.pregame_from_ledger(rec, first_ko) or WL.read_pregame(LB.pregame_dir(), season, wk, first_ko)
+        inputs.pregame_matchups = by      # league_boards.team_inputs hands each team its own
+        if inputs.pregame_matchup is None:
+            inputs.pregame_matchup = by.get(inputs.roster_id)
     except Exception as e:  # noqa: BLE001
         inputs.warnings.append(f"Pre-kickoff matchup odds unreadable ({type(e).__name__})")
     print(f"live wrap inputs: {time.monotonic() - t0:.1f}s")
@@ -277,13 +284,19 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Waiver history unavailable: {type(e).__name__}")
     if not replay:
-        # The prediction ledger (LEDGER_DIR; CI checks the ledger branch out next to the repo): a
+        # The prediction ledger (LEDGER_DIR; CI checks the private ledger repo out next to the repo): a
         # player whose game has kicked off shows the projection published before kickoff.
         try:
             import ledger
             inputs.published = ledger.pregame_entries(os.environ.get("LEDGER_DIR"), season, wk)
         except Exception as e:  # noqa: BLE001  (then a point-in-time recomputation)
             warnings.append(f"Prediction ledger unreadable ({type(e).__name__})")
+        try:  # CI couldn't check the private ledger out (no LEDGER_TOKEN, unreachable): nothing is recorded
+            note = ledger.unrecorded_warning()
+            if note:
+                warnings.append(note)
+        except Exception:  # noqa: BLE001
+            pass
         import features
         inputs.signals = features.live_signals(f, players=inputs.sleeper_players, season=season, week=wk)
         # The play-caller list (scripts/caller_changes.py): the New play caller alert and its dated copy in the
@@ -370,7 +383,7 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
     if not replay and inputs.matrix is not None and done and done >= 2:
         try:
             import wrap
-            # The ledger branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
+            # The private ledger repo's branch, checked out next to the repo by CI (LEDGER_DIR): grading uses
             # what was published, and challenger decisions are logged there.
             ledger_dir = os.environ.get("LEDGER_DIR")
             ledger_dir = ledger_dir if ledger_dir and Path(ledger_dir).is_dir() else None
@@ -452,13 +465,24 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--others-budget", type=float,
                     help="seconds for the other teams' boards (default: OTHER_TEAMS_BUDGET, else "
-                         "league_boards.FULL_BUDGET, or 0 on FAST_BUILD); 0 builds the owner's only")
+                         "league_boards.FULL_BUDGET on every build); 0 builds the owner's only")
+    # Two publishes (owner, 29 Dec 2026: "Two publishes (Recommended)"): CI's build step runs --owner-only and deploys;
+    # .github/workflows/others.yml then runs --others-only on that run's data cache and deploys the site again.
+    split = ap.add_mutually_exclusive_group()
+    split.add_argument("--owner-only", action="store_true",
+                       help="the owner's board and everything it writes, on the shared path (all_teams), no other team")
+    split.add_argument("--others-only", action="store_true",
+                       help="the 11 other boards (data/boards, teams.json, .cache/boards) from the cache; never writes "
+                            "the owner's board, the ledger's copy, signals or usage; exits 0 whatever fails")
     args = ap.parse_args()
+    if args.others_only:
+        return others_only(args)
     t0 = time.monotonic()
     inputs = gather(week=args.week, replay=args.replay)
     t_gather = time.monotonic() - t0
     out = args.out or ROOT / "data" / ("board.json" if not args.replay else f"replay_week{args.replay}.json")
-    others = 0.0 if args.replay else (args.others_budget if args.others_budget is not None else LB.budget())
+    others = 0.0 if args.replay or args.owner_only else (
+        args.others_budget if args.others_budget is not None else LB.budget())
     others = others if LB.rosters_of(inputs) else 0.0
     # 1. The owner's board, first and complete (owner, 30 Nov). With other teams to follow, the
     #    league odds simulation also keeps every team's swing (same draws, same owner numbers).
@@ -480,9 +504,18 @@ def main() -> None:
         inputs.warnings.extend(season_guard.owner_warnings(inputs.season))
     except Exception as e:  # noqa: BLE001
         print(f"season guard (build log only): not evaluated ({type(e).__name__})")
-    inputs.all_teams = others > 0
+    # --owner-only keeps the shared path (row 18): the owner's league odds read the same draws as when the others
+    # followed in this step, so his board's bytes don't change.
+    inputs.all_teams = others > 0 or (args.owner_only and bool(LB.rosters_of(inputs)))
+    n_ctx = len(inputs.warnings)
     ctx = Ctx(inputs)
+    # Raised while building the shared Ctx: league-wide, so on every board (board parity row 13); the owner's
+    # roster-only lines (from his board's build below) stay his, and so does the season guard's (taken before).
+    base_warnings.extend(w for w in inputs.warnings[n_ctx:] if w not in base_warnings)
+    # The owner's wrap without every other team's part (board parity row 10); the league's is kept for the others.
+    league_wrap, inputs.wrap = inputs.wrap, wrap_for(inputs.wrap, inputs.roster_id)
     board = board_with_clock(inputs, ctx)
+    inputs.wrap = league_wrap
     out.parent.mkdir(parents=True, exist_ok=True)
     # Published: no weights or factor contributions (owner, 5 Dec 2026; display.public_board). The
     # ledger's copy beside it keeps them for grading and is never deployed (board.yml copies only
@@ -490,6 +523,11 @@ def main() -> None:
     out.write_text(json.dumps(public_board(board), indent=1))   # team codes as the page shows them
     if not args.replay:
         (out.parent / LEDGER_BOARD).write_text(json.dumps(page_board(board), indent=1))
+        try:    # every roster's pre-kickoff win chance, for the Wrap when the ledger can't be read (row 6)
+            import wrap_live as WL
+            WL.keep_pregame(board, LB.pregame_dir(), inputs.now or datetime.now(timezone.utc))
+        except Exception as e:  # noqa: BLE001 - display only
+            print(f"pre-kickoff win chances not kept ({type(e).__name__}: {e})")
     t_owner = time.monotonic() - t0
     if getattr(ctx, "blend_summary", None):      # the model blend's counts and cost (build log only)
         print(f"model blend: {json.dumps(ctx.blend_summary, default=str)}")
@@ -517,12 +555,16 @@ def main() -> None:
     status = {}
     try:
         LB.write_board(board, inputs.roster_id, boards_dir, LB.STORE)
-        status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
-                                  build=board_with_clock,
-                                  on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
+        if args.owner_only:     # the others follow in their own run (others.yml); until then they keep their last board
+            status = {r["roster_id"]: {"built": False, "reason": LB.QUEUED}
+                      for r in LB.rosters_of(inputs) if r["roster_id"] != inputs.roster_id}
+        else:
+            status = LB.build_others(inputs, ctx, boards_dir, inputs.roster_id, base_warnings, others,
+                                      build=board_with_clock,
+                                      on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
     except Exception as e:  # noqa: BLE001
         print(f"other teams' boards skipped: {type(e).__name__}: {e}")
-    if wide is not None and status:
+    if wide is not None and status and not args.owner_only:
         try:
             wide.write(out.parent / LW.LEDGER_WIDE)
         except Exception as e:  # noqa: BLE001
@@ -535,6 +577,100 @@ def main() -> None:
               f"(budget {others:.0f}s); {sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
     except Exception as e:  # noqa: BLE001
         print(f"teams.json not written: {type(e).__name__}: {e}")
+
+
+
+def others_wide(ctx, inputs, owner_id, out_dir: Path):
+    """The second build's wide-ledger collector (ledger_wide.Collector with owner_board=False): what the other boards add
+    (their shown free agents with rows, plan counts, each team's start/sit call and slot, K/DEF priced weeks, FAAB, derive
+    tables and drops, per-team weights), for `ledger.py update-others` (owner, 30 Dec 2026: "Record them in the second
+    build (Recommended)"). The owner's rows, rostered base rows and earlier entries are the owner's step's doc. Any old
+    file is removed first (never a stale week's rows); None if the collector can't start."""
+    path = out_dir / LW.LEDGER_WIDE_OTHERS
+    try:
+        path.unlink()
+    except OSError:
+        pass
+    try:
+        return LW.Collector(ctx, inputs, {"team": {"roster_id": owner_id}}, owner_board=False,
+                            store=LW.pregame_store(inputs.season, inputs.week))
+    except Exception as e:  # noqa: BLE001  (the ledger never fails the second build)
+        print(f"others' wide ledger rows skipped: {type(e).__name__}: {e}")
+        return None
+
+
+def write_others_wide(wide, owner_id, out_dir: Path, now: datetime | None = None) -> None:
+    """Write the second build's doc (Collector.doc plus weights, "source": "others", the owner's roster id), stamped at
+    write time (after every board: a row whose kickoff has passed by then is never recorded). Nothing when no board
+    was added; any failure leaves no file."""
+    path = out_dir / LW.LEDGER_WIDE_OTHERS
+    if wide is None or not wide.boards_n:
+        return
+    try:
+        from sources import iso
+        wide.generated_at = iso(now or datetime.now(timezone.utc))
+        doc = wide.doc()
+        if getattr(wide, "weights", None):
+            doc["weights"] = wide.weights
+        doc.update(source=LW.OTHERS_SOURCE, owner_roster_id=owner_id, boards=wide.boards_n)
+        path.write_text(json.dumps(doc, separators=(",", ":")))
+        print(f"others' wide ledger rows: {len(doc['rows'])} players from {wide.boards_n} boards")
+    except Exception as e:  # noqa: BLE001
+        print(f"others' wide ledger rows not written: {type(e).__name__}: {e}")
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def wrap_for(wrap: dict | None, roster_id) -> dict | None:
+    """The owner's wrap through wrap.for_roster like every other team's (board parity row 10)."""
+    if not wrap:
+        return wrap
+    import wrap as W
+    return W.for_roster(wrap, roster_id, roster_id)
+
+
+def others_only(args) -> None:
+    """The second publish's build (.github/workflows/others.yml, after the owner's deploy): rebuild the shared Ctx from
+    the cache the owner's run left, then the other 11 boards into data/boards, .cache/boards and data/teams.json.
+    Never writes data/board.json, data/ledger_board.json, signals, usage or the owner's wide ledger (the owner's step
+    published those), never the owner's data/boards file; writes the other boards' wide rows to
+    data/ledger_wide_others.json (others_wide; `ledger.py update-others` folds them in). Exits 0 whatever fails: the
+    owner's board is already live, and a team not built keeps its last good board with the reason in teams.json."""
+    t0 = time.monotonic()
+    out = args.out or ROOT / "data" / "board.json"
+    boards_dir = out.parent / "boards"
+    try:
+        (out.parent / LW.LEDGER_WIDE_OTHERS).unlink()     # never a stale run's rows, whatever fails below
+    except OSError:
+        pass
+    try:
+        inputs = gather(week=args.week)
+        owner_id = inputs.roster_id
+        if not LB.rosters_of(inputs):
+            print("others-only: no league rosters, nothing to build")
+            return
+        # Every board's warnings start from the same list as the owner's step's snapshot (before the season guard,
+        # which stays on the owner's board only).
+        base_warnings = list(inputs.warnings)
+        inputs.all_teams = True
+        ctx = Ctx(inputs)
+        base_warnings.extend(w for w in inputs.warnings[len(base_warnings):] if w not in base_warnings)   # row 13
+        t_ctx = time.monotonic() - t0
+        seconds = args.others_budget if args.others_budget is not None else LB.budget()
+        wide = others_wide(ctx, inputs, owner_id, out.parent)
+        status = LB.build_others(inputs, ctx, boards_dir, owner_id, base_warnings, seconds, build=board_with_clock,
+                                  on_board=(lambda rid, b: wide.add_board(b)) if wide is not None else None)
+        write_others_wide(wide, owner_id, out.parent, now=getattr(inputs, "now", None))
+        idx = LB.teams_index(inputs, owner_id, status, boards_dir)
+        (out.parent / "teams.json").write_text(json.dumps(idx, indent=1))
+        built = sum(1 for s in status.values() if s.get("built"))
+        print(f"others-only: {built} of {len(status)} built; data and Ctx {t_ctx:.0f}s, boards "
+              f"{time.monotonic() - t0 - t_ctx:.0f}s (budget {seconds:.0f}s); "
+              f"{sum(1 for t in idx['teams'] if t.get('stale'))} kept their last board")
+    except Exception as e:  # noqa: BLE001 - the owner's board is already published; this never fails the run
+        print(f"others-only: stopped ({type(e).__name__}: {e}); every other team keeps its last good board")
 
 
 if __name__ == "__main__":

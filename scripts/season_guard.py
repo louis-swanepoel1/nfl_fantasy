@@ -12,6 +12,9 @@ misses by more). The first week that is at least the GUARD_MIN_WEEKS-th graded w
 numbers) with protocol.clearly_worse(z) is the fire. The cut is protocol.SEASON_BLOCK_Z, read through
 protocol.clearly_worse only (exactly the cut does not fire; None never fires). The path is kept in full, before
 and after the fire.
+A monitor may instead watch rest-of-season totals (rule.measure "ros_sum"; owner, 29 Dec 2026: "Rest-of-season
+totals (Recommended)", later_delivery): at each graded week the rows so far are summed per (player, origin week)
+and d is on those totals, clustered by team-season (reports/season_guard.md "Rest-of-season totals").
 
 One format, read and written by everything (data/season_guard.json, tracked on main and not deployed; the
 weekly job's state guard/season_guard_state.json on the blend-train branch; its CI copy .cache/season_guard.json):
@@ -70,6 +73,17 @@ ANSWERS = ("off", "keep")
 GUARD_MIN_CASES = 6      # nested pick 8/6/6/6 (2023-26), 1 held-out false fire (bar <= 1: pass); all six seasons: 6
 
 KINDS = ("monitor", "monitor_cases", "tally")
+# What a monitor's rows are scored on (rule key "measure"; owner, 29 Dec 2026: "Rest-of-season totals (Recommended)"
+# for later_delivery, reports/season_guard.md "Rest-of-season totals (29 Dec 2026)"):
+#   weekly   each row on its own (the default; every entry before 29 Dec 2026)
+#   ros_sum  rest-of-season totals: rows grouped by (key, origin week), each group's off, on and actual summed over
+#            its target weeks graded so far, one paired row per group, clustered by its team-season (team_season)
+MEASURES = ("weekly", "ros_sum")
+
+
+def team_season(season, team) -> str:
+    """The team-season cluster key of a ros_sum row ('2026:KC')."""
+    return f"{int(season)}:{team}"
 
 
 def _rule_read(rule) -> dict:
@@ -88,11 +102,19 @@ def _rule_read(rule) -> dict:
         raise ValueError("the guard's cut is protocol.SEASON_BLOCK_Z; no second cut")
     if rule.get("rows", "all") != "all":
         raise ValueError(f"unknown guard rows {rule.get('rows')!r}")
+    measure = rule.get("measure", "weekly")
+    if measure not in MEASURES:
+        raise ValueError(f"unknown guard measure {measure!r}")
+    if measure != "weekly" and kind != "monitor":
+        raise ValueError(f"the {measure!r} measure is for kind 'monitor' only, not {kind!r}")
     if kind == "monitor":
         n = rule.get("min_weeks", GUARD_MIN_WEEKS)
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ValueError(f"min_weeks must be a positive whole number, not {n!r}")
-        return {"min_weeks": n, "min_cases": 1, "squared": False, "flags": True}
+        out = {"min_weeks": n, "min_cases": 1, "squared": False, "flags": True}
+        if measure != "weekly":
+            out["measure"] = measure
+        return out
     if kind == "tally":
         return {"min_weeks": 1, "min_cases": 1, "squared": True, "flags": False}
     n = rule.get("min_cases", GUARD_MIN_CASES)
@@ -104,6 +126,12 @@ def _rule_read(rule) -> dict:
 def _rule(rule) -> int:
     """The rule's min_weeks (1 for the case kinds), after checking it is a rule this module knows."""
     return _rule_read(rule)["min_weeks"]
+
+
+def is_ros_sum(entry_or_rule) -> bool:
+    """True for a monitor on rest-of-season totals (rule.measure "ros_sum"): the words say so."""
+    r = entry_or_rule.get("rule", entry_or_rule) if isinstance(entry_or_rule, dict) else None
+    return isinstance(r, dict) and r.get("measure") == "ros_sum"
 
 
 def is_cases(entry_or_rule) -> bool:
@@ -120,18 +148,45 @@ def _row(r):
     return int(w), c, float(off), float(on), float(y)
 
 
+def _ros_row(r):
+    """A ros_sum row: (week, cluster, off, on, actual, (key, origin)); week = the target week (graded when it is
+    played), origin = the week the values were published, key = the player."""
+    if isinstance(r, dict):
+        w, o, k, c, off, on, y = r["week"], r["origin"], r["key"], r["cluster"], r["off"], r["on"], r["actual"]
+    else:
+        w, o, k, c, off, on, y = r
+    return int(w), c, float(off), float(on), float(y), (str(k), int(o))
+
+
+def _totals(sub) -> list:
+    """ros_sum: the rows so far grouped by (key, origin), off, on and actual summed per group (math.fsum), one
+    (week, cluster, off, on, actual) row per group, clustered by the group's first row's cluster (its team-season)."""
+    groups = {}
+    for t in sub:
+        groups.setdefault(t[5], []).append(t)
+    return [(g[0][0], g[0][1], math.fsum(t[2] for t in g), math.fsum(t[3] for t in g), math.fsum(t[4] for t in g))
+            for _, g in sorted(groups.items())]
+
+
 def walk(rows, min_weeks: int = GUARD_MIN_WEEKS, min_cases: int = 1, squared: bool = False,
-         flags: bool = True) -> dict:
+         flags: bool = True, measure: str = "weekly") -> dict:
     """The one walk behind every rule (evaluate) and every derivation (scripts/dev/adoptguard/min_cases.py).
     rows: (week, cluster, off, on, actual). For each graded week w in order, d on the rows with week <= w through
     stats.paired_diff clustered by team-game (squared: the case form). The fire is the first week that is at
-    least the min_weeks-th graded week, with at least min_cases rows so far and protocol.clearly_worse(z)."""
-    rows = sorted((_row(r) for r in rows), key=lambda t: t[0])
+    least the min_weeks-th graded week, with at least min_cases rows so far and protocol.clearly_worse(z).
+    measure "ros_sum": rows (week, origin, key, cluster, off, on, actual) are first summed per (key, origin) over
+    the weeks <= w (_totals), so d is on rest-of-season totals so far, clustered by team-season; rows = groups."""
+    if measure not in MEASURES:
+        raise ValueError(f"unknown guard measure {measure!r}")
+    ros = measure == "ros_sum"
+    rows = sorted((_ros_row(r) if ros else _row(r) for r in rows), key=lambda t: t[0])
     weeks = sorted({t[0] for t in rows})
     loss = (lambda e: e * e) if squared else abs
     path, flag = [], None
     for i, w in enumerate(weeks):
         sub = [t for t in rows if t[0] <= w]
+        if ros:
+            sub = _totals(sub)
         d = ST.paired_diff([t[2] - t[4] for t in sub], [t[3] - t[4] for t in sub], [t[1] for t in sub],
                            squared=squared)
         points = math.fsum(loss(t[2] - t[4]) - loss(t[3] - t[4]) for t in sub)
@@ -152,7 +207,9 @@ def evaluate(pairs, rule) -> dict:
     owner}; path has one row per graded week, {week, rows, points, z}: points = the season-to-date sum of
     loss(off err) - loss(on err) (negative = more miss with the change; loss |e|, or e^2 for the case kinds, whose
     rows also carry played and said), z = stats.paired_diff's (None when too few team-games). An unknown rule
-    kind raises ValueError. One code path for every kind (walk)."""
+    kind raises ValueError. One code path for every kind (walk). rule.measure "ros_sum" (kind monitor only): the
+    rows are dicts {week (target week), origin, key, cluster (team_season), off, on, actual}, scored on each
+    (key, origin)'s rest-of-season total so far; path rows count groups."""
     st = walk(pairs, **_rule_read(rule))
     st.update(told=_told(), owner=None)
     return st
@@ -537,11 +594,36 @@ def _derived_qbstat_applied(switch: dict) -> bool:
     return not DQ.ON
 
 
+def _derived_keyrole_applied(switch: dict) -> bool:
+    """derived_keyrole_value: applied once derived_keyrole is off or none of switch['remove'] (constant names such
+    as "returns.LEAD") is served (scripts/derived_keyrole.py: ON, SERVED). A name it has no derived value for
+    raises (pending, never "switched off")."""
+    import derived_keyrole as DK
+    rm = _remove(switch)
+    unknown = [r for r in rm if r not in DK.DERIVED]
+    if unknown:
+        raise ValueError(f"unknown derived_keyrole constant(s) {unknown}")
+    return (not DK.ON) or not any(r in DK.SERVED for r in rm)
+
+
+def _derived_later_applied(switch: dict) -> bool:
+    """derived_later_value: applied once derived_later is off or none of switch['remove'] (constant names such as
+    "delivery.MIN_LEVEL") is served (scripts/derived_later.py: ON, SERVED). A name it has no derived value for
+    raises (pending, never "switched off")."""
+    import derived_later as DLR
+    rm = _remove(switch)
+    unknown = [r for r in rm if r not in DLR.DERIVED]
+    if unknown:
+        raise ValueError(f"unknown derived_later constant(s) {unknown}")
+    return (not DLR.ON) or not any(r in DLR.SERVED for r in rm)
+
+
 # What "applied" means per switch kind, read from the live code or data (an unknown kind is never applied: still
 # pending). "Applied" = the change is off for every position the entry names; nothing here writes a switch.
 APPLIED = {"share_split_pos": _share_split_applied, "hurt_served_week_pos": _hurt_served_applied,
            "own_switch_pos": _own_switch_applied, "mate_mix_pos": _mate_mix_applied,
-           "line_estimate_reader": _line_estimate_applied, "derived_qbstat_value": _derived_qbstat_applied}
+           "line_estimate_reader": _line_estimate_applied, "derived_qbstat_value": _derived_qbstat_applied,
+           "derived_keyrole_value": _derived_keyrole_applied, "derived_later_value": _derived_later_applied}
 
 
 def applied(entry) -> bool:
@@ -552,6 +634,11 @@ def applied(entry) -> bool:
         return bool(fn and fn(sw))
     except Exception:  # noqa: BLE001  (unreadable: say pending, never "switched off")
         return False
+
+
+def _lab_at(entry) -> str:
+    """The label with what is watched: 'Later-week delivery settings, rest-of-season totals' for a ros_sum entry."""
+    return f"{_label(entry)}, rest-of-season totals" if is_ros_sum(entry) else _label(entry)
 
 
 def _at(entry, row) -> str:
@@ -575,15 +662,20 @@ def page_line(entry, season) -> str | None:
     already off (applied, no answer) has nothing to warn about: None."""
     word = answer_of(entry, season)
     if word == "off":
-        return None if applied(entry) else _fit(f"{_label(entry)}: off on the owner's word, switch PR pending.")
+        return None if applied(entry) else _fit(f"{_lab_at(entry)}: off on the owner's word, switch PR pending.")
     r = _fire_row(entry, season)
     if r is None or word == "keep" or applied(entry):
         return None
-    lab, z = _label(entry), _fz(r.get("z"))
+    lab, z = _lab_at(entry), _fz(r.get("z"))
     if is_cases(entry):
         return _fit(f"{lab}: {_tally(r)}, worse than chance 0 (z {z} after {_at(entry, r)}): see the Wrap.",
                     f"{lab}: {_tally(r)}, worse than chance 0: see the Wrap.",
                     f"{lab} has missed by more this season: see the Wrap.")
+    if is_ros_sum(entry):
+        lab = _label(entry)
+        return _fit(f"{lab}: rest-of-season totals have missed by more this season (z {z} after {_at(entry, r)}): "
+                    f"see the Wrap.",
+                    f"{lab}: rest-of-season totals have missed by more this season: see the Wrap.")
     return _fit(f"{lab} has missed by more this season (z {z} after {_at(entry, r)}): see the Wrap.",
                 f"{lab} has missed by more this season: see the Wrap.")
 
@@ -591,7 +683,7 @@ def page_line(entry, season) -> str | None:
 def wrap_line(entry, season) -> str | None:
     """One line a week once the season has a path; 'not evaluated' for an entry that could not be read. The case
     form says cases, not weeks, with the running tally ('1 of 17 played, said 42%')."""
-    lab = _label(entry)
+    lab = _lab_at(entry)
     if isinstance(entry, dict) and entry.get("state") == NOT_EVALUATED:
         return _fit(f"{lab}: not evaluated this week.")
     last = latest(entry, season)
@@ -630,7 +722,8 @@ def wrap_line(entry, season) -> str | None:
 
 
 # ------------------------------------------------------------------ the ledger kinds (no second model)
-# Three switch kinds read their off and on numbers from the private ledger's graded rows (grade_ledger.entry_row),
+# Three switch kinds read their off and on numbers from the private ledger's graded rows (grade_ledger.entry_row)
+# (a fourth, the rest-of-season kind ROS_LEDGER_KINDS below, from the rows' frozen later weeks),
 # so they cost no training minutes: the weekly job's state holds only the arm kinds (share_split_pos). Their
 # seasons live in LEDGER_STATE, written where grade_ledger grades (write_ledger_state) and merged by load_merged.
 LEDGER_KINDS = ("hurt_served_week_pos", "own_switch_pos", "mate_mix_pos")
@@ -692,13 +785,93 @@ def ledger_pairs(entry: dict, rows) -> tuple[list[dict], dict]:
     return out, missing
 
 
-def ledger_update(entries_doc: dict, season, rows) -> dict:
+# The rest-of-season kind (owner, 29 Dec 2026: "Rest-of-season totals (Recommended)"; reports/season_guard.md
+# "Rest-of-season totals (29 Dec 2026)", "Live path"): later_delivery's off and on totals come from the ledger's
+# frozen origin entries (ledger.ros_fields: ros_weekly, ros_if_plays, ros_delivery), its actuals from Sleeper's
+# stat lines for each target week graded so far. Only an entry whose rule.measure is "ros_sum".
+ROS_LEDGER_KINDS = ("derived_later_value",)
+
+
+def is_ros_ledger(entry) -> bool:
+    """True for an entry the ledger's rest-of-season rows evaluate (a ROS_LEDGER_KINDS switch on ros_sum)."""
+    return isinstance(entry, dict) and (entry.get("switch") or {}).get("kind") in ROS_LEDGER_KINDS \
+        and is_ros_sum(entry)
+
+
+def _off_today(if_plays: float, horizon: int) -> float:
+    """What main served before the switch for a later week: the if-plays number x delivery.TABLE_TODAY's pooled
+    factor h weeks out (the last one beyond), rounded as delivery.deliver rounds."""
+    import delivery as DL
+    pooled = DL.TABLE_TODAY["pooled"]
+    return round(if_plays * float(pooled[min(int(horizon), max(pooled))]), 2)
+
+
+def ledger_ros_pairs(entry: dict, origin_rows, actual_of, graded_weeks=None) -> tuple[list[dict], dict]:
+    """(pairs, missing) for a ros_sum entry from the ledger (pure apart from actual_of):
+      origin_rows   graded ledger rows (grade_ledger.entry_row: frozen before his kickoff in their week w0) with
+                    ros_weekly, ros_if_plays and ros_delivery ({week: value}); rows without ros_delivery are
+                    skipped (an absence-priced card, a DEF: off = on there)
+      actual_of     (player id, week, pos) -> Sleeper's scored points under league scoring (0 when he did not
+                    play), or None when unreadable: counted in missing {week: rows} and left out, never filled in
+      graded_weeks  the target weeks graded so far (default: the weeks of origin_rows); later weeks are ignored
+    One row per (player, w0, delivered week t > w0 graded): on = ros_weekly[t] (the published delivered value),
+    off = ros_if_plays[t] x delivery.TABLE_TODAY pooled at t - w0 (_off_today), cluster = team_season(season,
+    team) of the origin row, key = the player id, origin = w0, week = t."""
+    from weekkeys import wk_get, wk_items
+    if not is_ros_ledger(entry):
+        raise ValueError(f"{(entry.get('switch') or {}).get('kind')!r} on {entry.get('rule')!r} is not a "
+                         "rest-of-season ledger entry")
+    pos = _positions(entry)
+    rows = [r for r in origin_rows or [] if isinstance(r, dict)]
+    graded = {int(w) for w in (graded_weeks if graded_weeks is not None else {r.get("week") for r in rows})
+              if w is not None}
+    out, missing, seen = [], {}, set()
+    for r in rows:
+        fac = r.get("ros_delivery")
+        if not isinstance(fac, dict) or not fac or r.get("week") is None or not r.get("team") \
+                or r.get("season") is None or ("all" not in pos and r.get("pos") not in pos):
+            continue
+        w0, pid = int(r["week"]), str(r.get("id"))
+        if (pid, w0) in seen:                 # one origin per player-week (the owner's row wins: it comes first)
+            continue
+        seen.add((pid, w0))
+        cluster = team_season(r["season"], r["team"])
+        for t, _f in wk_items(fac):
+            if t <= w0 or t not in graded:
+                continue
+            on, ip = wk_get(r.get("ros_weekly"), t), wk_get(r.get("ros_if_plays"), t)
+            if not (_num(on) and _num(ip)):
+                continue                      # no number published for that week (a bye listed as None)
+            y = actual_of(pid, t, r.get("pos"))
+            if not _num(y):
+                missing[t] = missing.get(t, 0) + 1
+                continue
+            out.append({"week": t, "origin": w0, "key": pid, "cluster": cluster,
+                        "off": _off_today(float(ip), t - w0), "on": float(on), "actual": float(y)})
+    return out, missing
+
+
+def ledger_update(entries_doc: dict, season, rows, actual_of=None, graded_weeks=None) -> dict:
     """Pure: {version, season, changes} with each ledger-kind entry's season re-evaluated from the graded rows
     (update: the one evaluator; a flag stays for the season), plus audit keys 'missing_off' ({week: rows}) and
-    'missing_weeks' (weeks with any row lacking the off number). Entries that are not ledger kinds are left out."""
+    'missing_weeks' (weeks with any row lacking the off number). Entries that are not ledger kinds are left out.
+    A rest-of-season entry (is_ros_ledger) is evaluated from ledger_ros_pairs(rows, actual_of, graded_weeks), its
+    audit keys 'missing_actual' and 'missing_weeks' (target weeks with an actual unread); without actual_of it is
+    carried over as held (no season re-evaluated)."""
     changes = []
     for e in (entries_doc or {}).get("changes") or []:
         if not isinstance(e, dict) or e.get("state") == NOT_EVALUATED:
+            continue
+        if is_ros_ledger(e):
+            if actual_of is None:
+                changes.append(copy.deepcopy(e))
+                continue
+            pairs, missing = ledger_ros_pairs(e, rows, actual_of, graded_weeks)
+            new = update(e, season, pairs)
+            st = new["seasons"][str(int(season))]
+            st["missing_actual"] = {str(w): n for w, n in sorted(missing.items())}
+            st["missing_weeks"] = sorted(missing)
+            changes.append(new)
             continue
         if (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
             continue
@@ -711,9 +884,11 @@ def ledger_update(entries_doc: dict, season, rows) -> dict:
     return {"version": 1, "season": int(season), "changes": changes}
 
 
-def write_ledger_state(season, rows, entries=DEFAULT, path=None) -> tuple[bool, list[str]]:
+def write_ledger_state(season, rows, entries=DEFAULT, path=None, actual_of=None,
+                       graded_weeks=None) -> tuple[bool, list[str]]:
     """(written, notes): the ledger kinds' seasons from grade_ledger's graded rows into LEDGER_STATE, atomically, a
-    flag of the same season already there kept (keep_flag). Never raises; changes no switch."""
+    flag of the same season already there kept (keep_flag). actual_of and graded_weeks feed the rest-of-season
+    entries (ledger_ros_pairs). Never raises; changes no switch."""
     notes = []
     try:
         path = Path(path or ledger_state_path())
@@ -729,15 +904,19 @@ def write_ledger_state(season, rows, entries=DEFAULT, path=None) -> tuple[bool, 
         for e in base["changes"]:      # the old seasons first, so update keeps what was told and the flag
             if e.get("id") in held:
                 e["seasons"] = copy.deepcopy(held[e["id"]].get("seasons") or {})
-        out = ledger_update(base, season, rows)
+        out = ledger_update(base, season, rows, actual_of, graded_weeks)
         _, w2 = _check(copy.deepcopy(out), path.name)
         if w2:
             return False, [f"season guard (ledger): not written ({w2[0]})"]
         _atomic(path, _dump(out))
         for e in out["changes"]:
-            st = e["seasons"][str(int(season))]
+            st = (e.get("seasons") or {}).get(str(int(season)))
+            if st is None:
+                notes.append(f"season guard (ledger): {e['id']} {season}: not evaluated (no actuals passed)")
+                continue
+            what = "actual missing" if is_ros_ledger(e) else "off number missing"
             notes.append(f"season guard (ledger): {e['id']} {season}: {st['state']}, {len(st['path'])} weeks"
-                         + (f", off number missing in weeks {st['missing_weeks']}" if st["missing_weeks"] else ""))
+                         + (f", {what} in weeks {st['missing_weeks']}" if st.get("missing_weeks") else ""))
         return True, notes
     except Exception as ex:  # noqa: BLE001  (never a failed grade)
         return False, notes + [f"season guard (ledger): failed softly ({type(ex).__name__}: {ex})"]
@@ -756,7 +935,8 @@ def _merge_ledger(doc: dict, ledger_path) -> tuple[dict, list[str]]:
     out = []
     for e in doc["changes"]:
         s = held.get(e.get("id")) if isinstance(e, dict) else None
-        if s is None or e.get("state") == NOT_EVALUATED or (e.get("switch") or {}).get("kind") not in LEDGER_KINDS:
+        if s is None or e.get("state") == NOT_EVALUATED or not \
+                ((e.get("switch") or {}).get("kind") in LEDGER_KINDS or is_ros_ledger(e)):
             out.append(e)
         else:
             out.append(with_answers(dict(e, seasons=copy.deepcopy(s.get("seasons") or {}))))
