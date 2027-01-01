@@ -1088,7 +1088,9 @@ try {
         if (t === null) fail.push(`${scheme}/waivers: a no-stakes week has no line saying so`);
         else if (!/No moves needed this week/.test(t) || (why && !t.toLowerCase().includes(why.slice(0, 20).toLowerCase()))) fail.push(`${scheme}/waivers: the no-stakes line reads "${t}", not "No moves needed this week" and its reason`);
       }
-      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
+      // The one exception: How this works names the keeper row's experts' price source (owner, 29 Dec 2026), no number.
+      const txtAdp = view === "about" ? txt.replace("the round where FantasyPros' consensus ADP has him", "") : txt;
+      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txtAdp)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
       if (view !== "about") await noOldWarning(page, `${scheme}/${view}`);
