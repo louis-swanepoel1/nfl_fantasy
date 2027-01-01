@@ -984,8 +984,8 @@ def gain_words(gain_week, gain_ros, final: bool = False, from_txt: str = "", lat
 def claim_words(verb: str, to: str | None, drop: str | None) -> str:
     """"Claim Turpin for $1 to start over Waddle; drop Price": the action, its reason (waivers.add_reason's
     "to"), then the drop. Without a reason the old ", drop Price"."""
-    if to and drop and to.endswith(f" over {drop}"):     # a K/DEF switch replaces the one it drops
-        return f"{verb} {to[:-len(drop)]}and drop {drop}"
+    if to and drop and to.endswith(f" over {drop}"):     # a K/DEF switch replaces the one it drops: "to replace Bengals"
+        return f"{verb} to replace {drop}"
     if to:
         return f"{verb} {to}" + (f"; drop {drop}" if drop else "")
     return f"{verb}, drop {drop}" if drop else verb
@@ -1094,19 +1094,23 @@ def waivers_plan(b: dict) -> list[dict]:
         if now and later_only and not on_bye(b, s):
             # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),
             # so he is a claim at the next run, never "Add now".
-            text = claim_words(f"Claim {an} at the next run", to, drop and short(drop))
+            verb = f"Claim {an} at the next run"
         elif now:
-            text = claim_words(f"Add {an} now", to, drop and short(drop))
+            verb = f"Add {an} now"
         elif str(ids[0]) in go_for_it and (s.get("bid") or 0) > 0:
             # Go for it (scripts/go_for_it.py): the claim leads with it, the bid being this league's price to win.
-            text = claim_words(f"Go for it on {an}: bid ${s.get('bid', 0):g}", to, drop and short(drop))
+            verb = f"Go for it on {an}: bid ${s.get('bid', 0):g}"
         else:
-            text = claim_words(f"Claim {an} for ${s.get('bid', 0):g}", to, drop and short(drop))
+            verb = f"Claim {an} for ${s.get('bid', 0):g}"
+        text = claim_words(verb, to, drop and short(drop))
         # Once his game has kicked off he can't play for me this week: a this-week-only move goes, and
         # a move valued on later weeks is a claim at the next run, said without this week's numbers.
         later = None
         if not one and not later_only and not final:
-            later_text = text if not now else claim_words(f"Claim {an} at the next run", to, drop and short(drop))
+            # A reason that is this week's (starts now, covers a starter in doubt, blocks this week's opponent) is
+            # gone with his kickoff: the later claim says only the action and the drop.
+            later_to = None if (s.get("add_reason") or {}).get("kind") in ("start_now", "auto_sub", "block") else to
+            later_text = claim_words(verb if not now else f"Claim {an} at the next run", later_to, drop and short(drop))
             later_why = (f"His game has kicked off, so he helps from next week: {s['gain_ros']:+.1f} a week"
                          f"{f' over {short(drop)}' if drop else ''} rest of season")
             if not now and num(s.get("likely")) is not None:

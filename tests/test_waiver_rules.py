@@ -357,6 +357,21 @@ class ClaimSuggestionReason(unittest.TestCase):
         self.assertLessEqual(len(out[0]["text"]), 140)
         self.assertNotIn("slot", (out[0]["text"] + out[0]["why"]).lower())
 
+    def test_a_switch_replaces_the_one_it_drops(self):
+        """A K/DEF switch whose reason names the drop reads "to replace Bengals", never "to start over and drop"."""
+        self.assertEqual(suggestions.claim_words("Claim Bills for $2", "to start over Bengals", "Bengals"),
+                         "Claim Bills for $2 to replace Bengals")
+
+    def test_after_kickoff_drops_this_weeks_reason(self):
+        """Once his game kicks off he helps from next week: the later claim never says he starts over anyone now."""
+        row = _row("starter now", [_wk(16, True, ["Jaylen Waddle"])], ["Jaylen Waddle"])
+        st = _turpin_step(waivers.add_reason(row), gain_ros=1.2)
+        st["this_week_only"] = False
+        st["add"]["kickoff_utc"] = "2027-01-03T18:00:00Z"
+        out = suggestions.waivers_plan(_board([st], final=False))
+        self.assertEqual(out[0]["text"], "Claim Turpin for $1 to start over Waddle; drop Price")
+        self.assertEqual(out[0]["after_kickoff"]["text"], "Claim Turpin for $1, drop Price")
+
     def test_gamble_is_never_a_claim(self):
         g = waivers.add_reason(_row("bench"))
         self.assertEqual(suggestions.waivers_plan(_board([_turpin_step(g, cls="bench")])), [])
