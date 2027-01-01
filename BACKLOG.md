@@ -125,6 +125,17 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 
 ## 3. Research queue (run weekly)
 
+### Fable start list: Sat 2 Jan 2027, 13:00 SAST reset (owner, 1 Jan 2027)
+- **Owner** (1 Jan, verbatim): "Leave all work where fable is needed for tomorrow when tokens reset. Make a list so we start asap"
+- **Until the reset:** no Fable work and no new research; builds only (projection under the score; keeper-ADP display round 2). Trigger trig_01F1ERfSEr1cMqVraZsS7z7v fires 13:05 SAST and starts this list.
+1. **Fable re-checks of Opus-run steps** (owner 29 Dec), two at a time, each a fresh checker re-running scorer/tests from committed code: job 8 derive-small-bars (NEIGHBOURS 36 live, PR 169); on-time-builds (PR 172); delivery-on r1+r2 (PR 173); shared-pick-right (PR 171); private-assets (PR 174); board-parity r2 (PR 175); others-ledger r1 (PR 176); faster-smoke r1 (PR 177); keeper-adp r2 if its steps ran on Opus. Overturned live work -> owner card.
+2. **DEF reads low** (Week 16: 71% beat our number, z +2.3; season 60%, z +1.7): DEF calibration research, pre-registered primary.
+3. **Season-end full check** once Week 17 is graded (about Tue 5 Jan): every adopted change, the build-state replay (approved 29 Dec), the TE blend and card-range soft flags, and P5 projection-sort test (free agents Sleeper ranks high).
+4. **Derivation job 9:** Base and Blend input shapes.
+5. **nflverse unused-data review** (owner 29 Dec): every release/column we don't read, point-in-time check, ranked by chance of helping.
+6. **Off-season model research:** O6 McConkey share input; O7 lead backs in wind/indoors; O8 why 2024/2026 starters run over our number; O9 "All in" trigger (stud lost early, one clear heir); Warren later weeks held flat; the experts' preseason rank as a keeper input (judged on 2027).
+- **Builds that don't need Fable (Opus, any time):** value future-season picks in trade_tools (owner's 2028-for-2027 6th swap); league template round 2; keeper bars wiring (DYN_MAX_AGE 330, off); open PRs for job 7, one-source follow-up, full-check-4wk, keeper-adp reports.
+
 ### Projection under the score; keepers vs experts; getting a 6th (owner, 1 Jan 2027)
 - **Owner** (1 Jan, verbatim): "For the suggested keepers, how do they compare to the expert adp? Caleb for a 6th could be good, but how do I get one? Trade someone's 6th for mine of next year? Also, when looking at "this week", when I select a player, I want his projection to come up small under what he actually received. Like in the black circle I drawded in the screenshot"
 - **Page change (simple, top of the plan):** an opened played row shows his pre-kickoff projection small under the scored number (right column), e.g. 16.9 over "Proj 8.7"; the separate "Projected 8.7 before kickoff" line goes (one fact, one place). Job started 1 Jan.
