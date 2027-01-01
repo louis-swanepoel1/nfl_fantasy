@@ -654,6 +654,21 @@ def update_signals(sig: dict, ledger_dir: Path, now: datetime | None = None) -> 
             book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
                          "source_updated_at": cl.get("source_updated_at"), "season": cl.get("season"),
                          "cols": cl.get("cols"), "rows": cl["rows"]})
+    ap = sig.get("adp")
+    if ap and ap.get("fetched_at"):
+        # The experts' keeper price (scripts/adp.py, adp.signal): each day's read of next season's consensus PPR ADP,
+        # kept point in time for the registered keeper test (reports/registry/keeper_ecr_2027_20270101.jsonl). A copy
+        # is kept when its state or rows differ from the last one kept; an unchanged read only moves
+        # `last_fetched_at`. FantasyPros' numbers stay in this private ledger, never on a public board.
+        book = rec.setdefault("adp", [])
+        at = ap["fetched_at"]
+        last = book[-1] if book else None
+        if last and last.get("state") == ap.get("state") and last.get("rows") == ap.get("rows") \
+                and last.get("as_of") == ap.get("as_of"):
+            last["last_fetched_at"] = max(last.get("last_fetched_at") or "", at)
+        else:
+            book.append({"first_seen": stamp, "fetched_at": at, "last_fetched_at": at,
+                         **{k: ap.get(k) for k in ("season", "state", "as_of", "sources", "n_rows", "rows")}})
     ln = sig.get("lines")
     if ln:
         # The book's look-ahead line for every game still to come, as each build read it (ledger_wide.lookahead_lines;
@@ -823,7 +838,8 @@ def main() -> None:
             print(f"signals: {len(srec['ecr'])} ECR scrapes, {len(srec['trending'])} trending snapshots, "
                   f"news for {len(srec.get('news') or {})} players, "
                   f"written news for {len(srec.get('news_text') or {})}, "
-                  f"{len(srec.get('callers') or [])} play-caller list copies")
+                  f"{len(srec.get('callers') or [])} play-caller list copies, "
+                  f"{len(srec.get('adp') or [])} experts' keeper price copies")
     frozen = sum(1 for e in rec["players"].values() if e.get("frozen"))
     lg = rec.get("league") or {}
     size = path_for(Path(sys.argv[3]), rec["season"], rec["week"]).stat().st_size
