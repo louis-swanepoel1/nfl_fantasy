@@ -1,0 +1,975 @@
+{
+ "rows": [
+  {
+   "n": 1,
+   "where": "scripts/own_model.py:263",
+   "constant": "DEFAULTS om_yrs 3.0 (fill when the draft year is unknown)",
+   "source": "no source found",
+   "reader_base": "RB (om_yrs); WR (om_yrs); TE (om_yrs)",
+   "reader_blend": "RB: A4 (1), H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (binds only on rows without a draft year)",
+   "idea": ""
+  },
+  {
+   "n": 2,
+   "where": "scripts/own_model.py:263",
+   "constant": "DEFAULTS snap4 0.6",
+   "source": "matrix.SNAP_DEFAULT",
+   "reader_base": "RB (snap4); WR (snap4); TE (snap4)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "DERIVED",
+   "citation": "reports/research_calib_season.md Part A (constants_status row 14: SNAP_DEFAULT measured, stands)",
+   "idea": ""
+  },
+  {
+   "n": 3,
+   "where": "scripts/own_model.py:264",
+   "constant": "DEFAULTS om_k_ppa 2.97",
+   "source": "code comment: league mean points a try, 2021-26",
+   "reader_base": "K (om_k_ppa)",
+   "reader_blend": "none",
+   "status": "DERIVED",
+   "citation": "a data mean by definition (comment); K priors in reports/research_kdef_priors.md (constants_status row 15)",
+   "idea": ""
+  },
+  {
+   "n": 4,
+   "where": "scripts/own_model.py:134",
+   "constant": "W15_MPH 15.0",
+   "source": "reports/research_strong_wind.md",
+   "reader_base": "none",
+   "reader_blend": "none",
+   "status": "MOOT",
+   "citation": "switch own_model.WIND15_POS = () (off): om_w15 is in no FEATURES list",
+   "idea": ""
+  },
+  {
+   "n": 5,
+   "where": "scripts/own_model.py:333",
+   "constant": "SHRINK_K 3.0",
+   "source": "code comment",
+   "reader_base": "RB (om_shr); WR (om_shr); TE (om_shr)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1); WR: L2 (1), M1 (1); TE: L2 (1), M1 (1)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11)",
+   "idea": ""
+  },
+  {
+   "n": 6,
+   "where": "scripts/own_model.py:334",
+   "constant": "PREV_W 0.5 (R4: RB 0.3125)",
+   "source": "code comment",
+   "reader_base": "RB (om_shr); WR (om_shr, om_ret); TE (om_shr)",
+   "reader_blend": "RB: H5 (13), L2 (13), M1 (7); WR: L2 (13), M1 (9); TE: L2 (13), M1 (5)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11)",
+   "idea": ""
+  },
+  {
+   "n": 7,
+   "where": "scripts/own_model.py:335",
+   "constant": "PRIOR_PPG QB 10 / RB 5 / WR 5 / TE 4",
+   "source": "no source found",
+   "reader_base": "RB (om_shr, om_ntd); WR (om_shr, om_ntd); TE (om_shr, om_ntd)",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (2); WR: L2 (2), M1 (2); TE: L2 (2), M1 (2)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11)",
+   "idea": ""
+  },
+  {
+   "n": 8,
+   "where": "scripts/own_model.py:336",
+   "constant": "FORM_HL half-lives (1, 2, 3, 4)",
+   "source": "code comment",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (12), L2 (12), M1 (6); WR: L2 (12), M1 (8); TE: L2 (12), M1 (4)",
+   "status": "UNDERIVED",
+   "citation": "R4's proxy read scale 3 at its grid edge (constants_status row 11): not derived",
+   "idea": "FORM_HL"
+  },
+  {
+   "n": 9,
+   "where": "scripts/own_model.py:337",
+   "constant": "PPC_PRIOR / PPT_PRIOR (points a carry / a target)",
+   "source": "no source found",
+   "reader_base": "RB (om_xpts_cq); WR (om_xpts_cq); TE (om_xpts_q)",
+   "reader_blend": "RB: L2 (2), L3 (1), M1 (2), champ (2); WR: L2 (2), M1 (2), _unserved:champ (2); TE: L2 (2), M1 (2), champ (2)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11) (as a scale: RB 0.75)",
+   "idea": ""
+  },
+  {
+   "n": 10,
+   "where": "scripts/own_model.py:373",
+   "constant": "QB_MIN_ATT 10, QB_START_SHARE 0.8, QB_K 8, QB_K_CR 120, QB_K_POS, QB_DECAY 0.75, QB_MAX_STARTS 50, QB_PRIOR_STARTS 8",
+   "source": "code comments; own_model_exp2.json",
+   "reader_base": "RB (om_qvol, om_qcr, om_xpts_cq); WR (om_xpts_cq); TE (om_xpts_q)",
+   "reader_blend": "RB: L2 (6), L3 (1), M1 (6), champ (6); WR: L2 (4), M1 (3), _unserved:champ (4); TE: L2 (4), M1 (3), champ (4)",
+   "status": "DERIVED",
+   "citation": "reports/derive_qb_priors.md (constants_status row 12): QB_K 6 derived (off), the rest stand",
+   "idea": ""
+  },
+  {
+   "n": 11,
+   "where": "scripts/own_model.py:381",
+   "constant": "QB_CAP vol (0.75, 1.30), cr (0.75, 1.25): clips on the QB volume and catch-rate indices",
+   "source": "no source found",
+   "reader_base": "RB (om_qvol, om_qcr)",
+   "reader_blend": "RB: L2 (2), M1 (2), champ (2); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (derive_qb_priors.md does not grid the caps)",
+   "idea": ""
+  },
+  {
+   "n": 12,
+   "where": "scripts/own_model.py:401",
+   "constant": "USAGE_HL RB 6, TE 6 (WR none)",
+   "source": "code comment (adopted 27 Nov 2026, sound path)",
+   "reader_base": "RB (om_csh_c, om_tsh_c, om_xtgt_cq, om_xcar_cq); WR (om_csh_c, om_tsh_c, om_xtgt_cq, om_xcar_cq)",
+   "reader_blend": "RB: L2 (6), L3 (1), M1 (6), champ (6); WR: L2 (4), M1 (4), _unserved:champ (6); TE: L2 (4), M1 (3), champ (6)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md group C: RB 1000 derived (off, not wired), TE 6 stands",
+   "idea": ""
+  },
+  {
+   "n": 13,
+   "where": "scripts/own_model.py:866",
+   "constant": "last-2 window of om_l2 (and om_dev2 / om_odev2 at :904)",
+   "source": "no source found",
+   "reader_base": "RB (om_l2); WR (om_l2); TE (om_l2)",
+   "reader_blend": "RB: H5 (1), L2 (1), L3 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "om_dev2 and om_odev2 have no reader (Blend reads fsg/player.py's own p_form_dev2)",
+   "idea": "L2_WINDOW"
+  },
+  {
+   "n": 14,
+   "where": "scripts/own_model.py:867",
+   "constant": "last-6 window of om_ntd",
+   "source": "no source found",
+   "reader_base": "RB (om_ntd); WR (om_ntd); TE (om_ntd)",
+   "reader_blend": "RB: H5 (1), L2 (1), L3 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "NTD_WINDOW"
+  },
+  {
+   "n": 15,
+   "where": "scripts/own_model.py:867",
+   "constant": "last-8 window of om_td",
+   "source": "no source found",
+   "reader_base": "RB (om_td); WR (om_td); TE (om_td)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "TD_WINDOW"
+  },
+  {
+   "n": 16,
+   "where": "scripts/own_model.py:880",
+   "constant": "om_ntd prior: 2 games at 0.6 x PRIOR_PPG",
+   "source": "no source found",
+   "reader_base": "RB (om_ntd); WR (om_ntd); TE (om_ntd)",
+   "reader_blend": "RB: H5 (1), L2 (1), L3 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (the registration holds it while NTD_WINDOW moves)",
+   "idea": ""
+  },
+  {
+   "n": 17,
+   "where": "scripts/own_model.py:881",
+   "constant": "om_td prior: 2 games at 0.25 touchdowns",
+   "source": "no source found",
+   "reader_base": "RB (om_td); WR (om_td); TE (om_td)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (held while TD_WINDOW moves)",
+   "idea": ""
+  },
+  {
+   "n": 18,
+   "where": "scripts/own_model.py:882",
+   "constant": "om_miss cap 8 games missed in a row",
+   "source": "no source found",
+   "reader_base": "RB (om_miss); WR (om_miss); TE (om_miss)",
+   "reader_blend": "RB: H5 (1), L2 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "HIST_CAPS"
+  },
+  {
+   "n": 19,
+   "where": "scripts/own_model.py:885",
+   "constant": "om_yrs cap 12 seasons",
+   "source": "no source found",
+   "reader_base": "RB (om_yrs); WR (om_yrs); TE (om_yrs)",
+   "reader_blend": "RB: A4 (1), H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (2), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "HIST_CAPS"
+  },
+  {
+   "n": 20,
+   "where": "scripts/own_model.py:891",
+   "constant": "om_ret prior: one game of 0 return points",
+   "source": "code comment",
+   "reader_base": "WR (om_ret)",
+   "reader_blend": "WR: R3m (1), _unserved:champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (WR only; return points are a small share)",
+   "idea": ""
+  },
+  {
+   "n": 21,
+   "where": "scripts/own_model.py:895",
+   "constant": "last-16 base of the form fields (om_ew*), and :914, :925, :933, :958, :1541, :1560",
+   "source": "no source found",
+   "reader_base": "RB (om_csh_c, om_tsh_c, om_xpts_cq, om_qcr); WR (om_csh_c, om_tsh_c, om_xpts_cq); TE (om_xpts_q)",
+   "reader_blend": "RB: H5 (11), L2 (18), L3 (1), M1 (15), champ (7); WR: L2 (15), M1 (14), _unserved:champ (6); TE: L2 (15), M1 (10), champ (6)",
+   "status": "UNDERIVED",
+   "citation": "one linked group; the Blend's p_form_* read fsg/player.py's own r16 (:667), not this line",
+   "idea": "LONG_WINDOW"
+  },
+  {
+   "n": 22,
+   "where": "scripts/own_model.py:907",
+   "constant": "last-3 window of om_hot",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "none",
+   "status": "MOOT",
+   "citation": "as registered (own_model.py:907, Base MAE): om_hot is in no FEATURES list and no Blend column; the served reader is fsg/player.py:677's own literal (p_form_hot), registered as FSG_FORM_WINDOWS",
+   "idea": "HOT_WINDOW"
+  },
+  {
+   "n": 23,
+   "where": "scripts/own_model.py:911",
+   "constant": "last-6 window of per-game usage (no half-life: WR; fallbacks) and :925, :928",
+   "source": "no source found",
+   "reader_base": "RB (om_csh_c, om_tsh_c, om_xtgt_cq, om_xcar_cq, om_xpts_cq, om_lead); WR (om_csh_c, om_tsh_c, om_xtgt_cq, om_xcar_cq, om_xpts_cq, om_lead); TE (om_lead)",
+   "reader_blend": "RB: H5 (1), L2 (7), L3 (1), M1 (6), champ (7); WR: L2 (5), M1 (4), _unserved:champ (7); TE: L2 (5), M1 (4), champ (7)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "USAGE_WINDOW"
+  },
+  {
+   "n": 24,
+   "where": "scripts/own_model.py:936",
+   "constant": "weight of the per-carry / per-target prior: 20 carries, 15 targets (:937)",
+   "source": "no source found",
+   "reader_base": "RB (om_xpts_cq); WR (om_xpts_cq); TE (om_xpts_q)",
+   "reader_blend": "RB: L2 (2), L3 (1), M1 (2), champ (2); WR: L2 (2), M1 (2), _unserved:champ (2); TE: L2 (2), M1 (2), champ (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (R4 derived the prior's level as a scale, not its weight)",
+   "idea": ""
+  },
+  {
+   "n": 25,
+   "where": "scripts/own_model.py:943",
+   "constant": "LEVEL_K 1.0",
+   "source": "code comment",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (1); WR: L2 (2), M1 (2); TE: L2 (2), M1 (2)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11): proxy, inert (measured, stands); the Blend's answer needs a store rebuild",
+   "idea": ""
+  },
+  {
+   "n": 26,
+   "where": "scripts/own_model.py:944",
+   "constant": "LEVEL_PPO_PRIOR RB 0.8 / WR 1.7 / TE 1.5, 10 opportunities (:966)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1); WR: L2 (1), M1 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget. constants_status 1b calls it MOOT (no served reader); the exports show p_lvl_ppo read by the Blend",
+   "idea": ""
+  },
+  {
+   "n": 27,
+   "where": "scripts/own_model.py:945",
+   "constant": "HIUE usage P70 and efficiency P50 cuts, 4+ games",
+   "source": "code comment (quantiles of the data)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (the quantile levels P70/P50 are chosen)",
+   "idea": ""
+  },
+  {
+   "n": 28,
+   "where": "scripts/own_model.py:946",
+   "constant": "LEVEL_TOP RB 11.9 / WR 11.2 / TE 8.3 (P80 of om_shr)",
+   "source": "code comment",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1); WR: L2 (1), M1 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget. constants_status 1b calls it MOOT; the exports show p_lvl_top read by the Blend",
+   "idea": ""
+  },
+  {
+   "n": 29,
+   "where": "scripts/own_model.py:964",
+   "constant": "last-4 window of the usage-stability term in om_rel",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (1); WR: L2 (2), M1 (2); TE: L2 (2), M1 (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "LEVEL_SHAPES"
+  },
+  {
+   "n": 30,
+   "where": "scripts/own_model.py:967",
+   "constant": "last-40 window of the career level om_car (0.5 a season back, 2 games of prior)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1); WR: L2 (1), M1 (1); TE: L2 (1), M1 (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1 (the window; the 0.5 and the 2 are left over)",
+   "idea": "LEVEL_SHAPES"
+  },
+  {
+   "n": 31,
+   "where": "scripts/own_model.py:971",
+   "constant": "reliability: effective games / (+ 4.0)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (1); WR: L2 (2), M1 (2); TE: L2 (2), M1 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 32,
+   "where": "scripts/own_model.py:988",
+   "constant": "TREND usage RB 0.15 / WR, TE 0.07; pass_rate 0.05; form 0.30",
+   "source": "reports/own_model_breakout.json",
+   "reader_base": "WR (om_t_form_hot, om_t_pass_rate)",
+   "reader_blend": "WR: L2 (4), M1 (2), _unserved:champ (4)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md section A (constants_status row 25): form 0.20 derived (off), pass_rate stands, usage MOOT",
+   "idea": ""
+  },
+  {
+   "n": 33,
+   "where": "scripts/own_model.py:989",
+   "constant": "KAL_RATIOS (0.02, 0.05, 0.15), KAL_SEASON 4.0, OBS_VAR",
+   "source": "no source found",
+   "reader_base": "RB (om_b_kal)",
+   "reader_blend": "RB: H5 (6), L2 (9), L3 (1), M1 (9), champ (3); WR: L2 (8), M1 (7), _unserved:champ (2); TE: L2 (6), M1 (4)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md section A: ratio 0.04 derived (off), KAL_SEASON stands, OBS_VAR MOOT",
+   "idea": ""
+  },
+  {
+   "n": 34,
+   "where": "scripts/own_model.py:992",
+   "constant": "BRK_K 60 carries",
+   "source": "code comment (tested, not an input)",
+   "reader_base": "none",
+   "reader_blend": "none",
+   "status": "MOOT",
+   "citation": "reports/research_key_role.md group C (constants_status 1b): no number moves",
+   "idea": ""
+  },
+  {
+   "n": 35,
+   "where": "scripts/own_model.py:1010",
+   "constant": "adaptive Kalman: last 3 innovations one sign and over 1 SD triples the variance",
+   "source": "no source found",
+   "reader_base": "RB (om_b_kalo_ad); WR (om_b_kalo_ad)",
+   "reader_blend": "RB: H5 (2), L2 (3), M1 (3), champ (1); WR: L2 (3), M1 (3), _unserved:champ (1); TE: L2 (2), M1 (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 36,
+   "where": "scripts/own_model.py:1041",
+   "constant": "last-3 window (and the 3-game gate, :1040) of b_step, b_snap_step, b_form",
+   "source": "no source found",
+   "reader_base": "RB (om_b_step, om_b_snap_step); WR (om_b_snap_step, om_t_form_hot, om_t_form_hot_x); TE (om_b_snap_step)",
+   "reader_blend": "RB: H5 (1), L2 (2), M1 (2), champ (2); WR: L2 (3), M1 (2), _unserved:champ (3); TE: L2 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "TREND_L3_WINDOW"
+  },
+  {
+   "n": 37,
+   "where": "scripts/own_model.py:1068",
+   "constant": "b_eff: last 4 against the 16 before, gates 6 games / 15 / 20 opportunities, prior 0.8 x 20 (:1064-1069)",
+   "source": "no source found",
+   "reader_base": "RB (om_b_eff)",
+   "reader_blend": "RB: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (RB only)",
+   "idea": ""
+  },
+  {
+   "n": 38,
+   "where": "scripts/own_model.py:1088",
+   "constant": "last-24 window of the Kalman fields; opportunity filter 5.0 / 16.0 / 16.0, ratio 0.10",
+   "source": "no source found",
+   "reader_base": "RB (om_b_kal, om_b_kalo, om_b_kalo_ad); WR (om_b_kalo, om_b_kalo_ad)",
+   "reader_blend": "RB: H5 (6), L2 (9), L3 (1), M1 (9), champ (3); WR: L2 (8), M1 (7), _unserved:champ (2); TE: L2 (6), M1 (4)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (the filter's ratio, which sets its memory, is derived)",
+   "idea": ""
+  },
+  {
+   "n": 39,
+   "where": "scripts/own_model.py:1102",
+   "constant": "b_snap_jump: last game against the (up to) 3 before it",
+   "source": "reports/research_rb_2026_12.md",
+   "reader_base": "RB (om_b_snap_jump)",
+   "reader_blend": "RB: L2 (1), L3 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (RB only)",
+   "idea": ""
+  },
+  {
+   "n": 40,
+   "where": "scripts/own_model.py:1117",
+   "constant": "hot form gate: 3.0 points floor",
+   "source": "no source found",
+   "reader_base": "WR (om_t_form_hot, om_t_form_hot_x)",
+   "reader_blend": "WR: L2 (2), M1 (1), _unserved:champ (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (WR only; TREND.form beside it is derived)",
+   "idea": ""
+  },
+  {
+   "n": 41,
+   "where": "scripts/own_model.py:1120",
+   "constant": "acclimation ramps: under 8 games with the team / in the league, 3+ elsewhere, log1p(8)",
+   "source": "no source found",
+   "reader_base": "WR (om_b_new_ramp, om_b_rook_ramp)",
+   "reader_blend": "WR: L2 (2), M1 (1), _unserved:champ (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (WR only)",
+   "idea": ""
+  },
+  {
+   "n": 42,
+   "where": "scripts/own_model.py:1185",
+   "constant": "PART_N 4, COND_K 3.0, COND_CORE_TGT 0.10, COND_CORE_CAR 0.30",
+   "source": "code comments",
+   "reader_base": "RB (om_csh_c, om_tsh_c, om_xpts_cq); WR (om_csh_c, om_tsh_c, om_xpts_cq)",
+   "reader_blend": "RB: L2 (6), L3 (1), M1 (6), champ (6); WR: L2 (4), M1 (4), _unserved:champ (6)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11)",
+   "idea": ""
+  },
+  {
+   "n": 43,
+   "where": "scripts/own_model.py:706",
+   "constant": "new_qb: no start in the team's last 6 games (10+ attempts)",
+   "source": "no source found",
+   "reader_base": "RB (om_newqb)",
+   "reader_blend": "RB: L2 (1), champ (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (RB Base input; an event definition)",
+   "idea": ""
+  },
+  {
+   "n": 44,
+   "where": "scripts/own_model.py:730",
+   "constant": "History.window: the team's last 4 games behind team_recent",
+   "source": "no source found",
+   "reader_base": "RB (om_xcar_cq, om_xtgt_cq, om_xpts_cq); WR (om_xcar_cq, om_xtgt_cq, om_xpts_cq); TE (om_xpts_q)",
+   "reader_blend": "RB: L2 (4), L3 (1), M1 (4), champ (4); WR: L2 (3), M1 (3), _unserved:champ (4); TE: L2 (3), M1 (3), champ (4)",
+   "status": "DERIVED",
+   "citation": "reports/redo_r4_base_priors.md (constants_status row 11) (PART_N is this window's value)",
+   "idea": ""
+  },
+  {
+   "n": 45,
+   "where": "scripts/own_model.py:1315",
+   "constant": "om_xpts_imp: implied total over 22.0",
+   "source": "no source found",
+   "reader_base": "RB (om_xpts_imp_cq); WR (om_xpts_imp_cq); TE (om_xpts_imp_q)",
+   "reader_blend": "RB: L2 (1), L3 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "MOOT",
+   "citation": "a unit scale: every reader standardises or splits on the column, so no served number moves",
+   "idea": ""
+  },
+  {
+   "n": 46,
+   "where": "scripts/own_model.py:1481",
+   "constant": "NQ_VET_STARTS 16 (served 1)",
+   "source": "reports/research_2026_11_28.md",
+   "reader_base": "DEF (def_nq_late)",
+   "reader_blend": "none",
+   "status": "DERIVED",
+   "citation": "reports/research_kdef_priors.md (constants_status row 15): derived and ON (derived_kdef)",
+   "idea": ""
+  },
+  {
+   "n": 47,
+   "where": "scripts/own_model.py:1575",
+   "constant": "K_SEASONS 3, K_DECAY 0.7, K_SKILL_K 20, K_LONG_PRIOR, K_TEAM_GAMES 16, K_TEAM_PRIOR 8, K_BUCKET_D",
+   "source": "reports/research_k_2026_12.md",
+   "reader_base": "K (om_k_ppa)",
+   "reader_blend": "none",
+   "status": "DERIVED",
+   "citation": "reports/research_kdef_priors.md (constants_status row 15): K_DECAY 0.45 and K_TEAM_GAMES 6 derived and ON, the rest stand",
+   "idea": ""
+  },
+  {
+   "n": 48,
+   "where": "scripts/model.py:31",
+   "constant": "HEALTHY_FLOOR 0.20, HEALTHY_REL 0.60, SHARE_WINDOW 4, SHARE_WEIGHTS 4-3-2-1, PREV_SEASON_FACTOR 0.5, TEAM_WINDOW 5, MATCHUP_CAP 0.10",
+   "source": "CLAUDE.md rule 1",
+   "reader_base": "QB (recent, opp_allowed); RB (vol, recent, snap4, opp_allowed); WR (vol, recent, snap4, opp_allowed); TE (vol, recent, snap4, opp_allowed)",
+   "reader_blend": "RB: H5 (4), L2 (4), L3 (1), M1 (4), champ (4); WR: L2 (4), M1 (4), _unserved:champ (4); TE: L2 (4), M1 (2), champ (4)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md group B; research_share_split.md, research_share_games.md (constants_status row 13)",
+   "idea": ""
+  },
+  {
+   "n": 49,
+   "where": "scripts/model.py:350",
+   "constant": "left-hurt game: snaps under 0.75 x his median",
+   "source": "rule 4 (code comment)",
+   "reader_base": "QB (recent); RB (vol, recent, snap4); WR (vol, recent, snap4); TE (vol, recent, snap4)",
+   "reader_blend": "RB: H5 (3), L2 (3), L3 (1), M1 (3), champ (3); WR: L2 (3), M1 (3), _unserved:champ (3); TE: L2 (3), M1 (2), champ (3)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (needs matrix rows rebuilt)",
+   "idea": ""
+  },
+  {
+   "n": 50,
+   "where": "scripts/model.py:359",
+   "constant": "RB_CORE_SHARE 0.30, CORE_MIN_GAMES 3, NOISE_WEIGHT 0.5, SEASON_SHARE_BLEND 0.75",
+   "source": "CLAUDE.md rules 1 and 3",
+   "reader_base": "QB (recent); RB (vol, recent); WR (vol, recent); TE (vol, recent)",
+   "reader_blend": "RB: H5 (2), L2 (2), L3 (1), M1 (2), champ (2); WR: L2 (2), M1 (2), _unserved:champ (2); TE: L2 (2), M1 (1), champ (2)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md group C; research_share_split.md (constants_status rows 13, 28)",
+   "idea": ""
+  },
+  {
+   "n": 51,
+   "where": "scripts/matrix.py:317",
+   "constant": "ALLOWED_WINDOW 5, ALLOWED_K 3.0",
+   "source": "code comment (rule 1's window)",
+   "reader_base": "QB (opp_allowed); RB (opp_allowed); WR (opp_allowed); TE (opp_allowed)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), champ (1)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_role.md group B (measured, stands)",
+   "idea": ""
+  },
+  {
+   "n": 52,
+   "where": "scripts/matrix.py:113",
+   "constant": "SNAP_DEFAULT 0.6",
+   "source": "code comment",
+   "reader_base": "RB (snap4); WR (snap4); TE (snap4)",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "DERIVED",
+   "citation": "reports/research_calib_season.md Part A (constants_status row 14)",
+   "idea": ""
+  },
+  {
+   "n": 53,
+   "where": "scripts/matrix.py:382",
+   "constant": "vacated: the team's last four games (and committee's, :452)",
+   "source": "docstring",
+   "reader_base": "RB (vacated, committee); WR (vacated, committee); TE (vacated, committee)",
+   "reader_blend": "RB: H5 (2), L2 (2), L3 (1), M1 (1), champ (2); WR: L2 (1), M1 (1), _unserved:champ (2); TE: L2 (1), M1 (1), champ (2)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1 (needs matrix rows rebuilt)",
+   "idea": "MATRIX_TEAM4"
+  },
+  {
+   "n": 54,
+   "where": "scripts/matrix.py:390",
+   "constant": "vacated cap 0.6 of team targets / carries",
+   "source": "no source found",
+   "reader_base": "RB (vacated); WR (vacated); TE (vacated)",
+   "reader_blend": "RB: H5 (1), L2 (1), L3 (1), M1 (1), champ (1); WR: L2 (1), M1 (1), _unserved:champ (1); TE: L2 (1), M1 (1), champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 55,
+   "where": "scripts/matrix.py:458",
+   "constant": "committee: top back under 55% of RB carries",
+   "source": "docstring",
+   "reader_base": "RB (committee); WR (committee); TE (committee)",
+   "reader_blend": "RB: H5 (1), L2 (1), champ (1); WR: _unserved:champ (1); TE: champ (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 56,
+   "where": "scripts/matrix.py:487",
+   "constant": "form_ratio: last 2 over last 6, +2.0, clipped 0.5-2.0",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "none",
+   "status": "MOOT",
+   "citation": "form_ratio is in no FEATURES list and no Blend export",
+   "idea": ""
+  },
+  {
+   "n": 57,
+   "where": "scripts/blend_model.py:59",
+   "constant": "wind cut 15.0 mph of w15_x (WR, TE) and rw15i_x (RB, :88)",
+   "source": "reports/blendrb_round.md, wr_fix.md (the tested form, one cut)",
+   "reader_base": "none",
+   "reader_blend": "RB: L2 (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1. Not own_model.W15_MPH (off): this Blend input is served",
+   "idea": "BLEND_WEATHER_CUTS"
+  },
+  {
+   "n": 58,
+   "where": "scripts/blend_model.py:70",
+   "constant": "VET_YEARS 6.0",
+   "source": "reports/wr_fix.md",
+   "reader_base": "none",
+   "reader_blend": "WR: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "constants_status row 26: not done",
+   "idea": "VET_YEARS"
+  },
+  {
+   "n": 59,
+   "where": "scripts/blend_model.py:114",
+   "constant": "RAIN_X_MM 1.0 mm",
+   "source": "reports/research_rain_blend.md (one cut tested)",
+   "reader_base": "none",
+   "reader_blend": "WR: L2 (2); TE: L2 (2)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1. The plan dropped it as switched off; RAIN_X_POS = (WR, TE) is ON (owner, 19 Dec 2026) and the exports carry both columns",
+   "idea": "BLEND_WEATHER_CUTS"
+  },
+  {
+   "n": 60,
+   "where": "scripts/fsg/role.py:76",
+   "constant": "role.HALF_LIFE 4.0 games (h4 columns)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (23), L2 (35), M1 (30); WR: L2 (23), M1 (22); TE: L2 (23), M1 (1)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_HALF_LIFE"
+  },
+  {
+   "n": 61,
+   "where": "scripts/fsg/role.py:260",
+   "constant": "p_role_*_l6: last 6 games (this season when 4+, else from last season), 3+ for the spread",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: L2 (7), M1 (3)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (RB only)",
+   "idea": ""
+  },
+  {
+   "n": 62,
+   "where": "scripts/fsg/player.py:148",
+   "constant": "player.W_HALF h2 2.0, h4 4.0 games",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (194), L2 (224), L3 (5), M1 (158); WR: L2 (212), M1 (160); TE: L2 (210), M1 (37)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_HALF_LIFE"
+  },
+  {
+   "n": 63,
+   "where": "scripts/fsg/player.py:150",
+   "constant": "player.LAST l4 = 4 games (l1 is one game by definition)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (105), L2 (126), L3 (1), M1 (81); WR: L2 (114), M1 (76); TE: L2 (113), M1 (18)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_LAST_CAREER"
+  },
+  {
+   "n": 64,
+   "where": "scripts/fsg/player.py:153",
+   "constant": "player.CAREER_SEASONS 3",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (96), L2 (105), L3 (2), M1 (83); WR: L2 (105), M1 (77); TE: L2 (104), M1 (24)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_LAST_CAREER"
+  },
+  {
+   "n": 65,
+   "where": "scripts/fsg/player.py:300",
+   "constant": "SHRUNK: 15 targets, 20 carries / opportunities, 60 carries (the p_*_shr rates)",
+   "source": "code comment (the champion's constants)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (43), L2 (43), M1 (38); WR: L2 (43), M1 (37); TE: L2 (43), M1 (6)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (43 columns)",
+   "idea": ""
+  },
+  {
+   "n": 66,
+   "where": "scripts/fsg/player.py:664",
+   "constant": "p_lvl_shr_k1 / _k0: the level at 1 and 0 games of prior",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (2); WR: L2 (2), M1 (2); TE: L2 (2), M1 (2)",
+   "status": "MOOT",
+   "citation": "a family, not one value: the members weigh k = 0, 1 and SHRINK_K side by side",
+   "idea": ""
+  },
+  {
+   "n": 67,
+   "where": "scripts/fsg/player.py:674",
+   "constant": "last-2 window of p_form_dev2 and p_form_odev2 (:676); the twin of own_model.py:866",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (2); WR: L2 (2), M1 (2); TE: L2 (2)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "FSG_FORM_WINDOWS"
+  },
+  {
+   "n": 68,
+   "where": "scripts/fsg/player.py:677",
+   "constant": "last-3 window of p_form_hot; the twin of own_model.py:907",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1), M1 (1); WR: L2 (1), M1 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "added by task 1",
+   "idea": "FSG_FORM_WINDOWS"
+  },
+  {
+   "n": 69,
+   "where": "scripts/fsg/player.py:680",
+   "constant": "last-16 (:667) and last-24 bases of p_form_ew* and p_form_kal*",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (18), L2 (18), M1 (12); WR: L2 (18), M1 (13); TE: L2 (18), M1 (8)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (moves with LONG_WINDOW's answer at a rebuild)",
+   "idea": ""
+  },
+  {
+   "n": 70,
+   "where": "scripts/fsg/scheme.py:101",
+   "constant": "scheme.HL_CALLER 16 games, CALLER_K 200, PASS_K 300, EST_K 100",
+   "source": "code comments",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (17), L2 (17), M1 (17); WR: L2 (17), M1 (16); TE: L2 (17), M1 (4)",
+   "status": "UNDERIVED",
+   "citation": "the store's d_ columns reach a player row as the opponent's o_ columns",
+   "idea": "FSG_SCHEME"
+  },
+  {
+   "n": 71,
+   "where": "scripts/fsg/scheme.py:104",
+   "constant": "scheme.SPLIT_K 30, TPS_K 150, QB_K 100",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (11), L2 (11), M1 (5); WR: L2 (11), M1 (10); TE: L2 (11), M1 (3)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 72,
+   "where": "scripts/fsg/scheme.py:106",
+   "constant": "scheme.EST_MIN_LAB 40, RIDGE 100, FTN_MIN_SEASONS 2 (the man/shell estimate's fit)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (4), L2 (4), M1 (4); WR: L2 (4), M1 (3); TE: L2 (4)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 73,
+   "where": "scripts/fsg/scheme.py:997",
+   "constant": "scheme oracle windows l3, l6, h4",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "none",
+   "status": "MOOT",
+   "citation": "scheme_oracle columns are usable = false: in no export",
+   "idea": ""
+  },
+  {
+   "n": 74,
+   "where": "scripts/fsg/game.py:77",
+   "constant": "game.COLD_F 40 F, WINDY_MPH 12 mph (climate flags)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2); WR: L2 (2), M1 (1); TE: L2 (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 75,
+   "where": "scripts/fsg/game.py:78",
+   "constant": "game.SHORT_REST 6 days",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_FLAGS"
+  },
+  {
+   "n": 76,
+   "where": "scripts/fsg/game.py:263",
+   "constant": "g_shootout: total 50+ and spread within 3.5",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 77,
+   "where": "scripts/fsg/game.py:306",
+   "constant": "t_g_fav7 / t_g_dog7: spread 7+",
+   "source": "CLAUDE.md rule 2 (BIG_FAVOURITE)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2); WR: L2 (2); TE: L2 (2)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (model.BIG_FAVOURITE's own cut is derived: reports/research_key_role.md group C)",
+   "idea": ""
+  },
+  {
+   "n": 78,
+   "where": "scripts/fsg/team.py:110",
+   "constant": "team windows l1 / l4 / l8 (and DR_WIN n 4, 8, 17, :133)",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (178), L2 (178), L3 (1), M1 (161); WR: L2 (178), M1 (169); TE: L2 (178), M1 (24)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget (a window family the members weigh; a derivation adds or drops a window)",
+   "idea": ""
+  },
+  {
+   "n": 79,
+   "where": "scripts/fsg/team.py:382",
+   "constant": "team.LATE_WEEK 13",
+   "source": "no source found",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (1), L2 (1); WR: L2 (1); TE: L2 (1)",
+   "status": "UNDERIVED",
+   "citation": "",
+   "idea": "FSG_FLAGS"
+  },
+  {
+   "n": 80,
+   "where": "scripts/fsg/avail.py:125",
+   "constant": "avail.KEY_TSH 0.20, KEY_CSH 0.40",
+   "source": "CLAUDE.md (key teammate)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (2), L2 (2), M1 (1); WR: L2 (2), M1 (1); TE: L2 (2)",
+   "status": "DERIVED",
+   "citation": "reports/research_key_share.md round 2 (constants_status row 25: measured, stands)",
+   "idea": ""
+  },
+  {
+   "n": 81,
+   "where": "scripts/fsg/avail.py:126",
+   "constant": "avail.RAMP_PRE 4, RAMP_MAX 4",
+   "source": "research_return_ramp (code comment)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (10), L2 (10), M1 (6); WR: L2 (10), M1 (7); TE: L2 (10), M1 (3)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  },
+  {
+   "n": 82,
+   "where": "scripts/fsg/avail.py:127",
+   "constant": "avail.HURT_RATIO 0.6, HURT_USUAL 0.2",
+   "source": "research_news.healthy (code comment)",
+   "reader_base": "none",
+   "reader_blend": "RB: H5 (4), L2 (4); WR: L2 (4); TE: L2 (4)",
+   "status": "UNDERIVED",
+   "citation": "not registered: out of budget",
+   "idea": ""
+  }
+ ],
+ "counts": {
+  "DERIVED": 20,
+  "UNDERIVED": 55,
+  "MOOT": 7
+ },
+ "underived_registered": 24,
+ "underived_left_over": 31,
+ "not_in_scope": [
+  {
+   "what": "own_model.RIDGE, CALIB_EDGES, CALIB_MIN, CALIB_MODE, LAD_EPS, LAD_ITERS, FIT_MODE",
+   "why": "fit and calibration choices (constants_status row 14, reports/research_calib_season.md)"
+  },
+  {
+   "what": "own_model R4_VALUES, QB_VALUES and the fitted betas, mu, sd in every export",
+   "why": "fitted or already-derived values"
+  },
+  {
+   "what": "own_model.PE_K, PE_PAST_W, PLAYER_EFFECT",
+   "why": "a post-fit layer, switched off"
+  },
+  {
+   "what": "own_model.RANK_FRESH_DAYS 3, RANK_GATED_POS",
+   "why": "the owner's freshness rule (a gate, not a column)"
+  },
+  {
+   "what": "own_model om_pick cap 260 and DEFAULTS om_pick log(260), opp_allowed 1.0",
+   "why": "domain constants: the draft's length; the neutral ratio"
+  },
+  {
+   "what": "own_model.K_PTS",
+   "why": "the league's scoring, read live"
+  },
+  {
+   "what": "own_model SWITCH_MAX_LOSS, SWITCH_Z, SOUND_Z; protocol bars",
+   "why": "decision bars"
+  },
+  {
+   "what": "blend_model STARTER_TOP, STACK_ROWS, STACK_MIN, SHIFT_MIN, L2_PENALTY, RAIN_X_PENALTY, tree learning_rate, leaves, min_leaf, lam",
+   "why": "in-fit choices (the registration drops them)"
+  },
+  {
+   "what": "blend_model LEAN_*, HI_LINE_*, QB_LEAN_*",
+   "why": "post-fit leans, derived (reports/redo_r1_blend_leans.md, stage6_blend_cuts.md)"
+  },
+  {
+   "what": "blend_model EVENT_BASE, EVENT_TEAM, DERIVED_QUANTITY and the drift guards' bands",
+   "why": "live guards, not inputs"
+  },
+  {
+   "what": "matrix.VAC_MIN_SHARE 0.10, display.TONE_PCT, list lengths",
+   "why": "display gates (owner, 27 Dec 2026: 'Keep as shown')"
+  },
+  {
+   "what": "matrix.RZ_ZERO_FILL_POS, RZ10",
+   "why": "derived: reports/research_rz_window.md"
+  },
+  {
+   "what": "fsg/player.py UNPUB_SPARE 4, fsg/scheme.py FIRST_PART, FIRST_PRIOR_TARGET",
+   "why": "plumbing: how much history is kept or published, not a column's shape"
+  },
+  {
+   "what": "fsg/game.py TEAM_TZ, INTL, NEUTRAL_INTL",
+   "why": "facts (time zones, venues)"
+  },
+  {
+   "what": "fsg/cross.py",
+   "why": "no numeric constant builds a column (names and a field map only)"
+  }
+ ]
+}
