@@ -349,3 +349,22 @@ Order: by reach, Base primaries first (they can adopt), then proxies (direction 
 - `reports/derive_input_shapes.md` (this report)
 - `reports/registry/derive_input_shapes_20270102.jsonl` (10 lines added: 9 registrations, 1 result)
 - `scripts/dev/inshapes/inventory.py`, `inventory.json`, `readers.py`, `register.py`, `run.py`, `lines.json`
+
+## Checks
+
+`python3 scripts/dev/pr_ready.py --only tests.test_dev_tools tests.test_protocol` (a narrow branch: dev scripts, one
+report, the registry):
+
+```
+gate: PASS | numpy: Ran 113 tests in 4.068s OK | no numpy: Ran 113 tests in 3.573s OK (skipped=4)
+docs: FAIL | missing lines and tokens: 17
+merge: PASS | no conflicts with origin/main
+```
+
+- **The docs line fails because `origin/main` moved, not because of this branch.** PRs 181 and 182 merged after this
+  branch was cut (base `77d7c8d4`) and added keeper-price lines to `CLAUDE.md`, `BACKLOG.md` and a rules file. This
+  branch touches no docs. Against its own base the check reads "missing lines and tokens: 0". It clears when the
+  chief of staff merges main into the branch; this task may not merge.
+- `origin/main` also changed `scripts/model.py` since the base. The list's three `model.py` line numbers are the
+  base's. `inventory.py` fails loudly if a line moved, so re-run it after the merge.
+- `reports/owner_decisions.jsonl` on `origin/main` is identical to the worktree's copy (102 lines).
