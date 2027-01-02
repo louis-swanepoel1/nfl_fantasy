@@ -147,14 +147,5 @@ class TheSwitch(unittest.TestCase):
             self.assertIn(name, text)
 
 
-# Bridge (derive-input-shapes PM review, 2 Jan 2027): tests/test_derived_shapes.py is not yet in board.yml's
-# OFFLINE_TESTS (the job could not edit workflows), so the deploy gate would never check that own_model.DERIVED_SHAPES
-# stays off and its off fixture still matches. Until the module is listed, its cases run here, under this listed
-# module. When tests.test_derived_shapes joins OFFLINE_TESTS, delete this block.
-sys.path.insert(0, str(ROOT / "tests"))
-from test_derived_shapes import (  # noqa: E402,F401
-    EachConstant as ShapesEachConstant, TheRegistry as ShapesTheRegistry, TheSwitch as ShapesTheSwitch)
-
-
 if __name__ == "__main__":
     unittest.main()
