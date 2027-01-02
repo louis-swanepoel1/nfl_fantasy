@@ -878,3 +878,33 @@ pairs from the control (band 3.0), the same pairs for every arm.
   guarded values), sound path, not an edge, today's value matching.
 
 The module must join the deploy gate's `OFFLINE_TESTS` list in `.github/workflows/board.yml` (not edited here).
+
+## W4. Checks
+
+`python3 scripts/dev/pr_ready.py` (the full offline gate; `tests.test_derived_shapes` is not yet in `OFFLINE_TESTS`):
+
+```
+gate: PASS | numpy: Ran 4862 tests in 533.165s OK (skipped=3) | no numpy: Ran 4862 tests in 501.316s OK (skipped=104)
+docs: FAIL | missing lines and tokens: 101
+merge: PASS | no conflicts with origin/main
+```
+
+`python3 scripts/dev/pr_ready.py --only tests.test_derived_shapes tests.test_derived_r4 tests.test_share_split tests.test_dev_tools tests.test_protocol`:
+
+```
+gate: PASS | numpy: Ran 139 tests in 5.409s OK | no numpy: Ran 139 tests in 3.493s OK (skipped=4)
+docs: FAIL | missing lines and tokens: 101
+merge: PASS | no conflicts with origin/main
+```
+
+- **The docs line fails because `origin/main` moved after the branch base, as in tasks 1 and 2** (the missing tokens
+  are `.claude/rules` lines main added, such as the keeper ADP rules). Against the branch base it reads "missing lines
+  and tokens: 0" (`python3 scripts/dev/docs_check.py --base 77d7c8d4`). It clears when main is merged into the
+  branch, which this task may not do.
+- **Mutation run** (`scripts/dev/mutate.py`, 11 mutations on `own_model.py`, `tests.test_derived_shapes`): 11 of 11
+  caught. They were: switch on; one value changed; the reader dropped at each of the four sites (`om_td`, `om_miss`,
+  `om_yrs`, trend); the reader ignoring the position; the reader reading the table while off; today's constant
+  changed; a value that did not pass added; the NTD site reading TD's constant.
+- **For the chief of staff:** add `tests.test_derived_shapes` to `OFFLINE_TESTS` in `.github/workflows/board.yml`
+  (after `tests.test_derived_r4` on line 242). The workflow was not edited here.
+- No board was built. Scratch (`/tmp/claude-0/s/411218860976/scratchpad/inshapes`) deleted.
