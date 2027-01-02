@@ -327,7 +327,7 @@ def report():
                         ("proxy", "Proxy diagnostics (Base + the columns; never adopts)")):
         print(f"\n### {title}\n")
         print("| Idea | Pos | Rows | Today | Nested picks 22→26 | Optimum [95%] | Plateau (within 1 SE) | Flat | Derived | "
-              "Control MAE | Nested path: MAE gain pooled (z) | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | BOUND cell (z, rows) | "
+              "Control MAE (seasons equal) | Nested path: MAE gain pooled (z) | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | BOUND cell (z, rows) | "
               "Pick-right close pairs: today → nested / derived (gain z) | Verdict (path) |")
         print("|" + "---|" * 20)
         for part in order:
@@ -382,7 +382,7 @@ def report():
                 if d.get("thin"):
                     thin.append(f"{part} {pos} {c} ({d['n']})")
                     continue
-                if not (d["own_value"] or c == "BOUND" or d["optimum"] != x["optimum"]):
+                if not (d["own_value"] or c == "BOUND"):
                     continue
                 g = d["cell_opt_vs_pos_opt"]
                 print(f"| {part} | {pos} | {c} | {d['n']:,} | {x['optimum']} | {d['optimum']} [{d['interval'][0]}, {d['interval'][1]}] | "
@@ -390,6 +390,26 @@ def report():
                       f"{'YES' if d['own_value'] else 'no'} | {100 * g['pct']:+.2f}% (z {g['z']:+.1f}) | "
                       f"{pct(d['nested_path'])} (z {zf(d['nested_path'])}) |")
     print("\nThin cells (under 300 rows, borrow the position's value): " + (", ".join(thin) or "none"))
+
+
+def lists():
+    """The plain list: passes / derived: today's value / does not pass (proxies apart)."""
+    res, groups = load(), {}
+    for part in H.IDEAS:
+        r = res.get(H.fname(part))
+        for pos, x in (r or {}).get("positions", {}).items():
+            pm = x["primary"]
+            why = ""
+            if x["state"].startswith("does not pass"):
+                why = "; ".join(pm["reasons"]) or ("a grid edge" + (" at the constant's natural bound" if x["edge_natural"] else ""))
+            g = f" (season guard {pm['guard']['season']}, z {pm['guard']['z']:.2f})" if pm.get("guard") and x["passes"] else ""
+            line = (f"`{part}`, {pos}, {r['today']} → {x['derived']}: nested path {pct(pm['pooled'])} (z {zf(pm['pooled'])}), "
+                    f"BOUND z {zf(pm['bound'])}{g}" + (f". Why: {why}" if why else ""))
+            groups.setdefault(x["state"].split(" (")[0] if r["kind"] == "base" else "proxy", []).append(line)
+    for k in ("passes", "derived: today's value", "does not pass", "proxy"):
+        print(f"\n**{k if k != 'proxy' else 'proxy diagnostics (direction only; today → the proxy reading)'}**\n")
+        for line in groups.get(k, []):
+            print("- " + line)
 
 
 def edges():
@@ -468,6 +488,8 @@ def main():
         return report()
     if cmd == "edges":
         return edges()
+    if cmd == "lists":
+        return lists()
     if cmd == "record":
         return record()
     sys.path.insert(0, str(H.WT / "scripts"))
