@@ -2501,6 +2501,10 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
         bw = bracket.season_weeks(inp.brackets, inp.roster_id, wk, (inp.league or {}).get("settings"))
         if bw:
             board["bracket"] = {"weeks": bw, "now": bw.get(wk)}
+            # No game this week (a bye, or out of the bracket): no lineup to set, so no auto-sub or late swap
+            # (the page shows no lineup card; suggestions already drop them, NoLineupAdviceWithoutAGame).
+            if (bw.get(wk) or {}).get("state") in ("bye", "out"):
+                board["late_swap"] = []
     # Ranges (10th-90th) for every player and the matchup win odds from simulated
     # weeks (scripts/sim.py). Needs this week's Sleeper matchups.
     if inp.matchups:
