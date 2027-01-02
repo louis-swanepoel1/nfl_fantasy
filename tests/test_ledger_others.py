@@ -403,3 +403,104 @@ class OthersOnlyBuild(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShellCtx:
+    """model.Ctx as build_board.others_only holds it right after Ctx(inputs): the week's games, no matrix_values
+    (model.build_board sets ctx.matrix_values on each board; Ctx.__init__ never does)."""
+
+    def __init__(self, games=GAMES):
+        self.cur = SimpleNamespace(games=games)
+
+
+@mock.patch("team_weight.ledger_entry", weights_entry)
+class OthersOrder(unittest.TestCase):
+    """Fix round bug 3 (reports/recheck_fixes.md): the second build made its collector before any board set the shared
+    values, so every row was skipped ("others' wide ledger rows: 0 players from 11 boards" on main). Built in the
+    order others_only calls things, with no private assets."""
+
+    def run_build(self, d):
+        import build_board as BB
+        import league_boards as LB
+        import model
+        self.assertFalse(hasattr(model.Ctx, "matrix_values"))     # no class-level values to fall back on
+        ctx = ShellCtx()
+        _, inp = ctx_inp(NOW)
+        inp.warnings = []
+
+        def build_others(inputs, c, *a, on_board=None, **k):
+            for b in others():                                    # model.build_board, then league_boards' callback
+                c.matrix_values = {}
+                c.matrix_values = values()
+                on_board(b["team"]["roster_id"], b)
+            return {b["team"]["roster_id"]: {"built": True} for b in others()}
+
+        lines = []
+        patches = [mock.patch.object(BB, "gather", lambda **kw: inp), mock.patch.object(BB, "Ctx", lambda i: ctx),
+                   mock.patch.object(LB, "build_others", build_others),
+                   mock.patch.object(LB, "teams_index", lambda *a, **k: {"teams": []}),
+                   mock.patch.object(LW, "pregame_store", lambda *a: {}),
+                   mock.patch.object(sys, "argv", ["build_board.py", "--out", str(d / "board.json"), "--others-only"]),
+                   mock.patch("builtins.print", lambda *a, **k: lines.append(" ".join(map(str, a))))]
+        for p in patches:
+            p.start()
+        try:
+            try:
+                BB.main()
+            except SystemExit as e:
+                self.assertIn(e.code, (0, None))
+        finally:
+            for p in reversed(patches):
+                p.stop()
+        path = d / LW.LEDGER_WIDE_OTHERS
+        self.assertTrue(path.exists(), lines)
+        return json.loads(path.read_text()), lines
+
+    @staticmethod
+    def week_record(d):
+        """The owner's step's record, written by hand (no private assets): the owner's two players, one of them
+        (p11a) also a league entry of the owner's latest build, as a pickup made mid-week would leave it."""
+        rec = {"season": 2026, "week": 15, "owner_roster_id": OWNER, "last_build": NOW,
+               "players": {f"p{OWNER}a": {"roster": OWNER}, f"p{OWNER}b": {"roster": OWNER}},
+               "league": {f"p{OWNER}a": {"published_at": NOW, "roster": OWNER, "kickoff_utc": SUN,
+                                         "suggested": "start", "slot": "WR"}}}
+        path = ledger.path_for(d, 2026, 15)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(rec))
+        return rec
+
+    def test_second_build_records_the_other_boards_free_agents(self):
+        with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as L:
+            doc, lines = self.run_build(Path(t))
+            only_others = set(shown_by_others()) - set(LW.shown_free_agents(board(OWNER)))
+            self.assertTrue(only_others)
+            got = only_others & set(doc["rows"])
+            self.assertTrue(got, f"no row for a free agent only the other boards show: {lines}")
+            for pid in got:
+                self.assertEqual(doc["rows"][pid]["roster"], LW.FA)
+            self.assertIn(f"others' wide ledger rows: {len(doc['rows'])} players from 11 boards", lines)
+            self.assertGreater(len(doc["rows"]), 0)
+            self.week_record(Path(L))
+            rec = ledger.update_others(doc, Path(L), now=at(MERGE))
+        for pid in got:
+            self.assertEqual(rec["league"][pid]["roster"], LW.FA, pid)
+            self.assertEqual(rec["league"][pid]["published_at"], doc["generated_at"])
+
+    def test_owner_guards_each_hold_alone(self):
+        """The owner-id guard on the start/sit loop and on the fresh rows are each needed on their own (batch B
+        item 4: removing either alone failed no test)."""
+        pid = f"p{OWNER}a"
+        with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as L:
+            doc, _ = self.run_build(Path(t))
+            doc["rows"][pid] = dict(doc["rows"]["p1a"], roster=OWNER, suggested="bench", slot="BN")
+            doc["rows"][f"p{OWNER}b"] = dict(doc["rows"]["p1b"], roster=OWNER)
+            before = self.week_record(Path(L))
+            handed = []
+            real = ledger.update_league
+            with mock.patch.object(ledger, "update_league",
+                                   lambda rec, wide, *a: (handed.extend(wide.get("rows") or {}), real(rec, wide, *a))):
+                rec = ledger.update_others(doc, Path(L), now=at(MERGE))
+        self.assertEqual(rec["league"][pid], before["league"][pid])      # start/sit loop: the owner's call stays
+        self.assertNotIn(f"p{OWNER}b", handed)                           # fresh rows: owner ids never handed on
+        self.assertNotIn(pid, handed)
+        self.assertEqual(rec["players"], before["players"])
