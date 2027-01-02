@@ -345,6 +345,7 @@ details.row[open] > summary > .slot i { opacity: 1; }
 table.league.kteams th:first-child { width: auto; } table.league.kteams td.lt { overflow-wrap: break-word; }
 table.kteams td.num, table.kteams th:last-child { width: 5.5em; text-align: right; }
 .pts small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; margin-top: 2px; }
+details:not([open]) > summary .pts .pre { display: none; }   /* a played row's projection: opened rows only */
 .chev { display: inline-flex; align-items: center; }
 .rowbody { padding: var(--s2) var(--s4) var(--s4); background: var(--surface-2); }
 .rowbody > .meta { margin-top: var(--s2); }
@@ -1493,8 +1494,9 @@ const oppTag = p => p.opp ? `<span class="opp">${p.home ? "vs " : "@"}${esc(p.op
 // starter who isn't in doubt leads with what his slot counts, his own number small under it.
 function projCell(p, sv, subName) {
   const by = subName ? String(subName).split(" ").filter(x => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(x)).pop() : "";
-  // Game played or in progress: just what he scored (the projection is in his detail).
-  if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b></span>`;
+  // Game played or in progress: what he scored; opened, his pre-kickoff projection small under it (owner, 1 Jan 2027:
+  // "I want his projection to come up small under what he actually received"; hidden on a closed row by CSS).
+  if (playedP(p) && isNum(p.actual_pts)) return `<span class="v"><b class="done">${n1(p.actual_pts)}</b>${isNum(p.exp_pts) ? `<small class="pre">Proj ${n1(p.exp_pts)}</small>` : ""}</span>`;
   const v = p.exp_pts;
   // No score yet (a board read after his game started): a dash, never the projection standing in for a score.
   if (playedP(p)) return `<span class="v"><b>–</b></span>`;
@@ -1987,14 +1989,14 @@ function playerDetail(p) {
   const prac = inj.practice_note ? esc(inj.practice_note) : inj.status && inj.practice ? "practice: " + esc(inj.practice) : "";
   const injTxt = done ? "" : [inj.status ? injuryWords(p) : "", prac].filter(Boolean).join(" · ");
   // One line for a player in doubt or listed: his chance and the listing ("72% to play · Questionable (Back)").
-  // A game under way or over: what we projected (the big number is what he scored).
+  // A game under way or over: no line (his projection is small under the score, projCell).
   // A starred row (inDoubt, with a number: projCell) leads with the asterisk in words (astWords).
   const starred = !done && inDoubt(p) && isNum(p.exp_pts);
   const chance = starred ? `<span class="astx">${astWords(p.p_play, shownPts(p))}</span>`
     : !done && inDoubt(p) && isNum(p.p_play) ? toPlay(p.p_play) : "";
   const doubt = [chance, injTxt].filter(Boolean).join(" · ");
   // An unlisted player not in doubt: his practice note alone, neutral (class prac, not doubt).
-  const head = done ? (isNum(p.actual_pts) && isNum(p.exp_pts) ? `<div class="meta">Projected ${n1(p.exp_pts)} before kickoff</div>` : "")
+  const head = done ? ""
     : doubt ? `<div class="meta ${chance || inj.status ? "doubt" : "prac"}">${doubt}</div>` : "";
   // The game line appears once, in one tile: his team's implied points over the total. No chip repeats them (adjLine).
   const line = lineTile(p);
@@ -2005,7 +2007,7 @@ function playerDetail(p) {
   // or factor's points anywhere (owner, 5 Dec 2026: "remove the "why 13.5 pts" etc from all locations. It basically
   // gives our entire weighting system away"); an old board's factor table and expert ranks are never read.
   const extra = skill && p.ros ? `Rest of season ${n1(rosOf(p.ros))}/wk, playoffs ${n1(rosOf(p.ros, "playoff_avg"))}` : "";
-  // Played: the game's result and the projection; flags and injury notes are stale, so they go.
+  // Played: the score and its projection are in the row's head (projCell); flags and injury notes are stale, so they go.
   // The chance and the listing are the line above, so their two flags aren't said again.
   const flags = done ? [] : (p.flags || []).filter(f => noSleeper(f.text) && f.code !== "p_play" && f.code !== "injury");
   return `${head}

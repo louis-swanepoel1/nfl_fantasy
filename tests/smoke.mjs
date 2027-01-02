@@ -5,7 +5,7 @@
 // works, a waiver importance class without a label, QB-changes rows out of line with their header, or a view's
 // decision (your lineup, the ranked waiver adds, the trade search) starting below the first screen, a lineup
 // without Starters/Bench/IR headers, and stale advice on a played player (injury chip, close call, start/sit,
-// late swap, "check news", or a small line under his score), and on Waivers "free now" / "Add now" or a K/DEF
+// late swap, "check news", or a small line under his score but his projection, opened only), and on Waivers "free now" / "Add now" or a K/DEF
 // stream for a free agent whose game has kicked off since the build. The header shows only "Updated <time>".
 // The Trades tab shows exactly when board.trades exists; its search box, analyser and chart are exercised.
 //   node tests/smoke.mjs <site dir containing index.html and data/board.json> <case name> [expect json]
@@ -1361,7 +1361,7 @@ try {
         const bad = await page.$$eval("#compare details.row", (els, ids) => els.filter(e => ids.includes(e.dataset.pid)).map(e => {
           const s = e.querySelector(":scope > summary");
           const chips = [...s.querySelectorAll(".chip")].map(c => c.textContent.trim()).filter(t => !/^(Final|Live|As of (?:[A-Z][a-z]{2} )?\d\d:\d\d)$/.test(t));
-          return { name: e.querySelector(".n").textContent, chips, small: s.querySelectorAll(".pts small").length,
+          return { name: e.querySelector(".n").textContent, chips, small: s.querySelectorAll(".pts small:not(.pre)").length,   // .pre: his projection, opened only (checked below)
             closeCall: e.classList.contains("close-call") };
         }).filter(x => x.chips.length || x.small || x.closeCall), playedIds);
         for (const x of bad) fail.push(`${scheme}/week: played ${x.name} still shows ${x.chips.join(", ") || (x.small ? "a small line under his score" : "a close call")}`);
@@ -1530,6 +1530,31 @@ try {
           return { before, ink, after, name: d.querySelector(".n").textContent };
         });
         if (inv && (inv.after === inv.before || inv.after !== inv.ink)) fail.push(`${scheme}/week: ${inv.name}'s badge doesn't invert when his row opens (${inv.before} → ${inv.after}, text ${inv.ink})`);
+        // A played row (owner, 1 Jan 2027: "I want his projection to come up small under what he actually received"):
+        // opened, "Proj 8.7" sits small under the score; closed, only the score; no "Projected ... before kickoff" line.
+        const projUnder = await page.$$eval("#compare details.row", async els => {
+          const seen = t => !!t && getComputedStyle(t).display !== "none" && t.getBoundingClientRect().height > 0;
+          const out = [];
+          for (const e of els) {
+            const was = e.open; e.open = false; await new Promise(r => requestAnimationFrame(r));
+            const pre = () => e.querySelector(":scope > summary .pts .pre");
+            const closed = seen(pre());
+            e.open = true; await new Promise(r => requestAnimationFrame(r));
+            const opened = seen(pre()) ? pre().textContent.trim() : "";
+            out.push({ id: e.dataset.pid, name: e.querySelector(".n").textContent, closed, opened,
+              body: (e.querySelector(":scope > .rowbody") || {}).textContent || "" });
+            e.open = was;
+          }
+          return out;
+        });
+        for (const r of projUnder) {
+          const p = PL[r.id];
+          if (!p || !played(p)) continue;
+          const want = num(p.actual_pts) && num(p.exp_pts) ? `Proj ${(+p.exp_pts).toFixed(1)}` : "";
+          if (r.closed) fail.push(`${scheme}/week: played ${r.name}'s closed row shows his projection beside the score`);
+          if (r.opened !== want) fail.push(`${scheme}/week: played ${r.name}'s opened row shows "${r.opened}" under the score, not "${want}"`);
+          if (/before kickoff/.test(r.body)) fail.push(`${scheme}/week: played ${r.name}'s opened row still has the "before kickoff" line`);
+        }
         for (const r of marks) {
           const p = PL[r.id];
           if (!p) continue;
@@ -1703,7 +1728,7 @@ try {
         else poRows.forEach((r, i) => [15, 16, 17].forEach((wk, j) => checkTag(`${scheme}/coming Playoff opponents`, `${r.name} Week ${wk}`, (r.opps || []).find(o => o.week === wk), got[i][j])));
       }
       // Each auto-sub names its sub, and the card says how many of the league's auto-subs are used.
-      if (view === "week" && autoSubs.length) {
+      if (view === "week" && autoSubs.length && !NOGAME) {   // no game (bye, out): no lineup, no card
         const card = await page.$("#late-swap");
         const ct = card ? (await card.textContent()).replace(/\s+/g, " ") : "";
         if (!card) fail.push(`${scheme}/week: no Auto-subs card`);

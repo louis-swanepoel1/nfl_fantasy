@@ -2474,6 +2474,28 @@ class Page(unittest.TestCase):
                     {"noLeague": True, "notext": {f"{w} .rowbody": ["Teammates out", "Parker Washington", "Injuries around him",
                                                                     "Game script", "Matchup", "Weather"]}})
 
+    def test_projection_under_the_score_when_opened(self):
+        """Owner, 1 Jan 2027: "when I select a player, I want his projection to come up small under what he actually
+        received". Opened, a played row shows "Proj 12.1" under the 14.2 it scored, and no "before kickoff" line; closed,
+        only the score (the smoke test checks both states on every played row)."""
+        b = self.played_board()
+        w = self.wr_row
+        self.render(b, "projection under the score",
+                    {"noLeague": True, "exact": {f"{w} > summary .pts .pre": 1},
+                     "text": {f"{w} > summary .pts .pre": ["Proj 12.1"], f"{w} > summary .pts b.done": ["14.2"]},
+                     "notext": {f"{w} .rowbody": ["before kickoff", "Projected 12.1"]}})
+
+    @on_purpose
+    def test_projection_shown_on_a_closed_played_row_fails_the_smoke_test(self):
+        """Broken on purpose: the projection left showing on a closed played row must fail the smoke test."""
+        old = "details:not([open]) > summary .pts .pre { display: none; }"
+        html = (ROOT / "index.html").read_text()
+        self.assertEqual(html.count(old), 1)
+        out = self.run_smoke(self.played_board(), "projection under the score (broken)", {"noLeague": True},
+                             page=lambda h: h.replace(old, ""))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertRegex(out.stderr + out.stdout, r"closed row shows his projection beside the score")
+
     def test_life_support_only_when_the_season_is_in_danger(self):
         """Owner, 26 Dec 2026: "Season on life support is not accurate for the bengals" (96% playoff odds, a form
         slump). The chip shows only under 10% playoff odds; a slump alone is the form chip's fact."""

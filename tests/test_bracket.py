@@ -387,6 +387,29 @@ class EveryBoardGetsItsBracket(unittest.TestCase):
         self.assertEqual(theirs["bracket"]["now"]["opponent"], 1)
         self.assertNotIn("bracket", build_board(fixtures.league_inputs()))   # no brackets: no block
 
+class NoSwapsWithoutAGame(unittest.TestCase):
+    """model.build_board: a week with no game for this team (bye, or out of the bracket) carries no auto-sub or
+    late-swap entries (1 Jan 2027: the owner, out of the toilet bowl in Week 17, got an auto-sub the page never
+    draws, and every build failed its smoke test)."""
+
+    def test_out_and_bye_clear_late_swap(self):
+        import fixtures
+        from unittest import mock
+        from model import build_board
+        inp = fixtures.league_inputs()
+        self.assertTrue(build_board(inp)["late_swap"])          # the fixture has a late swap in a normal week
+        for state in ("out", "bye"):
+            inp = fixtures.league_inputs()
+            inp.brackets = {"winners": [], "losers": []}
+            with mock.patch("bracket.season_weeks", return_value={inp.week: {"week": inp.week, "state": state}}):
+                b = build_board(inp)
+            self.assertEqual((b["bracket"]["now"]["state"], b["late_swap"]), (state, []))
+        inp = fixtures.league_inputs()
+        inp.brackets = {"winners": [], "losers": []}
+        with mock.patch("bracket.season_weeks", return_value={inp.week: {"week": inp.week, "state": "game", "opponent": 2}}):
+            self.assertTrue(build_board(inp)["late_swap"])      # a game week keeps it
+
+
 class NoLineupAdviceWithoutAGame(unittest.TestCase):
     """suggestions: a playoff week with no game (bye, season over) gives no start/sit or late swap."""
 
