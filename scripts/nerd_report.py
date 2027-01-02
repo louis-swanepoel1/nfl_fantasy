@@ -17,9 +17,12 @@ separate labelled line. Nothing here is read by the page or the board: the repor
 
     python scripts/nerd_report.py --out reports/nerd/nerd_2026_w14.html --json   # --git-ref: ledger.ledger_ref()
     (fetch the private ledger first: git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger ledger:refs/remotes/ledger/ledger)
+    (and the private training branch, full history: git fetch https://github.com/louis-swanepoel1/nfl_fantasy_ledger
+     +blend-train:refs/private/blend-train)
 
 Standard library only. Reads the private ledger (git show <ref>:<season>/week_WW.json, scripts/grade_ledger.py) and
-the Blend exports (git show origin/blend-train:models/blend_<pos>/export.json); stat lines from Sleeper.
+the Blend exports (git show refs/private/blend-train:models/blend_<pos>/export.json; the public blend-train branch
+was deleted on 2 Jan 2027, so the ref is the private repo's, as board.yml fetches it); stat lines from Sleeper.
 """
 from __future__ import annotations
 
@@ -44,7 +47,7 @@ STARTERS = {"QB": 12, "RB": 24, "WR": 36, "TE": 12, "K": 12, "DEF": 12}
 HI_IMPLIED = 25.0
 NAIVE_GAMES = 4          # the naive baseline: his average over his last 4 played games
 NAIVE_LOOKBACK = 8       # ... found within the 8 weeks before
-EXPORT_REF = "origin/blend-train"
+EXPORT_REF = "refs/private/blend-train"     # the private repo's training branch (board.yml's ref name)
 
 DEFINITIONS = {
     "Nerd score": (

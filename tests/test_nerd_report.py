@@ -173,5 +173,13 @@ class NerdReport(unittest.TestCase):
                 self.assertIsNone(re.search(r"\bnerd_report\b", p.read_text()), p.name)
 
 
+class ExportRef(unittest.TestCase):
+    """The public blend-train branch was deleted (2 Jan 2027): exports come from the private repo's branch."""
+
+    def test_reads_the_private_training_branch(self):
+        self.assertEqual(NR.EXPORT_REF, "refs/private/blend-train")
+        self.assertNotIn("origin/blend-train", NR.EXPORT_REF)
+
+
 if __name__ == "__main__":
     unittest.main()

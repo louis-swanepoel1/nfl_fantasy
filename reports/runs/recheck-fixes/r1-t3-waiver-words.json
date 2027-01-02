@@ -1,0 +1,22 @@
+{
+ "id": "t3-waiver-words",
+ "status": "done",
+ "summary": "Bug 4 fixed: final-week 'Second choice' why now prints this week's two numbers (scripts/waivers.py:2337, _second_vs at 2344); outside the final week text unchanged; mine without a this-week number -> 'a this week, in place of X'. Test tests.test_waiver_rules.SecondChoiceWordsAreThisWeeks (3): fix undone FAILED (failures=2) numpy and hidden; fixed OK both. Twins checked: 9 final_week texts in waivers.py/suggestions.py, 1 fault (this one). Rebuilt 12 boards (batch A snapshot, clock 29 Dec 18:00 SAST, origin/main cda8d6a0 vs branch): 0 numeric/bool/empty leaves changed; 4 text leaves changed, all waivers.plan.steps[1].why second-choice lines (teams 3,4,5,12); lines equal to rows' This week numbers 0 of 4 -> 4 of 4. Page diagnostic best_adds_gamble_page_mutant: CAUGHT (tests.test_page.Page.test_best_adds_skip_a_gamble_in_targets fails with mutant N3d' on a scratch index.html, passes on the real one; plus on_purpose test_best_adds_gamble_filter_is_load_bearing). index.html unchanged. Primary four_faults_fixed recorded PASS 4 of 4 checks in reports/registry/recheck_fixes.jsonl (note: pregame store not written live, build ran after Week 17's first lock). pr_ready --base cda8d6a0 (11 offline suites): gate PASS 374 OK numpy and no numpy | docs PASS 0 | merge PASS. test_page whole module via run_smoke: 144 OK both modes (pr_ready's 1800s limit times out on it serially). tests.test_waivers left out: live-data suite, LiveWaivers needs api.sleeper.app. Against today's origin/main aff95206 (moved 35 commits during the task): merge PASS, docs lists 84 BACKLOG.md lines main added since cda8d6a0 (branch never touches BACKLOG.md). Owner lines of 29 Dec/30 Dec/2 Jan not in owner_decisions.jsonl; none added. Report: reports/recheck_fixes.md (Summary + Task 3).",
+ "commits": [
+  "0fcb8911",
+  "e7a8f0c5",
+  "5fc7d317"
+ ],
+ "task": "t3-waiver-words",
+ "tests": [
+  "tests.test_waiver_rules.SecondChoiceWordsAreThisWeeks",
+  "tests.test_page.Page.test_best_adds_skip_a_gamble_in_targets",
+  "tests.test_page.Page.test_best_adds_gamble_filter_is_load_bearing"
+ ],
+ "before": "fix undone: FAILED (failures=2) numpy and hidden; boards 0 of 4 second-choice lines right; page mutant N3d' missed by every test",
+ "after": "Ran 3 tests OK both modes; boards 4 of 4; page mutant caught; pr_ready gate/docs/merge PASS (base cda8d6a0); test_page 144 OK both modes",
+ "open": [
+  "live write of .cache/pregame_matchups waits for a pre-lock build (Week 1, 2027)",
+  "docs_check vs origin/main aff95206 lists 84 BACKLOG.md lines added on main after the fork; resolved by the merge, not on this branch"
+ ]
+}

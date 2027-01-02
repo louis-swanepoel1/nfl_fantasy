@@ -2334,12 +2334,23 @@ def second_choice(kd: dict, pos: str, pivot: dict | None, piv_step: dict | None,
                 "gain_week": 0.0 if kd.get("no_game_now") else round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                 "gain_ros": round(c["ros"] - my_ros, 2), "fallback_of": piv_step.get("order") or 1,
                 "from_week": c.get("ros_from_week"), "this_week_only": False, "second_choice": True,
-                "why": f"Second choice: {c['ros']:.1f}{' this' if kd.get('final_week') else ' a'} week vs {my_ros:.1f} "
-                       f"for {mine.get('name')}. "
+                "why": f"Second choice: {_second_vs(kd, c, mine, my_ros)}. "
                        f"Costs nothing unless the {pivot['name']} claim loses.",
                 "importance": imp or None,
                 "if": f"Only if the {pivot['name']} claim loses" + (": add him after the run" if free else "")}
     return None
+
+
+def _second_vs(kd: dict, c: dict, mine: dict, my_ros: float) -> str:
+    """The second choice's comparison in words. In the season's last week (owner, 1 Jan 2027: "no more weeks
+    after this one") it says this week's two numbers, the ones the step's gain_week uses, never the
+    rest-of-season means; with no number for mine this week (no game left, locked) it names the candidate's
+    alone. Otherwise the rest-of-season means a week."""
+    if not kd.get("final_week"):
+        return f"{c['ros']:.1f} a week vs {my_ros:.1f} for {mine.get('name')}"
+    if mine.get("this_week") is None:
+        return f"{c['this_week'] or 0:.1f} this week, in place of {mine.get('name')}"
+    return f"{c['this_week'] or 0:.1f} this week vs {mine['this_week']:.1f} for {mine.get('name')}"
 
 
 def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict | None = None) -> dict:

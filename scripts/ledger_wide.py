@@ -539,6 +539,9 @@ class Collector:
         self.generated_at = board.get("generated_at") or iso(self.now)
         self.owner_rid = (board.get("team") or {}).get("roster_id", inp.roster_id)
         self.values = dict(getattr(ctx, "matrix_values", None) or {})     # this week's numbers, as published
+        # The second build makes its collector right after Ctx(inputs), before any board has set ctx.matrix_values
+        # (model.build_board does): its values are read at the first add_board instead (_late_values).
+        self._ctx, self._owner_board = ctx, owner_board
         self.sps = inp.sleeper_players or {}
         self.games = {t: g for (t, w), g in ctx.cur.games.items() if w == inp.week}
         self.switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
@@ -609,6 +612,7 @@ class Collector:
         """The free agents one team's board shows (any team's), with their rows, and that team's start/sit call
         and slot for each of its players (graded league-wide: season review item 8)."""
         rid = (board.get("team") or {}).get("roster_id")
+        self._late_values()
         if not self.switch:        # the second build's collector has no owner board: the first board's (shared Ctx)
             self.switch = ((board.get("model") or {}).get("matrix") or {}).get("own_switch") or {}
         self.boards_n += 1
@@ -637,6 +641,15 @@ class Collector:
             seen += [w for w in where if w not in seen]
             self._row(pid)
         board_weights(self.__dict__.setdefault("weights", {}), board)
+
+    def _late_values(self) -> None:
+        """The second build only (owner_board=False): when the collector was made before the shared values existed,
+        copy them (once) from the Ctx the first board was built on, so the other boards' free agents get rows. The
+        owner's step always has its values at start and never reads them again."""
+        if self._owner_board or self.values:
+            return
+        self.values = dict(getattr(self._ctx, "matrix_values", None) or {})
+        self._by_name = None
 
     def _row(self, pid: str) -> None:
         if pid in self.rows:

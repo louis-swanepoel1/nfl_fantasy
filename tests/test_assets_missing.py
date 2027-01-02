@@ -8,6 +8,7 @@ Offline, standard library only (runs with numpy hidden). Each test points a read
 temp path; nothing tracked is moved or deleted.
 """
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -257,6 +258,58 @@ class Board(unittest.TestCase):
         board = M.build_board(fixtures.inputs(with_waivers=False))
         self.assertFalse([w for w in board.get("warnings") or [] if "private assets not fetched" in w])
         self.assertEqual(M.private_asset_warnings(), [])
+
+
+NO_ASSETS_CHILD = "NO_ASSETS_TREE_CHILD"   # set in the child run, so this class never runs itself again
+# The gate suites run in a tree without the private assets (re-check fix round, 2 Jan 2027). The asset suites by
+# default (seconds); NO_ASSETS_SUITES=all runs every OFFLINE_TESTS module there (minutes; done once per fix round).
+ASSET_SUITES = ("tests.test_assets", "tests.test_assets_missing", "tests.test_private_assets_ci")
+
+
+def _gate_modules() -> list[str]:
+    import re
+    m = re.search(r"^  OFFLINE_TESTS: >-\n((?:    .+\n)+)", (ROOT / ".github" / "workflows" / "board.yml").read_text(),
+                  re.M)
+    return m.group(1).split()
+
+
+def _tracked_copy(dest: Path) -> None:
+    """Every tracked file as it stands in the working tree (uncommitted edits included), nothing untracked: the
+    private assets are untracked (tests.test_private_assets_ci), so the copy is a checkout that never fetched them."""
+    import shutil
+    import subprocess
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+    for rel in out.decode().split("\0"):
+        src = ROOT / rel
+        if rel and src.is_file() and not src.is_symlink():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest / rel)
+
+
+@unittest.skipIf(os.environ.get(NO_ASSETS_CHILD), "the child run itself")
+@unittest.skipUnless(__import__("shutil").which("git") and (ROOT / ".git").exists(), "needs a git checkout")
+class NoAssetsTree(unittest.TestCase):
+    """The deploy gate runs its offline suites BEFORE the build; a failed asset fetch must reach the build's fallback
+    (own_model with a page warning), so no gate suite may fail or error for want of a MANIFEST asset (skips are fine:
+    tests/assets_skip.py)."""
+
+    def test_gate_suites_pass_without_private_assets(self):
+        import subprocess
+        mods = _gate_modules()
+        want = mods if os.environ.get("NO_ASSETS_SUITES") == "all" else [m for m in ASSET_SUITES if m in mods]
+        self.assertTrue(want)
+        with tempfile.TemporaryDirectory(prefix="no_assets_") as d:
+            tree = Path(d) / "repo"
+            _tracked_copy(tree)
+            self.assertFalse((tree / "data" / "models").exists(), "the copy must lack the private assets")
+            self.assertTrue(assets.missing(tree), "the copy must lack the private assets")
+            env = {k: v for k, v in os.environ.items() if k not in ("FAST_BUILD", "PYTHONPYCACHEPREFIX")}
+            env.update({NO_ASSETS_CHILD: "1", "FAST_BUILD": "0", "PYTHONDONTWRITEBYTECODE": "1"})
+            p = subprocess.run([sys.executable, "-m", "unittest", *want], cwd=tree, env=env, capture_output=True,
+                               text=True, timeout=3600)
+        tail = "\n".join(p.stderr.strip().splitlines()[-25:])
+        self.assertEqual(p.returncode, 0, f"a gate suite fails without the private assets:\n{tail}")
+        self.assertRegex(p.stderr.strip().splitlines()[-1], r"^OK\b", tail)
 
 
 if __name__ == "__main__":
