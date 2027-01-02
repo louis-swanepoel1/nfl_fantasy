@@ -1,0 +1,10 @@
+{
+ "id": "t3-wire-docs",
+ "status": "done",
+ "commits": [
+  "645325f3",
+  "744e59f0",
+  "59d3ae02"
+ ],
+ "summary": "Wired OFF: own_model.DERIVED_SHAPES=False, SHAPES_VALUES with reader own_model.shape(name,pos) (r4 pattern); 8 values whose registered primary passed (protocol.verdict sound path): NTD_WINDOW RB 6->4 (Base MAE nested -0.04% z -0.56; PR 59.16% -0.01pt z -0.04), WR 6->16 (+0.00% z +0.05; PR -0.02pt z -0.39), TE 6->18 (+0.01% z +0.35; PR -0.06pt z -0.79); TD_WINDOW TE 8->10 (+0.01% z +0.18; PR -0.01pt z -0.11); TREND_L3_WINDOW WR 3->4 (-0.04% z -0.64, guard 2026 z -2.24; PR -0.02pt z -0.27); MISS_CAP WR 8->9 (+0.00% z +0.33; PR 0.00pt z +0.34), TE 8->3 (+0.00% z +0.28, guard 2025 z -2.33; PR 0.00pt z +0.18); YRS_CAP RB 12->9 (+0.00% z +0.07; PR 0.00pt z -0.06). None is a measured gain. Each needs FIELDS_VERSION bump 22->23 + blend-train store rebuild + owner's word to switch on. Recorded only: USAGE_WINDOW passes (RB 3, WR 8, TE 7) but NOT wired (one window sets the team usage denominator; per-position mix never measured); no Blend constant wired (9 Blend primaries NOT RUN, no served 3-seed reading, so no blend_model switch); no fsg edits. Test tests/test_derived_shapes.py (11 tests, OK numpy and no-numpy): off fields+Base number equal frozen pre-change fixture tests/fixtures/derived_shapes_off.json (from own_model identical to origin/main) key for key, HS off and on; on moves only its position; refuses ON at FIELDS_VERSION 22; values match passed registry primaries. Mutation 11 of 11 caught. pr_ready full: gate PASS (4862 tests numpy and no numpy); docs FAIL 101 (origin/main moved; 0 vs base 77d7c8d4; branch may not merge main); merge PASS. Docs: reports/derive_input_shapes.md (owner block on top, Task 3 W1-W4), reports/constants_status.md (rows 69, 107, 142 + 6 job-9 rows), reports/constants_inventory.md (row 26, 1b row). Chief of staff: add tests.test_derived_shapes to OFFLINE_TESTS in .github/workflows/board.yml line 242 (not edited). Scratch deleted; no board build."
+}
