@@ -454,3 +454,46 @@ class FinalWeekNumbersAreThisWeeks(unittest.TestCase):
         bad = [f"{i}: {ln.strip()}" for i, ln in enumerate(src, 1)
                if re.search(r"this week", ln, re.I) and re.search(r"f[\"'].*\{[^}]*\[['\"](?:my_)?ros['\"]\]", ln)]
         self.assertEqual(bad, [])
+
+
+class SecondChoiceWordsAreThisWeeks(unittest.TestCase):
+    """The K/DEF second choice's why is built from pieces ("{' this' if final else ' a'} week"), so the source scan
+    above cannot see it: in the final week it once read "Second choice: 10.0 this week vs 8.2 for Bengals" beside
+    rows showing 8.9 and 7.5 this week (Fable re-check batch A, item 4). Checked on the built text."""
+
+    @staticmethod
+    def _step(final, mine_week=7.5):
+        kd = {"mine": {"id": "m1", "name": "Mine DEF", "ros": 8.2, "this_week": mine_week},
+              "pivot": [{"player_id": "c2", "name": "Cand DEF", "team": "AAA", "ros": 10.0, "this_week": 8.9,
+                         "my_ros": 8.2, "availability": {"status": "free_agent"},
+                         "importance_pivot": {"value_dollars": 3, "suggested": 2}}],
+              **({"final_week": True} if final else {})}
+        pivot = {"player_id": "p1", "name": "Switch DEF"}
+        piv_step = {"contest_rate": waivers.CONTEST_FALLBACK, "bid": 5, "order": 1}
+        return waivers.second_choice(kd, "DEF", pivot, piv_step, [], None, 100.0, 100.0, 95)
+
+    def test_final_week_says_this_weeks_numbers(self):
+        st = self._step(True)
+        self.assertIsNotNone(st)
+        why = st["why"]
+        self.assertIn("8.9 this week vs 7.5 for Mine DEF", why)
+        self.assertNotIn("10.0", why)
+        self.assertNotIn("8.2", why)
+        self.assertIsNone(LATER.search(why), why)
+        self.assertLessEqual(len(why), model.SAY_MAX)
+        # Words only: the step's numbers are as before.
+        self.assertEqual((st["this_week"], st["ros"], st["gain_week"], st["gain_ros"]), (8.9, 10.0, 1.4, 1.8))
+
+    def test_other_weeks_keep_the_rest_of_season_words(self):
+        st = self._step(False)
+        self.assertEqual(st["why"], "Second choice: 10.0 a week vs 8.2 for Mine DEF. "
+                                    "Costs nothing unless the Switch DEF claim loses.")
+
+    def test_final_week_without_a_number_for_mine(self):
+        why = self._step(True, mine_week=None)["why"]
+        self.assertIn("8.9 this week", why)
+        self.assertNotIn("10.0", why)
+        self.assertNotIn("8.2", why)
+        self.assertNotIn(" vs ", why)
+        self.assertIsNone(LATER.search(why), why)
+        self.assertLessEqual(len(why), model.SAY_MAX)
