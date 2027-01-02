@@ -94,4 +94,78 @@ gh api 'repos/louis-swanepoel1/nfl_fantasy/actions/workflows/train_blend.yml/run
 **Verdict, item 1: confirmed.** 19 confirmed, 0 corrected, 0 overturned, 2 can't check (no cron-job.org account;
 the owner's timer isn't set up, so 0 dispatches to time).
 
-Section 2 and sections 3 to 5 follow.
+## 2. Private assets (PR 174, merged 30 Dec 01:31 SAST)
+
+Opus steps: all four run records (`grep -il 'on opus' reports/runs/private-assets/*.json` = plan, t1-assets-tool,
+t2-missing-fallback, t3-workflows-remove). Every row below re-checks an Opus number.
+
+| claim | source file | old | new | class |
+|---|---|---|---|---|
+| tests.test_assets, assets present | runs/private-assets/r1-t1-assets-tool.json | 16 OK both modes | 16 OK / 16 OK | CONFIRMED |
+| tests.test_assets_missing, assets present | r1-t2-missing-fallback.json | 21 OK both modes | 21 OK / 21 OK | CONFIRMED |
+| tests.test_private_assets_ci, assets present | r1-t3-workflows-remove.json | 17 | 17 OK / 17 OK | CONFIRMED |
+| tests.test_ledger_push.TokenScope | reports/others_ledger.md:124 (PR 176) | pass | 5 OK / 5 OK | CONFIRMED |
+| TokenScope: 20 breakages each caught | others_ledger.md:124 (PR 176) | 20 of 20 | not redone here | CAN'T CHECK (out of budget; item 4's task) |
+| `assets.py check`, assets present | scripts/assets.py | in place | exit 0, "all 19 expected in place (34 files)" | CONFIRMED |
+| MANIFEST entries | reports/private_assets.md:71 | 17 | 17 | CONFIRMED |
+| asset files and size | private_assets.md:71 | 34 files, 2.79 MB | 34 files, 2,790,016 bytes = 2.79 MB | CONFIRMED |
+| none tracked on origin/main | private_assets.md:202 | 0 of 34 | 0 of 34 (`git ls-tree -r origin/main`); 34 of 34 git-ignored | CONFIRMED |
+| none in a Pages upload | private_assets.md P2/P5 | 0 | 0 of 34 (`_site` = index.html, board.json, boards/, teams.json, usage.json; board.yml 569-578, others.yml 207-243) | CONFIRMED |
+| none in a run-report upload | private_assets.md P5 | 0 | 0 (only `.cache/blend/train_weekly.json`, train_blend.yml:358) | CONFIRMED |
+| private repo is private | private_assets.md | private | `private: true` (gh api) | CONFIRMED |
+| fetch, CI without the secret | r1-t1-assets-tool.json | exit 0, `::warning::` | exit 0, "::warning::assets not fetched (LEDGER_TOKEN secret missing)" | CONFIRMED |
+| same, `--strict` | r1-t1-assets-tool.json | exit 1 | exit 1 | CONFIRMED |
+| fetch, repo unreachable | r1-t1-assets-tool.json | exit 0 soft, strict 1 | exit 0 "(repo unreachable)", strict 1 | CONFIRMED |
+| fixture board with no assets | r1-t3-workflows-remove.json | builds, 16 warnings | builds, exit 0, 12 players, 16 warnings (15 file lines + 1 line-estimate line) | CONFIRMED |
+| replay board with no assets | r1-t2-missing-fallback.json | builds, 18 warnings incl. "RB/WR/TE numbers use the earlier model this build" | not run | CAN'T CHECK (needs a network build; the brief bars it). Its unit tests pass (BlendMissing 3 of 3) |
+| asset suites on a tree with no assets | r1-t2-missing-fallback.json | all OK, skips only | test_assets_missing 21 OK (skipped=2); test_private_assets_ci 17 OK (skipped=3); **test_assets 16, FAILED (failures=1)** | **OVERTURNED** |
+| whole gate on a tree with no assets, numpy hidden | r1-t2-missing-fallback.json | 4667 OK (skipped=233), 0 failures | 4705 tests, **FAILED (failures=1, skipped=241)**, exit 1, 405 s; the 1 failure is the test_assets test above | **OVERTURNED** (same cause; +38 tests and +8 skips are main's since) |
+| redaction tests | tests/test_assets.py | pass | test_redact, test_token_never_printed, test_no_branch_and_ci_without_token: 3 OK | CONFIRMED |
+| token in the fetch step's log | private_assets.md P3 | 0 | 0 of `ghp_`, `github_pat_`, `x-access-token` in 11 lines (run 53267402429) | CONFIRMED |
+| token in the whole build log | private_assets.md P3 | 0 | `ghp_` 0, `github_pat_` 0; `x-access-token` 2, both the workflow's own text `x-access-token:${LEDGER_TOKEN}`; value shown as `***` | CONFIRMED |
+| fetch seconds, local bare repo | registry/private_assets.jsonl fetch_seconds | 0.3, 0.3, 0.3 (1.8 MB packed) | 0.3, 0.3, 0.3 (1.8 MB packed), 34 files byte-identical | CONFIRMED |
+| fetch seconds in CI | private_assets.md:289 ("well under 30") | not measured | 0.9, 0.5, 0.6 s by the tool (median 0.6); step 1, 0, 1 s | CONFIRMED (new number) |
+| CI fetch step outcome | private_assets.md:289 | expected success | success in 3 of 3, "assets: fetched 34 files, 2.8 MB" | CONFIRMED |
+| board built with the blend | private_assets.md:289 | no fallback line | 0 "private assets not fetched", 0 "earlier model this build" in 3 of 3 logs | CONFIRMED |
+
+The overturned row, in numbers:
+
+- A fresh checkout has no `data/models` folder (nothing under it is tracked). Then
+  `tests.test_assets.NoteWritten.test_prints_for_manifest_paths_only` fails: 1 of 16.
+- With an empty `data/models` folder made by hand the same suite is 16 OK. So the old "OK" was measured on a tree
+  that still had the folder (files removed, folder kept).
+- Effect: `tests.test_assets` is in board.yml's `OFFLINE_TESTS` (line 255), run at line 355 before the build. If the
+  fetch ever soft-fails in CI (secret expired, private repo down), the gate fails and nothing deploys.
+- What still holds: the fetch step exits 0 with its warning, and the board itself builds without assets (16 warnings).
+  The registered bar "a build without assets still builds with a warning" holds for the build, not for the workflow.
+- Not seen live: 3 of 3 latest main builds fetched all 34 files.
+
+Also new (not a claim, no class): outside CI with no token, `assets.py fetch` tries the plain GitHub URL. In this
+session that fetched all 34 files in 0.6 s, because the session's own GitHub sign-in covers the private repo.
+
+Latest 3 main runs with a finished build (all commit a747589d):
+
+| run | event | started (SAST) | fetch step | tool's line | blend fallback lines | ledger |
+|---|---|---|---|---|---|---|
+| 53267402429 | schedule | Sat 2 Jan 09:39 | success, 1 s | 34 files, 2.8 MB, 0.6 s | 0 | recorded (attempt 1 of 5) |
+| 53236910283 | schedule | Sat 2 Jan 04:38 | success, 0 s | 34 files, 2.8 MB, 0.5 s | 0 | recorded (attempt 1 of 5) |
+| 53224210300 | push | Sat 2 Jan 02:39 | success, 1 s | 34 files, 2.8 MB, 0.9 s | 0 | recorded (attempt 1 of 5) |
+
+Commands:
+```
+python3 -m unittest tests.test_assets | tests.test_assets_missing | tests.test_private_assets_ci | tests.test_ledger_push.TokenScope (each with numpy and with PYTHONPATH=<nonp>)
+python3 scripts/assets.py check; assets.files(), assets.MANIFEST; git ls-tree -r --name-only origin/main; git check-ignore
+scratch export (git archive HEAD, git init): python3 scripts/assets.py check  -> exit 1, 19 lines
+  env -u LEDGER_TOKEN GITHUB_ACTIONS=true python3 scripts/assets.py fetch [--strict]
+  env -u LEDGER_TOKEN ASSETS_URL=<no such repo> python3 scripts/assets.py fetch [--strict]
+  PYTHONPATH=<nonp> python3 -m unittest tests.test_assets (then mkdir data/models and again)
+  PYTHONPATH=<nonp> python3 -m unittest $OFFLINE_TESTS (the 192 modules of board.yml 236-256)
+  model.build_board(fixtures.inputs(with_waivers=True / False)), numpy hidden
+local bare repo of the 34 files: ASSETS_URL=<bare> python3 scripts/assets.py fetch --root <new dir>, 3 times
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/jobs/<build job id>/logs (3 runs); gh api repos/louis-swanepoel1/nfl_fantasy_ledger
+```
+
+**Verdict, item 2: overturned on one claim, back to the owner.** 22 confirmed, 0 corrected, 2 overturned (one cause: the gate fails by 1 test on a checkout with no assets), 2 can't check. The other numbers hold:
+34 files, 2.79 MB, 0 public, 0.3 s local, 0.5-0.9 s in CI, token never printed.
+
+Sections 3 to 5 and the summary follow from the later tasks.
