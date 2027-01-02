@@ -54,3 +54,56 @@ are not in reports/owner_decisions.jsonl, on this branch or on origin/main (102 
     merge: PASS | no conflicts with origin/main
 
 Open: the live store write itself (needs a pre-lock build); nothing else.
+
+## Task 2: the second build records the other teams' free agents (bug 3)
+
+### Bug 3: "others' wide ledger rows: 0 players from 11 boards"
+- **Evidence on main.** others.yml run 53300611592 (job 165065452839), 2 Jan 2027 at 15:02 SAST: `others' wide ledger
+  rows: 0 players from 11 boards`, then `ledger: recorded (attempt 1 of 5)`. It was not "everything kicked off":
+  Week 17 still had 14 games to come (WAS at JAX, 23:30 SAST on 2 Jan, the rest on 3 and 4 Jan; `.cache/games.csv`).
+  Batch B saw the same line in 5 of 5 runs.
+- **Cause (likely cause a).** `build_board.others_only` makes the collector (`others_wide`) right after `Ctx(inputs)`.
+  `ledger_wide.Collector.__init__` copied `ctx.matrix_values` once, but `model.Ctx.__init__` never sets it (only
+  `model.build_board` does, per board), so the copy was `{}`, and `_row` returns for every player with no value. In
+  the owner's step the collector is made after the owner's board is built, so the values are there. The existing
+  others-only tests handed in a Ctx with `matrix_values` already filled, which hid it. Causes b to d not needed: the
+  synthetic reproduction in the real call order prints the same 0 line on the unfixed code.
+- **Fix.** scripts/ledger_wide.py `Collector.__init__` keeps the Ctx (line 539); new `Collector._late_values` (about
+  line 652), called first in `add_board`: for the second build only (`owner_board=False`) and only while the values are
+  empty, it copies `ctx.matrix_values` once from the Ctx the first board was built on and clears the name index. The
+  owner's step (`owner_board=True`) never takes this path, so `data/ledger_wide.json` is as before. Kickoff and owner
+  rules are unchanged: `_row` still skips kicked-off games and the merge still skips owner ids.
+- **Tests.** tests/test_ledger_others.py `OthersOrder` (no private assets needed; a `ShellCtx` with the week's games
+  and no `matrix_values`, as `Ctx(inputs)` leaves it; `build_others` sets the values per board as `model.build_board`
+  does, then calls `on_board`; driven through `build_board.main --others-only`, so `others_wide`, the callback and
+  `write_others_wide` run in the workflow's order):
+  - `test_second_build_records_the_other_boards_free_agents`: rows for free agents only the other boards show,
+    roster `fa`, the printed line matches the doc, and `ledger.update_others` adds them to a hand-written week record.
+  - `test_owner_guards_each_hold_alone` (batch B's two gaps): the owner's league entry keeps its start/sit call, and
+    `update_league` is never handed an owner id.
+- **Before/after.** Unfixed (fix stashed): `AssertionError: set() is not true : no row for a free agent only the other
+  boards show: ["others' wide ledger rows: 0 players from 11 boards", ...]`, `FAILED (failures=1, errors=1)` with numpy
+  and with numpy hidden. Fixed: `Ran 2 tests ... OK` in both modes. Mutations on scripts/ledger.py `update_others`,
+  each alone: start/sit loop without `pid in owner_ids` -> `FAIL: test_owner_guards_each_hold_alone`; fresh rows
+  without `pid not in owner_ids` -> `FAIL: test_owner_guards_each_hold_alone` (before: failures=0 each).
+  tests.test_ledger_others, test_ledger_wide, test_ledger, test_ledger_push: `Ran 92 tests OK` with numpy and hidden.
+- **Numbers.** Nothing a board shows changes: the fix touches only what the second build writes to
+  data/ledger_wide_others.json (private ledger).
+- **Owner decisions.** The 30 Dec line ("Record them in the second build (Recommended)") is quoted in code only
+  (build_board.others_wide, ledger.update_others); it and the 29 Dec and 2 Jan lines the brief cites are not in
+  reports/owner_decisions.jsonl (worktree or origin/main). No line added.
+- **Live run.** `python3 scripts/build_board.py --others-only` on this branch, 2 Jan 2027 at 15:12 SAST (Week 17,
+  before the 23:30 SAST game): `others' wide ledger rows: 163 players from 10 boards` (was 0 from 11 on main 10
+  minutes earlier); 38 free agents, each with its shown marks; 0 rows on the owner's roster; 0 rows kicked off at
+  the doc's time. One board (roster 1) timed out locally on the shared 4-CPU machine and kept its last board
+  (`10 of 11 built`), unrelated to this change. data/ledger_wide_others.json deleted after; trade_values_history and
+  challenger_log reverted.
+
+### Checks
+`python3 scripts/dev/pr_ready.py --only tests.test_ledger_others tests.test_ledger_wide tests.test_ledger tests.test_ledger_push`:
+
+    gate: PASS | numpy: Ran 92 tests in 7.485s OK | no numpy: Ran 92 tests in 7.562s OK
+    docs: PASS | missing lines and tokens: 0
+    merge: PASS | no conflicts with origin/main
+
+Open: none for bug 3. The first deployed others.yml run after merge should print a non-zero line while games remain.
