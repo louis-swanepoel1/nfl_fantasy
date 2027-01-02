@@ -119,3 +119,11 @@ python3 scripts/dev/smallbars/sim_budget.py score /tmp/claude-0/s/411218860976/s
 overwrote that file with identical content (a copy taken beforehand was compared and put back).
 
 Part B verdict: spikes_gates and trade_bars CONFIRMED; sim_budget scoring step CONFIRMED, its replays CAN'T CHECK.
+
+### pr_ready (`python3 scripts/dev/pr_ready.py --only tests.test_protocol tests.test_derived_bars`)
+
+```
+gate: PASS | numpy: Ran 74 tests in 1.665s OK | no numpy: Ran 74 tests in 0.134s OK (skipped=4)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
