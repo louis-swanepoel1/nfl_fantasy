@@ -1700,7 +1700,7 @@ try {
         else poRows.forEach((r, i) => [15, 16, 17].forEach((wk, j) => checkTag(`${scheme}/coming Playoff opponents`, `${r.name} Week ${wk}`, (r.opps || []).find(o => o.week === wk), got[i][j])));
       }
       // Each auto-sub names its sub, and the card says how many of the league's auto-subs are used.
-      if (view === "week" && autoSubs.length) {
+      if (view === "week" && autoSubs.length && !NOGAME) {   // no game (bye, out): no lineup, no card
         const card = await page.$("#late-swap");
         const ct = card ? (await card.textContent()).replace(/\s+/g, " ") : "";
         if (!card) fail.push(`${scheme}/week: no Auto-subs card`);
