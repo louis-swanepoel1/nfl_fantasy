@@ -2349,8 +2349,8 @@ def _second_vs(kd: dict, c: dict, mine: dict, my_ros: float) -> str:
     if not kd.get("final_week"):
         return f"{c['ros']:.1f} a week vs {my_ros:.1f} for {mine.get('name')}"
     if mine.get("this_week") is None:
-        return f"{c['this_week']:.1f} this week, in place of {mine.get('name')}"
-    return f"{c['this_week']:.1f} this week vs {mine['this_week']:.1f} for {mine.get('name')}"
+        return f"{c['this_week'] or 0:.1f} this week, in place of {mine.get('name')}"
+    return f"{c['this_week'] or 0:.1f} this week vs {mine['this_week']:.1f} for {mine.get('name')}"
 
 
 def value_block(my_left: float, wk: int, p_po: float | dict | None, repl: dict | None = None) -> dict:
