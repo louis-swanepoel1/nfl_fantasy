@@ -169,3 +169,71 @@ gh api repos/louis-swanepoel1/nfl_fantasy/actions/jobs/<build job id>/logs (3 ru
 34 files, 2.79 MB, 0 public, 0.3 s local, 0.5-0.9 s in CI, token never printed.
 
 Sections 3 to 5 and the summary follow from the later tasks.
+
+## 3. Board parity round 2 (PR 175)
+
+Task t2 (items 3 and 4) ran on Fable 5.2 (`claude-fable-5-2`). Check time: 2 Jan 2027 13:36 SAST (11:36 UTC).
+Opus marker: `grep -il 'on opus'` hits only `r2-plan.json` (the PM plan step); the three task records name no model, so every measured claim is re-checked.
+No MAE or pick-right: no model arm, 0 seeds, nothing refits; none claimed.
+
+| claim | source file | old | new | class |
+|---|---|---|---|---|
+| The suites pass, numpy and numpy hidden | `r2-r2-t1/t2/t3*.json` | PASS | 12 modules, 510 tests, OK in both modes (table below) | CONFIRMED |
+| Test counts of the narrow gates | `r2-r2-t1-schedule.json`, `r2-r2-t2-fields.json` | 244, 259 | not comparable: the records don't list the modules behind 244 and 259 | CAN'T CHECK |
+| Owner's start to upload at most round 1's p90 (bar 2,967 s, class main) | `board_parity.jsonl` `two_publishes` (1) | to be measured on CI | 958 / 1,164 / 1,187 / 1,238 / 2,842 s; over the bar 0 of 5 | CONFIRMED |
+| `pages-main` held at most 60 s longer at p90 | same, (1); `separate_workflow` `hold_change_s_main` 0 | 0 s | 0 s in 5 of 5 (holds 976 to 2,876 s; round 1 p90 3,034 s) | CONFIRMED |
+| Others' lag B at most 10 min median (full builds) | same, (2); `separate_workflow` `B_min_est` | about 6.5 min, estimated | 4.85 min median, 6.1 max (4 second deploys); counting the held-back run as over 14 min, median 4.9 | CORRECTED |
+| B with trades open | `B_min_est_trades_open` | about 9.5 min | Week 17, trade window closed in all 5 runs | CAN'T CHECK |
+| Local timings | `r2-r2-t1-schedule.json` | owner-only 134 s, plain 160 s, others-only 153 s | snapshot gone (below). CI instead: owner build step 195 / 250 / 313 / 409 / 1,889 s; others build step 203 / 217 / 237 / 241 / 307 s | CAN'T CHECK |
+| Owner's board byte-identical under `--owner-only` (local) | same | identical | `nextw` slimmed snapshot gone (40 KB left); `deliveryon/snap` is 5.3 GB, `boards.py` copies it, 4.5 GB free | CAN'T CHECK |
+| 11 of 11 other boards identical under `--others-only` (local) | same | 11 of 11 | same reason | CAN'T CHECK |
+| Owner's board unchanged in the second site (`cmp` in others.yml) | `others.yml` line 218 | by test | `cmp` ran and passed in 5 of 5 runs | CONFIRMED |
+| Second deploy never replaces a newer owner board | `two_publishes` (4), `others_gate.py` | by test | guard skipped 1 of 5 (run 53290335980: "skip: newer run 53289858239 builds or deployed a newer owner board"); 0 wrong deploys | CONFIRMED |
+| `deploy-others` works from `workflow_run` (open point of the partial task) | `r2-r2-t1-schedule.json` | open | 4 of 4 tried succeeded, 0 failures, 0 error lines | CONFIRMED |
+| Every other board on every build | `two_publishes` (3) | 11 of 11, no "skipped:" row | 11 boards in 5 of 5 runs; live `teams.json` 0 "skipped:" rows | CONFIRMED |
+| Other boards carry the Wrap (row 24; blocked shipping in task 1) | `r2-r2-t2-fields.json`, `r2-r2-t3-page-docs.json` | fixed | live 13:35 SAST: wrap keys the same on 12 of 12 boards (`live, prev, season, week`) | CONFIRMED |
+| One others run costs at most 10 billed minutes | `deploy_lag.OTHERS_RUN_MIN` | 10 | 7 to 8 (check 1 + others 5 to 6 + deploy 1) | CONFIRMED |
+| Row 6: without the ledger, pre-kickoff win chances come from a store beside `.cache/boards` that pre-lock builds write; "No shared warning fired" | `r2-r2-t2-fields.json` | works, 0 warnings (local) | the store is never written: 6 of 6 CI builds log "pre-kickoff win chances not kept (AttributeError: 'NoneType' object has no attribute 'parent')"; 12 of 12 live boards warn "Pre-kickoff matchup odds unreadable (AttributeError)" | OVERTURNED |
+
+Cause of the overturned row, reproduced on a clean export of this commit: `league_boards.pregame_dir()` with no argument always raises.
+`pregame_dir(store=None)` passes `None` to `_store`, which maps only the `_STORE` sentinel, so `None.parent` fails (`scripts/league_boards.py` lines 59-60, 100-102).
+Both callers pass no argument (`scripts/build_board.py` lines 139 and 528); the tests pass a folder, so they stay green.
+
+Tests, numpy / numpy hidden (all OK): `test_build_due` 23/23, `test_ci_gate` 52/52, `test_dev_tools` 52/52, `test_league_boards` 28/28, `test_ledger` 20/20, `test_ledger_wide` 45/45, `test_public_board` 18/18, `test_season_guard_tell` 38/38, `test_trades` 39/39, `test_train_workflow` 62/62 (skipped=2 hidden), `test_wrap_live` 62/62, `test_on_time_builds` 43/43.
+`tests.test_stale_board`, `test_wrap_for_roster`, `test_build_status_breaks` named in the records are not modules (classes inside other suites or the browser test).
+
+The latest 5 main `board.yml` runs that deployed, each with its `others.yml` run (all full builds, `FAST_BUILD: 0`; no team-news build among them, so the fast class is not measured):
+
+| board run | event | start to upload s (bar 2,967) | owner deploy end (SAST) | others run | others' end (SAST) | B min (bar 10) | hold s | hold change s (bar 60) |
+|---|---|---|---|---|---|---|---|---|
+| 53288585160 | push | 958 | Sat 2 Jan 13:22:13 | 53290335980 | 13:26:13 built, deploy held back by the guard | not deployed (4.0 to the build's end) | 976 | 0 |
+| 53267402429 | schedule | 1,238 | Sat 2 Jan 10:01:22 | 53269525870 | 10:06:12 | 4.8 | 1,270 | 0 |
+| 53236910283 | schedule | 1,164 | Sat 2 Jan 04:58:00 | 53238923797 | 05:02:53 | 4.9 | 1,195 | 0 |
+| 53224210300 | push | 1,187 | Sat 2 Jan 02:59:41 | 53226419930 | 03:05:48 | 6.1 | 1,211 | 0 |
+| 53139352508 | schedule | 2,842 | Fri 1 Jan 15:24:22 | 53144668222 | 15:28:52 | 4.5 | 2,876 | 0 |
+
+- B: median 4.85 min, max 6.1 (n = 4 deployed). Start to upload over p90: 0 of 5 (closest 2,842 s, 96% of the bar; its build step took 1,889 s). Hold change at p90: 0 s.
+- Held-back run: at 13:35 SAST the site had the owner's board of 13:11 and the others' of 10:01 (3 h 10 min older); run 53289858239 was still building.
+- `deploy_lag.py` has one baseline class for main (p90 2,967 s), no full/fast split.
+- Not the latest 5: run 53206863324 (Fri 1 Jan, failed at the smoke test) made no deploy; its others run 53209703485 read `built=false` and skipped. Four more others runs had every job skipped.
+
+What task 1 (partial) left open, and where it stands on main:
+- Other boards' Wrap empty on fast builds: closed (row above).
+- B to be measured on CI: closed here (4.85 min).
+- github-pages accepting a `workflow_run` deploy: closed (4 of 4).
+- The wide ledger losing the others' free agents: PR 176 (section 4).
+- Sleeper league calls made live in `--others-only`, and the mild cache race: still open, not measured.
+
+Commands:
+```
+python3 -m unittest tests.<module>  (each of the 12, with numpy and with PYTHONPATH=<nonp>)
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/workflows/{board,others}.yml/runs
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/runs/<id>/jobs > b_<id>.json | o_<id>.json
+python3 scripts/dev/parity/deploy_lag.py b_<id>.json --others o_<id>.json   (5 pairs)
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/jobs/<job id>/logs   (6 build, 5 others, 4 deploy-others, 2 check)
+curl https://louis-swanepoel1.github.io/nfl_fantasy/data/{board,teams}.json, data/boards/<id>.json (11)
+clean export: python3 -c "import league_boards as LB; LB.pregame_dir()"  -> AttributeError
+```
+
+**Verdict, item 3: overturned on one claim, back to the owner.** 9 confirmed, 1 corrected (B 6.5 min estimated, 4.85 measured), 1 overturned (row 6's store is never written; all 12 boards show a warning), 5 can't check.
+The three registered bars hold: start to upload 0 of 5 over 2,967 s, hold change 0 s against 60, B 4.85 min against 10.
