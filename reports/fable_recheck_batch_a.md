@@ -273,6 +273,104 @@ docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
 
+## Item 4: waiver reasons, round 1 (waiver-reasons r1, PR 180; branch not merged)
+
+**Verdict: CORRECTED** (1 number). Every gate count, test and mutant reproduces, and all three mutants the Opus check
+missed are now caught; but the PM's fix for B2 is incomplete: on the rebuilt boards **4 of 22 final-week K/DEF texts
+still print the rest-of-season mean as "this week"** (the fallback step's "Second choice" line, `scripts/waivers.py:2337`,
+boards 3, 4, 5 and 12). **Nothing live to overturn**: PR 180 is open and changes words and a gate only; no owner card.
+It goes back to the chief of staff as one blocking finding on PR 180. Miss size and pick-right: no numeric leaf moves on
+any of the 12 boards, so MAE against actual points and pick-right on the control's close pairs are exactly 0 apart,
+pooled and in every season (2026 as one among them); `protocol.verdict` does not apply (no accuracy claim, as the
+registered primary `reason_gate` says). Seed count 0.
+
+Owner line in force, only on that branch's `reports/owner_decisions.jsonl` (2027-01-01): "How is this a suggested
+waiver? This player would not start, would he? If he would, state that as the reason. Every waiver needs a reason. If
+no reason, it's a \"gamble\". Also, no more weeks after this one."
+
+### What was re-run (detached checkout of origin/claude/waiver-reasons at 9a21cc79, shared `.cache` linked; branch untouched)
+
+```
+git worktree add --detach /tmp/claude-0/s/411218860976/scratchpad/recheckA/wr origin/claude/waiver-reasons
+python3 -m unittest tests.test_waiver_rules tests.test_suggestions tests.test_waiver_streams          # and with PYTHONPATH=.../scratchpad/nonp
+python3 -m unittest tests.test_page.Page.test_waiver_rows_lead_with_their_reason tests.test_page.Page.test_plan_board   # both modes
+timeout 1500 python3 tests/run_smoke.py --set guard  --workers 3 tests.test_page    # the whole module, as CI splits it
+timeout 1500 python3 tests/run_smoke.py --set breaks --workers 3 tests.test_page
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t3/mut.py     # the check's ten mutants (its own mut2 table) + 2 on the PM fix; each applied, tests run, git checkout -- <file>
+# boards: clean trees by `git archive` of 8299ba61 (before), 9a21cc79 (after) and 49b42b3d (origin/main, merged into the head)
+python3 .../wreason/tools/lbuild.py .../recheckA/wr/scripts/dev/boards.py build --tree .../t3/tree_<rev> --cache .../wreason/snap --out .../t3/b_<rev> --teams all --now 2026-12-29T16:00:00Z
+NODE_PATH=/opt/node22/lib/node_modules node .../wreason/render.cjs <tree>/index.html <boards> <out.json>   # Waivers view text, 12 boards, before and after
+python3 .../t3/score.py 8299ba61 ; python3 .../t3/score.py 49b42b3d ; python3 .../t3/extra.py      # the check's own score.py with the paths changed; extra.py = rendered Gamble rows and B2
+```
+
+Three notes on the method. (1) The brief names the snapshot `/tmp/claude-0/s/411218860976/scratchpad/snap`; that one is
+a different, older snapshot (its `SNAPSHOT.json` says 2026-12-27T21:30Z). The check's own snapshot is
+`.../scratchpad/wreason/snap` (taken 2026-12-29T19:30Z, built at clock 16:00Z), and that is the one used, so the counts
+compare like with like. (2) The rebuilt "before" boards are byte-identical to the check's (`md5sum` of all 12). (3) The
+three builds took 178 s, 156 s and 143 s; the snapshot was hard-linked, 0 files written in place.
+
+The brief's labels M2, M3, M5, M6 appear only in PR 180's description ("mutation checks M2, M3, M5, M6 and the page
+filter all caught"); no record, report or registry line on the branch defines them (the records use N1..N4b). So all ten
+N-mutants were run, N2a, N3b and N3d first.
+
+### Tests, old vs new
+
+| What | Old (recorded) | New (this re-run, head 9a21cc79) |
+|---|---|---|
+| `test_waiver_rules` + `test_suggestions` + `test_waiver_streams` | no old figure for this set (PR: 332 tests on 8 suites) | 210 OK with numpy (skipped 7), 210 OK without (skipped 7) |
+| `Page.test_waiver_rows_lead_with_their_reason`, `test_plan_board` | pass | 2 OK with numpy, 2 OK without |
+| Full `tests.test_page` | timed out at 1500 s, serial (check's N3) | the whole module, as CI splits it, 3 workers: guard set 111 tests in 838 s OK (skipped 2), breaks set 26 tests in 515 s OK; 137 of 137. The serial run was stopped after 5 tests in 2 minutes (137 tests would pass 1500 s) |
+
+### Mutants, old vs new (Python mutants against the three suites above; page mutants against the two page tests plus the PM's `test_kdef_tables_list_only_reasoned_rows`)
+
+| Mutant | Old (Opus check, 4622dd78) | New (head) | Failing test now |
+|---|---|---|---|
+| N2a `add_reason` final-week guard dropped | MISSED | **caught** | `test_waiver_rules.AddReason.test_final_week_never_a_later_week` |
+| N3b `build_plan` keeps a gamble | MISSED | **caught** | `test_waiver_rules.PlanNeverClaimsAGamble.test_build_plan_drops_gambles_before_choosing` |
+| N3d page `isGamble` always false (the page filter) | MISSED | **caught** | `test_page.Page.test_kdef_tables_list_only_reasoned_rows` |
+| N1 no reason reads start_now | caught | caught | `AddReason.test_auto_sub_keeper_block_gamble` |
+| N2b rest-of-season words in the claim why | caught | caught | `FinalWeekWords.test_claim_and_no_move_words_say_this_week_only` |
+| N2c page ignores the final-week flag | caught | caught | `Page.test_waiver_rows_lead_with_their_reason` |
+| N3a `on_list` accepts a gamble | caught | caught | `ClaimSuggestionReason.test_gamble_is_never_a_claim` |
+| N3c claim suggestion keeps a gamble | caught | caught | `ClaimSuggestionReason.test_gamble_is_never_a_claim` |
+| N4 claim without its reason lead | caught | caught | `ClaimSuggestionReason.test_after_kickoff_drops_this_weeks_reason` |
+| N4b page row without its reason lead | caught | caught | `Page.test_waiver_rows_lead_with_their_reason` |
+| Total | 7 of 10 | **10 of 10** | |
+| P1 (new) K/DEF tables list gamble rows again (B1 fix undone) | n/a | caught | `Page.test_kdef_tables_list_only_reasoned_rows` |
+| P2 (new) step why prints `ros` again (B2 fix undone at line 2161) | n/a | caught | `FinalWeekNumbersAreThisWeeks.test_no_rest_of_season_figure_under_this_week` |
+| N3d' (new, narrower) Best adds' own filter off: `(w.targets).filter(isGamble)` dropped from `gambleIds` | n/a | MISSED (3 page tests pass) | none; the check's non-blocking N2, still open. Python already keeps a gamble off `targets` (N3a caught) |
+
+### reason_gate on 12 rebuilt boards (before 8299ba61, after 9a21cc79), old vs new
+
+| Part | Count | Old | New |
+|---|---|---|---|
+| 1 | Best adds rows with a non-gamble reason leading a shown line | 13 | 13 |
+| 1 | Plan steps, the same | 13 | 13 |
+| 1 | Advised or planned K/DEF rows, the same | 18 | 18 |
+| 1 | Claim suggestions with a reason, each 140 characters or fewer | 9 | 9 |
+| 1 | K/DEF stream and rest-of-season rows whose reason is Gamble, in the board data | 136 (and 86 start_now) | 136 (and 86) |
+| 1 | The same rows shown on the page as table rows reading "Gamble ·" | 136 at 4622dd78; 0 after the PM fix (re-rendered, not rebuilt) | **0** (rebuilt and rendered) |
+| 1 | "Gamble: <names>" lines under the K/DEF tables | 17 | 17 |
+| 2 | Gamble rows in Best adds, plan claim steps or claim suggestions | 0 (`waivers.gamble` empty on 12 boards) | 0 (empty on 12) |
+| 3 | Banned-phrase hits, Waivers view + waiver suggestions, after | 0 | 0 |
+| 3 | The same on the before boards (rendered) | 787 | 787 |
+| 3 | Boards with `final_week` true | 12 of 12 | 12 of 12 |
+| 4 | Numeric, true/false and empty leaves changed, after vs 8299ba61 | 0 | 0 |
+| 4 | The same, after vs origin/main 49b42b3d (merged into the head since) | n/a | 0 |
+| 4 | Miss size (MAE) and pick-right deltas | exactly 0 | exactly 0 (no number moved) |
+| B2 | Final-week K/DEF texts whose "this week" number equals the row's This week number | "fixed ... verified by unit/source tests, not by a board rebuild" | **18 of 22**: 9 of 9 "Switch to X: a vs b this week", 9 of 9 "This week a vs b for Y", **0 of 4 "Second choice: a this week vs b for Y"** |
+
+### CORRECTED (1)
+
+| What | Old | New |
+|---|---|---|
+| B2, final-week K/DEF text number equals the row's This week number | fixed (049f0548; source test only) | 18 of 22 texts. The fallback step still reads the mean: board 4 "Second choice: 10.0 this week vs 8.2 for Bengals" beside the same step's "Starts at DEF over Bengals · +1.4 this week" (Steelers 8.9 this week, Bengals 7.5; 10.0 and 8.2 are the rest-of-season means). Boards 3 (Browns 10.0 vs Lions 5.0; rows 8.9 and 3.6), 5 and 12 the same. The 4 were on the Opus check's boards too (4622dd78) and were not flagged. |
+
+Why no test sees it: `FinalWeekNumbersAreThisWeeks` scans `waivers.py` for a line holding both the words "this week" and
+an f-string `['ros']`; line 2337 builds the words from pieces (`{' this' if kd.get('final_week') else ' a'} week`), so
+the scan passes. The fix is text only (this week's two numbers when `final_week`), plus a test on the built step's why;
+it is the build's job, not this re-check's, and nothing was changed on the branch.
+
 ## Item 5: keeper experts' price, round 2 (keeper-adp r2, PR 181; branch not merged)
 
 **Verdict: CONFIRMED.** Every compared count equals the recorded one, the Opus check's missed break (B2) now fails a
