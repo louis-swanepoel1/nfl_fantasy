@@ -76,7 +76,7 @@ Cells under 300 rows are thin. Every 2026 cell below the season level is thin.
 | Opp QB: expected starter | 6,509, 50.2%, +0.31 | 2,772, 50.2%, +0.21 | 418, 51.4%, +0.45 |
 | Opp QB: new starter, late (`def_nq_late`) | 23, 56.5%, +0.63 | 15, 66.7%, +1.29 | 5, 80.0%, +1.34 |
 | Opp QB: new starter, other (`def_nq`) | 85, 44.7%, -0.91 | 51, 47.1%, -0.37 | 22, 40.9%, -0.71 |
-| Our number, lowest quarter (to 5.9) | 1,655, 51.4%, +1.06 | 896, 50.9%, +0.52 | 161, 55.3%, +1.13 |
+| Our number, lowest quarter (to 5.7) | 1,655, 51.4%, +1.06 | 896, 50.9%, +0.52 | 161, 55.3%, +1.13 |
 | Our number, 2nd quarter | 1,654, 49.3%, -0.57 | 700, 49.0%, -0.60 | 79, 40.5%, -1.56 |
 | Our number, 3rd quarter | 1,654, 50.1%, +0.05 | 731, 50.8%, +0.42 | 171, 51.5%, +0.36 |
 | Our number, top quarter | 1,654, 49.8%, -0.19 | 511, 49.9%, -0.05 | 34, 55.9%, +0.89 |
@@ -91,7 +91,7 @@ Cells under 300 rows are thin. Every 2026 cell below the season level is thin.
 - The nearest thing to a pattern is **Weeks 13+ over all 14 seasons: 52.0%, z +1.91**, median error +0.21. By
   season it is above 50% in 9 of 14 and not beyond 2 SE in any (2022 +1.94, 2017 +1.76, 2016 +1.69; 2019 -1.88,
   2025 -0.78; 2026 +0.43). It is one of 96 cells and under 2 SE, so it is a lead for task 2's reading, not a finding.
-- **2026 week by week** (28-32 rows each): nine weeks below 50%, six above. Week 16: 75.0% (binomial z +2.83, mean
+- **2026 week by week** (28-32 rows each): eight weeks below 50%, seven above. Week 16: 75.0% (binomial z +2.83, mean
   error +3.27); Week 9: 73.3% (z +2.56). Week 13: 42.9%, Week 14: 36.7%, Week 15: 56.2%. One week is a single
   cluster, so these z values are binomial and overstate: the 32 defences of a week are not independent.
 
