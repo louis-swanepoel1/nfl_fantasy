@@ -477,3 +477,30 @@ class FastWrap(unittest.TestCase):
         self.assertEqual(out["experiments"], ["slow"])
         self.assertEqual([(k.get("run_experiments"), k.get("use_cache")) for k in calls], [(False, False)])
         self.assertEqual(again.get("by_roster"), part, "kept, so the next fast build reads it")
+
+
+class PregameStore(unittest.TestCase):
+    """Re-check fix round, bug 1 (2 Jan 2027): build_board calls LB.pregame_dir() with no argument
+    (read_pregame before the Wrap, keep_pregame after the owner's board), but the default was None,
+    so None.parent raised inside a soft guard: the pre-kickoff win chances were never kept and every
+    board carried "Pre-kickoff matchup odds unreadable". The default is STORE, read at call time."""
+
+    def test_no_argument_is_beside_the_store(self):
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(LB, "STORE", Path(d) / "store"):
+                self.assertEqual(LB.pregame_dir(), Path(d) / "pregame_matchups")
+            self.assertEqual(LB.pregame_dir(Path(d) / "other"), Path(d) / "pregame_matchups")
+
+    def test_keep_then_read_through_the_default_dir(self):
+        from datetime import datetime, timedelta, timezone
+        import wrap_live as WL
+        ko = datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)
+        games = [{"a": 1, "b": 2, "a_win_prob": 0.4, "a_mean": 110.0, "b_mean": 115.0}]
+        board = {"season": 2026, "week": 13, "generated_at": "2026-12-06T12:00:00Z",
+                 "first_lock_utc": "2026-12-06T18:00:00Z", "team": {"roster_id": 1},
+                 "matchup": {"win_prob": 0.4, "league_games": games}}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(LB, "STORE", Path(d) / "store"):
+            WL.keep_pregame(board, LB.pregame_dir(), ko - timedelta(hours=6))
+            self.assertTrue(any((Path(d) / "pregame_matchups").iterdir()), "kept beside the store")
+            got = WL.read_pregame(LB.pregame_dir(), 2026, 13, ko)
+        self.assertEqual({r: v["win_prob"] for r, v in got.items()}, {1: 0.4, 2: 0.6})

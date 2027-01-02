@@ -97,7 +97,7 @@ def team_inputs(inp: Inputs, roster: dict, users: dict, base_warnings: list, wra
         pregame_matchup=(getattr(inp, "pregame_matchups", None) or {}).get(roster["roster_id"]))
 
 
-def pregame_dir(store: Path | None = None) -> Path:
+def pregame_dir(store: Path | None = _STORE) -> Path:
     """Beside .cache/boards: the kept pre-kickoff win chances (wrap_live.keep_pregame, read_pregame)."""
     return _store(store).parent / "pregame_matchups"
 
