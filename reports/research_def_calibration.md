@@ -180,3 +180,200 @@ The registered primary (`season_drift_shift`) is still scored once as registered
 above is within 2 SE of 50% pooled, in every season and in 2026 Weeks 13+, so the report's lead will be "DEF does
 not read low". The only leads are late-season weeks over all seasons (52.0%, z +1.91, one of 96 cells) and 2026's
 missing defensive touchdowns, which points the other way.
+
+## 2. The registered primary and the diagnostics, scored (task 2, 2 Jan 2027)
+
+Made by `scripts/dev/defcalib/score.py` (`walk` once for the two diagnostic re-walks, about 20 seconds; the tables
+rerun from the cached control in about 6 seconds); numbers under `score` in `reports/research_def_calibration.json`;
+one result line per variant in the registry. Rows: the 6,617 scored DEF rows of 2013-26, identical in every arm;
+2013-2020 count in the pooled gain only. The control against itself scores gain 0, SE 0 on every season (asserted
+before anything else). Every arm is deterministic: no tree or boosted refit, **1 run, no seeds**. Miss size is the
+paired mean absolute error against points scored (+ = the arm misses by less), SE clustered by team-game, seasons at
+equal weight; pick-right is `protocol.pick_right` on 65,801 close pairs (control numbers within 3.0, set once from
+the control; the control picks 56.4% right).
+
+**The primary fails.** `season_drift_shift` makes the miss no smaller in any reading, and the weight the data
+chooses for it is zero: the derived K runs off the top of the grid, which is "no shift". Verdict from
+`protocol.verdict`: **not adopted** on every path; `primary_passes: false`.
+
+### The primary: season_drift_shift (K by nested walk-forward)
+
+| Season | Rows | Our miss (MAE) | With the shift | Miss change (pts) | % | z | K used | Pick-right (control → arm) | Pairs |
+|---|---|---|---|---|---|---|---|---|---|
+| 2013 (pooled only) | 470 | 5.485 | 5.493 | -0.00747 | -0.14% | -0.84 | 200 | 55.7% → 55.7% (+0.0) | 4,089 |
+| 2014 (pooled only) | 479 | 5.584 | 5.584 | -0.00002 | -0.00% | -0.49 | 102400 | 54.9% → 54.9% (+0.0) | 4,658 |
+| 2015 (pooled only) | 479 | 5.477 | 5.477 | -0.00001 | -0.00% | -0.70 | 102400 | 56.5% → 56.5% (+0.0) | 5,899 |
+| 2016 (pooled only) | 477 | 5.089 | 5.089 | +0.00000 | +0.00% | +0.05 | 102400 | 57.2% → 57.2% (+0.0) | 5,125 |
+| 2017 (pooled only) | 481 | 5.328 | 5.328 | -0.00000 | -0.00% | -0.03 | 102400 | 57.0% → 57.0% (+0.0) | 4,503 |
+| 2018 (pooled only) | 452 | 5.275 | 5.275 | -0.00003 | -0.00% | -0.83 | 102400 | 56.5% → 56.5% (+0.0) | 3,987 |
+| 2019 (pooled only) | 474 | 5.554 | 5.554 | -0.00004 | -0.00% | -0.98 | 102400 | 56.1% → 56.1% (+0.0) | 4,363 |
+| 2020 (pooled only) | 467 | 4.934 | 4.934 | -0.00001 | -0.00% | -0.27 | 102400 | 55.3% → 55.3% (+0.0) | 4,334 |
+| 2021 | 478 | 5.050 | 5.050 | -0.00002 | -0.00% | -1.26 | 102400 | 56.3% → 56.3% (+0.0) | 4,919 |
+| 2022 | 478 | 4.694 | 4.694 | +0.00002 | +0.00% | +0.73 | 102400 | 55.4% → 55.4% (+0.0) | 5,428 |
+| 2023 | 480 | 5.198 | 5.198 | -0.00001 | -0.00% | -0.20 | 102400 | 57.4% → 57.4% (+0.0) | 5,416 |
+| 2024 | 479 | 4.792 | 4.792 | -0.00002 | -0.00% | -1.40 | 102400 | 57.8% → 57.8% (+0.0) | 4,878 |
+| 2025 | 478 | 5.030 | 5.030 | -0.00003 | -0.00% | -2.05 | 102400 | 57.5% → 57.5% (+0.0) | 3,931 |
+| 2026 | 445 | 4.602 | 4.602 | -0.00010 | -0.00% | -3.16 | 102400 | 56.2% → 56.2% (+0.0) | 4,271 |
+| **Pooled 2013-26** | 6,617 | 5.149 | 5.150 | -0.00055 | -0.01% | -0.87 | | +0.0 (z +0.00) | 65,801 |
+| Pooled 2021-26 | 2,838 | 4.894 | 4.894 | -0.00003 | -0.00% | -2.74 | | +0.0 | |
+
+- **Miss size:** pooled -0.0006 points (-0.01%), z -0.87; 2021-26 -0.00003 points, z -2.74. Nothing gained.
+- **Pick-right:** exactly 0 on every season and pooled (65,801 pairs), as registered: a league-wide shift moves
+  every defence of a week alike and cannot reorder them (the floor at 0 never binds). Pick-right z 0.00, so that
+  half of the passing rule is met; the miss-size half is not.
+- **Rows it targets** (number moves 0.05+): 375 of 6,617, all in 2013, the one season scored at the registered
+  starting K of 200; -0.0094 points, z -0.84. From 2014 on the nested pick is the largest K on the grid and
+  no number moves by 0.05.
+- **Season check (2021-26; rule `season-guard-r3-2026-12-25`):** 2025 z -2.05, 2026 z -3.16 are below z −2. Two seasons clearly worse block
+  (one would have been a guard). Read the size with the z: in those seasons the shift is a few ten-thousandths of a
+  point, but it is wrong on nearly every row it touches, so the z is large while the loss is nil.
+- **Paths:** 2-SE and small win: pooled gain not above 2 SE (z -0.87); wins or ties in 2 of 6 seasons (needs 4); 2025 clearly worse (z -2.05, below -2); 2026 clearly worse (z -3.16, below -2). Sound path: pooled z -0.87 and
+  targeted z -0.84 both clear −1, but the season check blocks (2025 clearly worse; 2026 clearly worse).
+  Wins or ties in 2 of 6 seasons (4 needed on the counted paths).
+- **Expected realised gain** (`protocol.verdict`): -0.002% of the error, i.e. none.
+- **Passing rule as registered** (verdict adopt AND pick-right z ≥ −1): adopt **False**, pick-right z 0.00 → **FAIL**.
+
+### K: the three readings
+
+The registered grid's upper edge was the best value, so it was extended as the protocol says (doubling), six times,
+to 102,400 rows, and the curve never turned: the pooled miss falls towards the control's all the way and never gets
+under it. A grid edge is never the answer; here the answer the edge points to is K = infinity, **no shift**.
+
+| K (rows) | 25 | 50 | 100 | 200 | 400 | 800 | 1600 | 3200 | 6400 | 12800 | 25600 | 51200 | 72407.7 | 102400 | no shift (control) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Pooled miss 2013-26 | 5.1642 | 5.1617 | 5.1589 | 5.1560 | 5.1535 | 5.1518 | 5.1507 | 5.1501 | 5.1498 | 5.1496 | 5.1495 | 5.1495 | 5.1495 | 5.1495 | **5.1495** |
+
+- **Nested pick** (each season at the K best on the seasons before it): 2013 reads the registered 200; every season
+  from 2014, and the pick for 2027, is 102400, the cap (at 450 rows it weighs 0.4%).
+- **Pooled optimum:** 102400 (the cap); 95% bootstrap interval 102400 to 102400 resampling
+  season-weeks and the same resampling team-games (1000 draws): the interval is the cap alone.
+- **Plateau centre:** 102400; no smaller K is within 1 SE of it.
+- **Kept to the registered 7-point grid** (no extension; reported, not the verdict): the nested pick is 1,600 from
+  2014 on and the arm is worse, -0.0016 points (-0.03%), z -2.11; 2021-26 z -2.91; targeted rows
+  (1,538) z -2.11; 2025 z -2.07, 2026 z -3.17. Not adopted on any path either way.
+- **Week bands** (cells of 300+ rows; none thin): the optimum is the cap in Weeks 1-6 (2,112 rows), 7-12 (2,361)
+  and 13+ (2,144); no band differs from the pooled value by 2 SE, so no band keeps its own K.
+  The primary's miss change by band: Weeks 1-6 -0.0004 (z -0.31); Weeks 7-12 -0.0011 (z -0.77); Weeks 13+ -0.0002 (z -0.38);
+  2026 Weeks 13+ -0.0002 on 122 rows (thin).
+
+### Every variant
+
+| Variant | Role | Miss change 2013-26 (pts) | % | z | 2021-26 z | Rows moved 0.05+ (z) | Pick-right change (z) | Seasons below z −2 (2021-26) | `protocol.verdict` | Passes |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `season_drift_shift` | primary | -0.0006 | -0.01% | -0.87 | -2.74 | 375 (-0.84) | +0.00 points of % (+0.00) | 2025 (-2.05), 2026 (-3.16) | not adopted | no |
+| `drift_nested_registered_grid` | primary on the 7-point grid (not registered; sensitivity) | -0.0016 | -0.03% | -2.11 | -2.91 | 1,538 (-2.11) | +0.00 points of % (+0.00) | 2025 (-2.07), 2026 (-3.17) | not adopted (no registration); the rule alone: not adopted | no |
+| `drift_unshrunk` | diagnostic | -0.0208 | -0.40% | -4.06 | -3.69 | 5,538 (-4.04) | +0.00 points of % (+0.00) | 2025 (-2.29), 2026 (-2.96) | not adopted (diagnostic variant); the rule alone: not adopted | no |
+| `fit_median_def` | diagnostic | -0.0020 | -0.04% | -0.32 | -0.93 | 6,004 (-0.36) | +0.02 points of % (+0.19) | 2024 (-2.53) | not adopted (diagnostic variant); the rule alone: adopt with guard, sound path | no |
+| `calib_def_edges` | diagnostic | -0.0034 | -0.07% | -0.65 | -0.21 | 5,720 (-0.67) | +0.00 points of % (+0.00) | none | not adopted (diagnostic variant); the rule alone: adopt, sound path | no |
+| `live_walk_gap` | diagnostic (measurement, task 1) | no arm | | | | | | | published − walk +0.10 mean, +0.04 median on 71 rows: no live-only bias | n/a |
+
+Season by season, miss change in points with its z (+ = the arm misses by less); pick-right change in points of %
+for `fit_median_def` (the only arm that reorders defences):
+
+| Season | drift_unshrunk | fit_median_def | its pick-right | calib_def_edges |
+|---|---|---|---|---|
+| 2013 | -0.017 (-0.81) | -0.021 (-0.59) | +0.61 (+1.38) | -0.010 (-0.50) |
+| 2014 | -0.036 (-1.11) | +0.012 (+0.47) | -0.06 (-0.19) | -0.005 (-0.28) |
+| 2015 | -0.013 (-0.88) | -0.004 (-0.46) | -0.12 (-0.37) | -0.010 (-0.79) |
+| 2016 | -0.013 (-0.58) | -0.001 (-0.04) | -0.08 (-0.30) | -0.003 (-0.09) |
+| 2017 | -0.014 (-1.78) | +0.010 (+0.51) | -0.13 (-0.57) | +0.029 (+1.87) |
+| 2018 | -0.018 (-1.03) | +0.010 (+0.60) | -0.13 (-0.50) | -0.027 (-1.54) |
+| 2019 | -0.023 (-0.85) | +0.004 (+0.33) | -0.02 (-0.07) | -0.018 (-1.45) |
+| 2020 | -0.021 (-0.97) | +0.021 (+0.87) | +0.21 (+0.56) | +0.006 (+0.31) |
+| 2021 | -0.018 (-1.27) | -0.041 (-1.41) | +0.02 (+0.06) | -0.013 (-0.74) |
+| 2022 | -0.017 (-0.81) | -0.023 (-1.21) | -0.24 (-0.58) | -0.033 (-1.74) |
+| 2023 | -0.015 (-1.00) | +0.011 (+0.67) | +0.63 (+1.20) | +0.008 (+0.44) |
+| 2024 | -0.019 (-1.61) | -0.051 (-2.53) | -0.02 (-0.06) | -0.010 (-0.61) |
+| 2025 | -0.019 (-2.29) | +0.011 (+0.29) | -0.18 (-0.62) | +0.002 (+0.07) |
+| 2026 | -0.047 (-2.96) | +0.034 (+1.33) | -0.23 (-0.87) | +0.035 (+1.36) |
+
+- **`drift_unshrunk`** (the full running median, K = 0): clearly worse, -0.0208 points (-0.40%), z -4.06; worse
+  in all 14 seasons; 2026 is its worst (-0.047, z -2.96). This is the bound on the idea: a season's earlier DEF
+  misses do not tell which way its later ones will fall. In 2026 the running median was below zero in 9 of the 14
+  weeks it was read (−0.41 before Week 15, −0.27 before Week 16), so on Week 16 it would have pushed our number *down*
+  before the week in which 75% of defences beat it.
+- **`fit_median_def`** (DEF fitted on absolute error directly, `own_model_eval` option `fit_mode` median in the
+  research process only; `own_model.FIT_MODE` untouched): level, -0.0020 points (-0.04%), z -0.32; 2021-26
+  -0.0098, z -0.93; 2024 clearly worse (z -2.53), 2026 better (z +1.33). Pick-right +0.02 points of
+  % (z +0.19). The rule alone would read "adopt with guard" on the sound path, which only says it is not
+  measurably harmful: its pooled gain is negative, it wins or ties 3 of 6 seasons, and it is a diagnostic. It is
+  not a fix and not proposed.
+- **`calib_def_edges`** (the shift's bins at the calibration rows' own quintiles, option `calib_bins` 5, 4 edges,
+  `CALIB_MODE` interp and `CALIB_MIN` as served; `own_model.CALIB_EDGES` untouched): level, -0.0034 points
+  (-0.07%), z -0.65; no season below z −2. Pick-right exactly 0: the shift is monotone, so it never reorders the
+  defences of a week. Nothing to gain from DEF's own bins.
+- The unpatched re-walk reproduces task 1's cached control exactly (max difference 0e+00 on 6,617 rows), and the served
+  settings read the same after the patched walks (fit mean + shift, edges 3/5/7/9/12/15/20, interp, ridge 100).
+
+### Coin rate: share of defences scoring above the number (ties half; z clustered by season-week)
+
+| Rows | Control | season_drift_shift | drift_unshrunk | fit_median_def | calib_def_edges |
+|---|---|---|---|---|---|
+| 2013 | 51.5% (+0.64) | 50.9% (+0.35) | 49.4% (-0.26) | 51.3% (+0.68) | 52.8% (+1.17) |
+| 2014 | 50.1% (+0.06) | 50.1% (+0.06) | 53.4% (+1.81) | 50.3% (+0.19) | 49.9% (-0.07) |
+| 2015 | 48.9% (-0.65) | 48.9% (-0.65) | 50.7% (+0.36) | 49.1% (-0.58) | 48.4% (-0.87) |
+| 2016 | 48.2% (-0.83) | 48.2% (-0.83) | 50.3% (+0.15) | 47.6% (-1.03) | 48.2% (-0.72) |
+| 2017 | 52.2% (+0.99) | 52.2% (+0.99) | 51.6% (+0.69) | 50.5% (+0.25) | 52.2% (+0.95) |
+| 2018 | 48.2% (-0.89) | 48.2% (-0.89) | 50.9% (+0.44) | 48.9% (-0.55) | 50.2% (+0.11) |
+| 2019 | 49.6% (-0.18) | 49.6% (-0.18) | 47.0% (-1.23) | 47.9% (-0.89) | 49.2% (-0.34) |
+| 2020 | 51.8% (+0.68) | 51.8% (+0.68) | 55.5% (+1.79) | 49.0% (-0.37) | 51.0% (+0.36) |
+| 2021 | 49.8% (-0.14) | 49.8% (-0.14) | 48.3% (-0.95) | 50.2% (+0.14) | 50.2% (+0.14) |
+| 2022 | 52.5% (+1.09) | 52.5% (+1.09) | 48.5% (-0.61) | 52.5% (+1.05) | 51.7% (+0.76) |
+| 2023 | 47.7% (-1.41) | 47.7% (-1.41) | 50.2% (+0.10) | 49.2% (-0.53) | 47.1% (-1.61) |
+| 2024 | 50.3% (+0.16) | 50.3% (+0.16) | 50.7% (+0.39) | 49.7% (-0.19) | 49.7% (-0.16) |
+| 2025 | 49.8% (-0.10) | 49.8% (-0.10) | 50.6% (+0.27) | 47.7% (-0.89) | 48.5% (-0.64) |
+| 2026 | 51.2% (+0.39) | 51.2% (+0.39) | 51.2% (+0.37) | 49.2% (-0.25) | 51.9% (+0.64) |
+| **Pooled 2013-26** | 50.1% (+0.22) | 50.1% (+0.15) | 50.6% (+0.97) | 49.5% (-0.86) | 50.1% (+0.11) |
+| Pooled 2021-26 | 50.2% (+0.25) | 50.2% (+0.25) | 49.9% (-0.06) | 49.7% (-0.28) | 49.8% (-0.17) |
+| 2026 Weeks 13+ (122 rows, thin) | 53.3% (+0.43) | 53.3% (+0.43) | 54.1% (+0.52) | 52.5% (+0.35) | 52.5% (+0.35) |
+| Weeks 13+, all seasons | 52.0% (+1.91) | 52.0% (+1.85) | 52.0% (+1.81) | 50.7% (+0.68) | 51.6% (+1.47) |
+| Ledger 2026, published number (73 rows); z binomial | 58.2% (+1.40) | 58.9% (+1.52) | 60.3% (+1.76) | walk only | walk only |
+| Ledger to Week 16 (71); z binomial | 59.9% (+1.66) | 60.6% (+1.78) | 62.0% (+2.02) | walk only | walk only |
+| Ledger Week 16 (31); z binomial | 71.0% (+2.33) | 71.0% (+2.33) | 74.2% (+2.69) | walk only | walk only |
+| Ledger rows on the walk's numbers (71); z binomial | 62.0% (+2.02) | 62.0% (+2.02) | 63.4% (+2.25) | 60.6% (+1.78) | 60.6% (+1.78) |
+
+On the ledger the shift is the published number plus this season's drift from the walk (K 102400 in 2026, so under
+0.002 points). No arm brings the ledger's 2026 rows back to a coin: the primary leaves them where they were (58.9%
+against 58.2%; one tied row tips over), and the unshrunk shift moves them further out (60.3%; miss 5.06 against 4.98).
+
+## 3. The answer
+
+- **Does DEF read low?** No (task 1). On 6,617 walked rows 50.1% of defences score above our number (z +0.22); every
+  season sits between 47.7% and 52.5%; 2026 is 51.2% and its Weeks 13+ 53.3% on 122 rows (z +0.43). The published
+  ledger numbers are not lower than the walk's. What the nerd report saw (Week 16 at 71%, the ledger's season at
+  60%) is one week: without Week 16 the ledger reads 51.3% on 40 rows.
+- **What the primary did.** Nothing useful. A league-wide shift read from this season's earlier DEF results changes
+  the miss by -0.0006 points (-0.01%, z -0.87) and cannot change a single start/sit pick (pick-right 0 on
+  65,801 close pairs). Asked how much weight to give it, every season from 2014 answers "none": the K curve falls
+  towards the control at every step and never crosses it. At full weight it is clearly worse (-0.40%, z -4.06,
+  all 14 seasons).
+- **PASS or FAIL: FAIL.** `protocol.verdict`: not adopted. 2-SE path: no (z -0.87, not above 2 SE). Small-win path: no
+  (same, and wins or ties in 2 of 6 seasons). Sound path: pooled and targeted z clear −1, but 2025 (z -2.05) and
+  2026 (z -3.16) are both below −2, and two such seasons block. Pick-right z 0.00 meets its bar. Expected
+  realised gain -0.002%. `primary_passes: false`. Nothing is wired, no switch exists or changes.
+- **The derived value** is "no season shift" (K beyond every grid value; nested pick, pooled optimum and plateau
+  centre all at the cap, interval the cap only). That is today's served number, so nothing changes.
+- **The diagnostics agree.** Fitting DEF on absolute error (-0.04%, z -0.32) and giving the shift DEF's own
+  bins (-0.07%, z -0.65) are both level with today's number: the calibration of the level is not where
+  points are left. `live_walk_gap` found no live-only bias.
+- **Follow-up to register next (not scored here).** Task 1 found no live-versus-walk gap and no component that
+  reads low, so there is no fix the primary missed. Two leads remain, both measurements first:
+  1. *Late-season weeks, all seasons:* Weeks 13+ read 52.0% above (z +1.91, 2,144 rows), one cell of 96 looked at,
+     so not evidence yet. If pursued: register one primary, a Weeks 13+ level term fitted point-in-time on earlier
+     seasons only (not on this season's results, which this project shows carry nothing), on the same rows and rule.
+     Going in, today's check is against it: the unshrunk arm is worse in that band (z -3.53).
+  2. *Defensive touchdowns in 2026:* 0.076 a game against 0.117-0.140 in 2020-25 (about 0.35 points a game fewer).
+     It points the other way (scores lower, not higher) and is one season of a rare event; a component expectation
+     is not on the rows before 2020. Worth a note at the season-end full check, not a registration now.
+  The recommendation is to close this project with no change and re-read the DEF coin rate on the ledger after the
+  first four graded weeks of 2027 (3+ weeks before any bias call is the standing rule).
+
+### Registry (`protocol.registry_table`)
+
+| Idea | Variant | Role | Spec | Registered | Result |
+|---|---|---|---|---|---|
+| def_calibration | season_drift_shift | primary | PRIMARY, registered 2 Jan 2027 before any fix is scored (the PM's only look was the control's own coin rate: the cached pre-28-Dec DEF walk reads 50.0% above on 2021-26, n 2716, every season 2013-26 between 47% and 53%, 2026 Weeks 1-12 50.2%; the live evidence is the ledger's Week 16 71% and season 60%, about 72 graded rows). Hypothesis: within a season, defences run above or below our served DEF number and that run persists. Arm: served DEF number (own_model Base, mean + median shift, as on main today: derived_kdef on, RIDGE DEF 100) plus d(s, w), where d = n/(n + K) x the median of (points scored - served control number) over every graded DEF row of the SAME season in weeks before w (league-wide, one number per season-week, point-in-time; n = those rows; Week 1 and any week with n = 0: d = 0); floored at the control's own floor. K is the only tuned value: grid 25, 50, 100, 200, 400, 800, 1600 rows (extended past an edge and refined at half steps per reports/derivation_protocol.md section 3), chosen by nested walk-forward (each season scored at the K that minimises pooled MAE on the seasons before it; first scored season uses the grid's median, 200). Rows: the wide window, protocol.seasons_for('DEF', wide=True) = 2013-26, identical rows both arms; control = the served number rebuilt by task 1 and scores exactly 0. Scoring: paired MAE against points scored, SE clustered by team-game, per season and pooled at equal season weight; protocol.verdict on the sound path (pooled z >= -1 and targeted-rows z >= -1, targeted = rows the number moves 0.05+; protocol.season_check, rule season-guard-r3-2026-12-25: a season, 2026 included, blocks only below z -2, one such season is a guard not a veto; 2013-2020 pooled only), with the 2-SE and small-win paths read from the same call (two thirds of seasons). Pick-right: protocol.pick_right, control = served, close 3.0, group (season, week, pos), by season. A league-wide shift moves every defence of a week alike, so pick-right is 0 by construction; it is reported, and a non-zero value means a bug. Passing needs protocol.verdict adopt AND pick-right z >= -1. Deterministic: no tree or boosted refit, refits=False, 1 run, no seeds. Also reported beside the verdict, never deciding it: the coin rate (share above, ties half) of control and arm per season and on the ledger's 2026 published rows. If task 1 finds the served number is not low on the walk (share above within 2 SE of 50% pooled, per season and in 2026 Weeks 13+), the primary is still scored once as registered and the report's lead is 'DEF does not read low'. Sound reason: a level read from this season's own graded DEF results, its weight chosen only on earlier seasons. | 2027-01-02T11:16:58 | pooled 2013-26 gain -0.0006 pts (-0.01%), z -0.87; 2021-26 z -2.74; targeted z -0.84; pick-right +0.0000 (z +0.00, 65801 pairs); not adopted; passes False; 1 run, no seeds |
+| def_calibration | drift_unshrunk | diagnostic | Diagnostic (never adoptable): the primary with K = 0, the full running median of this season's earlier DEF residuals, no shrinkage (the bound). Same rows, scoring and pick-right. | 2027-01-02T11:16:58 | pooled 2013-26 gain -0.0208 pts (-0.40%), z -4.06; 2021-26 z -3.69; targeted z -4.04; pick-right +0.0000 (z +0.00, 65801 pairs); not adopted; passes False; 1 run, no seeds |
+| def_calibration | fit_median_def | diagnostic | Diagnostic (never adoptable): DEF fitted on absolute error directly (own_model.FIT_MODE DEF 'median', own_model.fit_median, no shift) in place of mean + shift, walk-forward on the same rows; MAE, coin rate and protocol.pick_right (this arm reorders defences, so pick-right is informative). Deterministic, no seeds. | 2027-01-02T11:16:58 | pooled 2013-26 gain -0.0020 pts (-0.04%), z -0.32; 2021-26 z -0.93; targeted z -0.36; pick-right +0.0002 (z +0.19, 65801 pairs); not adopted; passes False; 1 run, no seeds |
+| def_calibration | calib_def_edges | diagnostic | Diagnostic (never adoptable): the median shift's bins for DEF set at the training rows' own quintiles of the ridge value (4 edges, each bin >= CALIB_MIN rows, CALIB_MODE interp unchanged) in place of own_model.CALIB_EDGES (3, 5, 7, 9, 12, 15, 20), refitted in each walk-forward fit; same rows, scoring and pick-right. Deterministic. | 2027-01-02T11:16:58 | pooled 2013-26 gain -0.0034 pts (-0.07%), z -0.65; 2021-26 z -0.21; targeted z -0.67; pick-right +0.0000 (z +0.00, 65801 pairs); not adopted; passes False; 1 run, no seeds |
+| def_calibration | live_walk_gap | diagnostic | Diagnostic measurement (no arm, never adoptable): for every 2026 DEF team-week in the private ledger, the published number (median if he plays) less the walk's served number for the same team-week; mean, median, share above of each, and the coin rate of the ledger rows re-read on the walk's number. A gap names the live path (which build, which input) as the place to look; recorded as a finding for a follow-up registration. | 2027-01-02T11:16:58 | {"actual_equal":71,"coin_published":{"mae":5.038028169014086,"mean_err":1.9957746478873242,"med_err":1.0999999999999996,"n":71,"share":0.5985915492957746,"z":1.6614943214713942},"coin_walk":{"mae":5.080257093563904,"mean_err":2.0910284730977073,"med_err":1.4959457035206079,"n":71,"share":0.6197183098591549,"z":2.01752881892955},"input_gaps":{"def_nq_late":{"mean":0.028985507246376812,"mean_abs":0.028985507246376812,"n":69,"share_differs":0.028985507246376812},"elim_late":{"mean":0.0,"mean_abs":0.0,"n":56,"share_differs":0.0},"model":{"mean":0.018669298816166403,"mean_abs":0.06731961938204688,"n":69,"share_differs":0.2753623188405797},"opp_implied":{"mean":-0.03985507246376811,"mean_abs":0.11956521739130435,"n":69,"share_differs":0.2753623188405797},"wind":{"mean":0.4623188405797102,"mean_abs":3.0942028985507246,"n":69,"share_differs":0.7391304347826086}},"ledger_calib_mean":-1.1513043478260867,"ledger_intercept_mean":7.567391304347826,"ledger_ref":"4a552b42","ledger_season_coin":{"mae":4.97945205479452,"mean_err":1.8616438356164384,"med_err":0.8000000000000007,"n":73,"share":0.5821917808219178,"z":1.4044937663535668},"mean_abs_gap":0.321408532504434,"mean_gap":0.09525382521038359,"median_gap":0.04262663839081915,"n":71,"per_week":{"12":{"coin_published":{"mae":5.466666666666668,"mean_err":-0.6666666666666666,"med_err":-1.4000000000000004,"n":3,"share":0.3333333333333333,"z":-0.5773502691896258},"coin_walk":{"mae":5.342691605236072,"mean_err":-1.0079573871848184,"med_err":-1.6104068863437053,"n":3,"share":0.3333333333333333,"z":-0.5773502691896258},"mean_gap":-0.3412907205181517,"n":3},"13":{"coin_published":{"mae":3.1999999999999993,"mean_err":3.1999999999999993,"med_err":3.1999999999999993,"n":1,"share":1.0,"z":1.0},"coin_walk":{"mae":3.714698560720997,"mean_err":3.714698560720997,"med_err":3.714698560720997,"n":1,"share":1.0,"z":1.0},"mean_gap":0.5146985607209977,"n":1},"14":{"coin_published":{"mae":6.072727272727274,"mean_err":0.6181818181818184,"med_err":-2.2,"n":11,"share":0.45454545454545453,"z":-0.30151134457776374},"coin_walk":{"mae":6.418383736316068,"mean_err":0.5910798612304995,"med_err":-2.683883691615761,"n":11,"share":0.45454545454545453,"z":-0.30151134457776374},"mean_gap":-0.027101956951318954,"n":11},"15":{"coin_published":{"mae":4.848,"mean_err":1.64,"med_err":0.7999999999999998,"n":25,"share":0.54,"z":0.40000000000000036},"coin_walk":{"mae":4.745511572246247,"mean_err":1.8203863621421776,"med_err":0.6786007033054062,"n":25,"share":0.56,"z":0.6000000000000005},"mean_gap":0.18038636214217782,"n":25},"16":{"coin_published":{"mae":4.841935483870968,"mean_err":2.9903225806451603,"med_err":2.0,"n":31,"share":0.7096774193548387,"z":2.334868926348074},"coin_walk":{"mae":4.89404741487016,"mean_err":3.0890534730219597,"med_err":2.3753174868218765,"n":31,"share":0.7419354838709677,"z":2.6940795304016234},"mean_gap":0.09873089237679852,"n":31}},"share_abs_0.25":0.39436619718309857,"share_abs_1.0":0.056338028169014086} |
