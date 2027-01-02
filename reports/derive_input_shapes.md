@@ -1,5 +1,26 @@
 # Derive input shapes: the list, the registration, the harness (task 1)
 
+## What the owner decides (2 Jan 2027, 3 tasks done)
+
+- **Nothing changes live.** 8 window and cap values are wired behind `own_model.DERIVED_SHAPES`, which is **off**.
+  None is a measured gain: each moves the Base model's miss size by −0.04% to +0.01% (no z above +0.4) and close-pair
+  pick-right by −0.06 to +0.00 points. They pass only the "not harmful" bar.
+- **Wired, off (today → derived):** `NTD_WINDOW` RB 6 → 4, WR 6 → 16, TE 6 → 18; `TD_WINDOW` TE 8 → 10;
+  `TREND_L3_WINDOW` WR 3 → 4 (season guard 2026, z −2.24); `MISS_CAP` WR 8 → 9, TE 8 → 3 (season guard 2025,
+  z −2.33); `YRS_CAP` RB 12 → 9.
+- **Switching any on needs three things:** a `FIELDS_VERSION` bump (22 → 23), the Blend's stores rebuilt on
+  `blend-train`, and your word (23 Dec 2026: "Fold into current rebuild (Recommended)"). The served (Blend) gain is
+  unmeasured until that rebuild. My recommendation: **leave it off** unless a rebuild is happening anyway; five of
+  these values moved when grid points were added, so they are noise-level choices.
+- **Passed, not wired:** `USAGE_WINDOW` (RB 3, WR 8, TE 7). One window sets the whole team's usage denominator; per
+  position values would mix windows no walk measured.
+- **Changed nothing (today's value is the data's):** `L2_WINDOW` 2 (RB, WR, TE), `LONG_WINDOW` 16 (TE),
+  `HIST_CAPS:miss` 8 (RB). Eight more readings did not pass and keep today's value.
+- **Not run, needs a rebuild per value:** the 9 Blend-side ideas (`FORM_HL`, `VET_YEARS`, the feature-store windows,
+  scheme and flags, level shapes, weather cuts), about 2.5 to 3 CPU-hours a grid value; `MATRIX_TEAM4` (needs a
+  matrix-row rebuild step). `HOT_WINDOW` is moot (nothing reads `om_hot`).
+
+
 Research only. Nothing live changed: no switch, no export, no `blend-train` push. Every time is SAST.
 Owner, 23 Dec 2026: "Our thumb sucking value can't be what we use. It must be derived from data."
 Registry: `reports/registry/derive_input_shapes_20270102.jsonl`. Protocol: `reports/derivation_protocol.md`.
@@ -793,3 +814,67 @@ merge: PASS | no conflicts with origin/main
   not finished were re-run and completed.
 - **Scratch:** the 164 saved walks and the per-variant caches are deleted. Kept for task 3 (about 55 MB): the scratch
   copy of `scripts/`, `control_rows.json.gz`, `base_src.npy`, `fields_src.npz`.
+
+# Task 3: wired, off
+
+Build only. `own_model.DERIVED_SHAPES = False`; nothing live changed; no `FIELDS_VERSION` bump, no store or export
+rebuild, no `blend-train` work. Every time is SAST.
+
+## W1. What is wired
+
+Each inline literal became a named module constant holding today's value, read through one reader,
+`own_model.shape(name, pos)` (the `r4` pattern): on, a row of a listed position reads `SHAPES_VALUES[name][pos]`;
+every other position, and every position while off, reads today's constant. Only the values whose registered primary
+passed (`protocol.verdict`, sound path, recorded in the registry) are listed; no diagnostic or proxy reading is.
+
+Miss size = the nested walk-forward path against today's value, Base MAE against actual fantasy points, pooled
+2021-26 and season by season (z; 2021 is the control by construction). Pick-right = `protocol.pick_right`, close
+pairs from the control (band 3.0), the same pairs for every arm.
+
+| Constant (site) | Pos | Today → derived | MAE pooled | MAE z by season 21 / 22 / 23 / 24 / 25 / 26 | Pick-right today → nested (z) |
+|---|---|---|---|---|---|
+| `NTD_WINDOW` (`om_ntd`) | RB | 6 → 4 | −0.04%, z −0.56 | 0 / −0.8 / −0.1 / −1.0 / +1.0 / 0.0 | 59.16%, −0.01 pt (z −0.04) |
+| `NTD_WINDOW` | WR | 6 → 16 | +0.00%, z +0.05 | 0 / −0.5 / 0.0 / −0.1 / +0.2 / +0.4 | 58.15%, −0.02 pt (z −0.39) |
+| `NTD_WINDOW` | TE | 6 → 18 | +0.01%, z +0.35 | 0 / −0.4 / 0.0 / 0.0 / +0.7 / +0.7 | 59.92%, −0.06 pt (z −0.79) |
+| `TD_WINDOW` (`om_td`) | TE | 8 → 10 | +0.01%, z +0.18 | 0 / −0.3 / +0.8 / −0.2 / +1.5 / −0.7 | 59.92%, −0.01 pt (z −0.11) |
+| `TREND_L3_WINDOW` (trend's b_*) | WR | 3 → 4 | −0.04%, z −0.64 | 0 / 0 / −0.1 / +0.2 / −0.2 / −2.2 | 58.15%, −0.02 pt (z −0.27) |
+| `MISS_CAP` (`om_miss`) | WR | 8 → 9 | +0.00%, z +0.33 | 0 / −0.7 / 0 / +1.3 / −0.1 / −1.1 | 58.15%, +0.00 pt (z +0.34) |
+| `MISS_CAP` | TE | 8 → 3 | +0.00%, z +0.28 | 0 / +0.9 / 0 / +0.7 / −2.3 / −0.6 | 59.92%, +0.00 pt (z +0.18) |
+| `YRS_CAP` (`om_yrs`) | RB | 12 → 9 | +0.00%, z +0.07 | 0 / +0.8 / −1.2 / +0.9 / +0.6 / −1.2 | 59.16%, −0.00 pt (z −0.06) |
+
+- **Season guards, if switched on:** `TREND_L3_WINDOW` WR 2026 (z −2.24) and `MISS_CAP` TE 2025 (z −2.33), each one
+  clearly worse season remembered by a `data/season_guard.json` entry (owner, 25 Dec 2026: "Adopt as written
+  (Recommended)"), not written while off.
+- **Every value changes fields the Blend's stores read** (`om_ntd`, `om_td`, `om_b_step` and the other trend fields,
+  `om_miss` with `nw_r_inj`, `om_yrs`): switching on needs a `FIELDS_VERSION` bump, the stores rebuilt on
+  `blend-train` and the owner's word (owner, 23 Dec 2026: "Fold into current rebuild (Recommended)"). The served
+  gain is unmeasured until then. The test refuses ON at `FIELDS_VERSION` 22.
+
+## W2. Recorded only, and why
+
+- **`USAGE_WINDOW` passes (RB 6 → 3, WR 6 → 8, TE 6 → 7) but is not wired.** The window builds each player's
+  per-game usage, and the team's usage denominator sums every teammate's. Each walk moved the window for every
+  position at once and was scored on one position's rows; a per-position switch would give a WR row RB and TE
+  teammates at their own windows, a mix no walk measured. Wiring it needs one shared value measured as such (a new
+  registered idea).
+- **Derived today's value (5):** `L2_WINDOW` RB, WR, TE (2); `LONG_WINDOW` TE (16); `HIST_CAPS:miss` RB (8).
+- **Does not pass (8):** `TD_WINDOW` RB, WR; `LONG_WINDOW` RB, WR; `TREND_L3_WINDOW` RB, TE (edge); `HIST_CAPS:yrs`
+  WR (edge: removes the input), TE. Today's value kept (T4).
+- **NOT RUN:** the 9 Blend primaries (no served 3-seed reading, so no `blend_model.DERIVED_SHAPES`), `MATRIX_TEAM4`,
+  the store proxies; `HOT_WINDOW` MOOT. Proxy diagnostics are never wired.
+
+## W3. Tests
+
+`tests/test_derived_shapes.py` (offline, standard library; passes with numpy and with numpy hidden):
+- off, every key of every row (104 on a WR row) and a Base number on a synthetic two-season
+  history equal the pre-change code's key for key, with the healthy-games block off and on
+  (`tests/fixtures/derived_shapes_off.json`, frozen from `origin/main`'s `own_model.py` at `FIELDS_VERSION` 22
+  before any edit; the file was byte-identical to `origin/main`'s);
+- off, the fields ignore whatever `SHAPES_VALUES` holds; a position not listed (QB, K, DEF, None) reads today's;
+- on, each wired value moves the field it builds, only on rows of its position (other positions' rows identical key
+  for key), and equals today's literal set to that value at that position;
+- the switch is False on this branch and refused ON at `FIELDS_VERSION` 22; every value in `SHAPES_VALUES` is a
+  registry primary result with state "passes", `protocol.verdict` "adopt" (or "adopt with guard" for the two
+  guarded values), sound path, not an edge, today's value matching.
+
+The module must join the deploy gate's `OFFLINE_TESTS` list in `.github/workflows/board.yml` (not edited here).
