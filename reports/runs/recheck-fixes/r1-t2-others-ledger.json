@@ -1,0 +1,18 @@
+{
+ "id": "t2-others-ledger",
+ "status": "done",
+ "task": "t2-others-ledger",
+ "summary": "Bug 3 fixed. Cause: build_board.others_only makes the ledger_wide collector right after Ctx(inputs); model.Ctx.__init__ never sets matrix_values (only model.build_board does, per board), so Collector copied {} and every _row returned. Main's others.yml run 53300611592 (2 Jan 15:02 SAST) printed \"others' wide ledger rows: 0 players from 11 boards\" with 14 Week 17 games still to come (first at 23:30 SAST), so 0 was a fault. Fix: scripts/ledger_wide.py Collector keeps the Ctx; new Collector._late_values, called first in add_board, copies ctx.matrix_values once for the second build only (owner_board=False) when the values are still empty. The owner's step does not change. Tests: tests/test_ledger_others.py OthersOrder (no private assets; real call order through build_board.main --others-only with a Ctx that has no matrix_values): test_second_build_records_the_other_boards_free_agents fails unfixed (prints the same 0 line; FAILED failures=1 errors=1, numpy and numpy hidden), passes fixed. test_owner_guards_each_hold_alone catches batch B's two survivors: removing the owner-id guard from the start/sit loop alone, or from the fresh rows alone, each fails it. Live run of --others-only on the branch at 15:12 SAST: 163 players from 10 boards (38 free agents, 0 owner-roster rows, 0 kicked off; one board timed out on the shared CPU). pr_ready: gate PASS (numpy 92 OK, no numpy 92 OK), docs PASS 0, merge PASS. No board number changes. The 30 Dec owner line is not in owner_decisions.jsonl (it is quoted only in code); no line added.",
+ "commits": [
+  "f1375fcd",
+  "4be46d78"
+ ],
+ "tests": [
+  "tests.test_ledger_others.OthersOrder.test_second_build_records_the_other_boards_free_agents",
+  "tests.test_ledger_others.OthersOrder.test_owner_guards_each_hold_alone",
+  "pr_ready --only tests.test_ledger_others tests.test_ledger_wide tests.test_ledger tests.test_ledger_push: 92 OK both modes"
+ ],
+ "before": "others' wide ledger rows: 0 players from 11 boards (main run 53300611592; synthetic reproduction prints the same); test FAILED (failures=1, errors=1); guard mutants failures=0",
+ "after": "others' wide ledger rows: 163 players from 10 boards (local live run); tests OK both modes; each guard mutant FAIL",
+ "open": []
+}
