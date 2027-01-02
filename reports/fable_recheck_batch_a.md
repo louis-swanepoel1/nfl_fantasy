@@ -127,3 +127,72 @@ gate: PASS | numpy: Ran 74 tests in 1.665s OK | no numpy: Ran 74 tests in 0.134s
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Item 2: delivery settings served switch and its rest-of-season guard (delivery-on r1 + r2, PR 173)
+
+**Verdict: CONFIRMED.** Every compared number equals the committed one; `protocol.verdict` with
+`protocol.season_check` returns the same verdict and path (adopt, 2-SE, 6 of 6 seasons). **The live setting stands**
+(`derived_later.ON` True, all six delivery values served; nothing switched). Seed count 0, as the original.
+
+Plainly: **the weekly miss is better** (6.0644 -> 6.0002, +1.06%, z 9.21, better in all six seasons), **the
+rest-of-season sum is worse** (24.584 -> 24.950, -1.49%, z -2.61; clearly worse in 2023 and 2024), and **pick-right
+does not move** (0.000 on the control's close pairs; one pooled factor per horizon never reorders a pair). The
+registered rule reads the weekly measure, as the original did: it adopts, so the switch is not overturned. The sum
+conflict is the one the owner switched on over (29 Dec 2026, "Switch on anyway"); the guard on it is in place (owner,
+29 Dec 2026, "Rest-of-season totals (Recommended)", which supersedes the "2022 season-guard entry" wording). Both lines
+are in `reports/owner_decisions.jsonl` (lines 100 and 101).
+
+### What was re-run (no `--record`; committed outputs copied aside first)
+
+```
+python3 scripts/research_delivery_on.py score --cache /tmp/claude-0/s/411218860976/scratchpad/job7t1      # 3.6 s
+python3 scripts/dev/deliveryguard/backtest.py --cache /tmp/claude-0/s/411218860976/scratchpad/job7t1      # 5.5 s
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t2/leafdiff.py <committed> <re-run>               # both files
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t2/indep.py     # own miss-size code, standard library
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t2/refit.py     # own refit of the pooled table
+python3 scripts/season_guard.py show
+python3 -m unittest tests.test_derived_later tests.test_delivery tests.test_season_guard_ros tests.test_season_guard_ros_ledger
+```
+
+- `reports/delivery_on.json`: **0 differing leaves of 1,004** (the three served blocks rewritten by the re-run).
+  `reports/delivery_guard_ros.json`: **0 differing leaves of 1,229**. `git status` clean after both runs.
+- `indep.py` imports none of the scorer: it rebuilds each later week's published number from the 47,739 rows, fits
+  both pooled tables on the seasons before each scored season and scores today's population. It prints the same
+  weekly and sum MAE in every season (columns "own code" below).
+- `scripts/dev/season_guard.py` does not exist; the entry loads with `scripts/season_guard.py show`
+  ("later_delivery: no season graded yet", no warnings).
+
+### Old vs new
+
+Miss size = MAE of each later week's delivered value against points scored (zeros included), seasons at equal weight;
++ = switched on better. 167,439 later player-weeks, 23,347 rest-of-season sums, 2021-26 (2020 trains only).
+
+| Figure | Committed | Re-run (committed scorer) | Own code |
+|---|---|---|---|
+| **Weekly MAE, pooled** | 6.0644 -> 6.0002, +1.06%, z 9.21 | 6.0644 -> 6.0002, +1.06%, z 9.21 | 6.0644 -> 6.0002, +1.06% |
+| 2021 | +2.01, z 8.23 | +2.008, z 8.23 | 6.2396 -> 6.1143, +2.01 |
+| 2022 | +0.82, z 2.71 | +0.820, z 2.71 | 5.9816 -> 5.9325, +0.82 |
+| 2023 | +0.77, z 2.54 | +0.774, z 2.54 | 5.9315 -> 5.8856, +0.77 |
+| 2024 | +0.38, z 1.38 | +0.381, z 1.38 | 6.1621 -> 6.1387, +0.38 |
+| 2025 | +1.48, z 5.41 | +1.483, z 5.41 | 6.0924 -> 6.0020, +1.48 |
+| 2026 | +0.85, z 2.96 | +0.854, z 2.96 | 5.9791 -> 5.9281, +0.85 |
+| Starters weekly | +0.79, z 3.80 | +0.79, z 3.80 (56,156 weeks) | not computed |
+| **Pick-right, control's close pairs** | 0.000 on 2,126,937 | 0.000 on 2,126,937 (54.647% both arms), every season 0.000 | by construction |
+| Pick-right, all pairs | 0.000 on 4,557,609 | 0.000 on 4,557,609 (62.383% both) | by construction |
+| Control (today against itself) | 0 | 0 in every season: weekly, sum, pick-right | n/a |
+| **Rest-of-season sum MAE, pooled** | 24.584 -> 24.950, -1.49%, z -2.61 | 24.584 -> 24.9499, -1.49%, z -2.61 | 24.584 -> 24.950, -1.49% |
+| 2021 sum | 26.768 -> 25.955, z +2.61 | 26.768 -> 25.955, z +2.61 | 26.768 -> 25.955 |
+| 2022 sum | 25.576 -> 26.257, z -1.53 | 25.5757 -> 26.2568, z -1.53 | 25.576 -> 26.257 |
+| 2023 sum | 23.909 -> 25.038, z -3.35 | 23.9091 -> 25.0378, z -3.35 | 23.909 -> 25.038 |
+| 2024 sum | 27.256 -> 28.128, z -2.31 | 27.2557 -> 28.1281, z -2.31 | 27.256 -> 28.128 |
+| 2025 sum | 25.793 -> 26.055, z -0.79 | 25.7933 -> 26.0545, z -0.79 | 25.793 -> 26.055 |
+| 2026 sum | 18.202 -> 18.267, z -0.30 | 18.202 -> 18.267, z -0.30 | 18.202 -> 18.267 |
+| Verdict (`protocol.verdict`, weekly) | adopt, 2-SE, 6 of 6, expected realised +0.73% | adopt, 2-SE, 6 of 6 (4 needed), no season block, expected realised 0.00731 | n/a |
+| `season_check` on the sum | 2023 z -3.35, 2024 z -2.31 | 2023 z -3.3475, 2024 z -2.3057; no other season | n/a |
+| Guard `ros_sum_monitor_N6` | fires 2023 Week 8 (z -2.76), 2024 Week 15 (z -2.04), no other | 2023 Week 8 z -2.7618; 2024 Week 15 z -2.0390; 2021, 2022 (lowest -1.92), 2025, 2026 none | n/a |
+| `data/season_guard.json` later_delivery (read only) | measure ros_sum; remembers 2023 -3.35 / 2024 -2.31; min_weeks 6 | the same; rule kind monitor, z `protocol.SEASON_BLOCK_Z` | n/a |
+| `delivery.TABLE` pooled, 15 horizons | 0.940 0.910 0.883 0.856 0.848 0.829 0.822 0.803 0.801 0.791 0.790 0.790 0.778 0.766 0.715 | scorer's own check passes | own refit: 0.94022 0.91035 0.88324 0.85579 0.84798 0.82929 0.82177 0.80308 0.80118 0.79137 0.78954 0.78971 0.77820 0.76552 0.71536, 0 of 15 differ at 3 dp |
+| Tests (4 modules) | pass | 62 OK with numpy; 62 OK (1 skipped) without | n/a |
+
+Nothing corrected. One path in the brief does not exist (`scripts/dev/season_guard.py`); the live module's `show`
+was used.
