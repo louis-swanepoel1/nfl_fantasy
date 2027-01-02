@@ -132,8 +132,18 @@ class Manifest(unittest.TestCase):
 
 class NoteWritten(unittest.TestCase):
     def test_prints_for_manifest_paths_only(self):
-        for path, want in ((ROOT / "data" / "range_params.json", True), (ROOT / "data" / "models", True),
-                           (ROOT / "data" / "blend_switch.json", False), (Path("/tmp/x/range_params.json"), False)):
+        """Its own temp tree (re-check fix round, 2 Jan 2027): the real data/models is a private asset, absent on a
+        checkout that didn't fetch, and this suite runs in the deploy gate before the build's fallback."""
+        with tempfile.TemporaryDirectory() as r:
+            root = Path(r).resolve() / "repo"
+            (root / "data" / "models").mkdir(parents=True)
+            (root / "data" / "range_params.json").write_text("{}\n")
+            with mock.patch.object(A, "ROOT", root):
+                self._check(root)
+
+    def _check(self, root):
+        for path, want in ((root / "data" / "range_params.json", True), (root / "data" / "models", True),
+                           (root / "data" / "blend_switch.json", False), (Path("/tmp/x/range_params.json"), False)):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 A.note_written(path)
