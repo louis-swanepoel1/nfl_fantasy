@@ -765,3 +765,31 @@ Thin cells (under 300 rows, borrow the position's value): BLEND_WEATHER_CUTS:w15
 - `scripts/dev/inshapes/score.py` (readings, cells, verdicts, pick-right, registry results, these tables)
 - `scripts/dev/inshapes/results/*.json` (15 files, one per idea part, every number)
 - `reports/registry/derive_input_shapes_20270102.jsonl` (26 result lines appended)
+
+## Task 2 checks
+
+`python3 scripts/dev/pr_ready.py --only tests.test_dev_tools tests.test_protocol` (a narrow branch: dev scripts, one
+report, result files, the registry):
+
+```
+gate: PASS | numpy: Ran 113 tests in 4.430s OK | no numpy: Ran 113 tests in 3.316s OK (skipped=4)
+docs: FAIL | missing lines and tokens: 101
+merge: PASS | no conflicts with origin/main
+```
+
+- **The docs line fails because `origin/main` moved, as in task 1** (17 then, 101 now). This branch touches no docs.
+  Against its own base the check reads "missing lines and tokens: 0"
+  (`python3 scripts/dev/docs_check.py --base 77d7c8d4`). It clears when the chief of staff merges main into the
+  branch; this task may not merge.
+- **Acceptance:** the control scores exactly 0 in every curve and in 2021 of every nested path (asserted in
+  `score.py`); all 27 registered variants hold a result (7 SCORED, 5 DIAGNOSTIC, 14 NOT RUN, 1 MOOT); no passer's
+  derived value is a grid edge; every verdict is `protocol.verdict`'s and every pick-right figure
+  `protocol.pick_right`'s; seeds: 3 registered on each Blend primary, 0 run (all NOT RUN); seasons are reported one
+  by one.
+- **Edges left, none a passer:** `TREND_L3_WINDOW` TE (1) and `HIST_CAPS:yrs` WR (0) sit at a natural bound. Two
+  proxies end on an edge: `FORM_HL` TE ("no decay", a natural bound) and `FSG_FORM_WINDOWS:l2` TE (32, still
+  rising after two extensions to 16 and 32; a diagnostic, not extended further).
+- **One run was stopped by its time limit** (my 10-minute setting on the second extension batch); the 9 walks it had
+  not finished were re-run and completed.
+- **Scratch:** the 164 saved walks and the per-variant caches are deleted. Kept for task 3 (about 55 MB): the scratch
+  copy of `scripts/`, `control_rows.json.gz`, `base_src.npy`, `fields_src.npz`.
