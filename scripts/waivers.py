@@ -62,7 +62,7 @@ def row_gain(imp: dict | None) -> float:
 def on_list(r: dict, claim_id=None) -> bool:
     """Shown under Best adds: a row that plays for me worth LIST_BAR+ a week, or the plan's own claim (claim_id,
     from add_bar()), or a Go for it row (its band names it)."""
-    if not plays_for_me(r):
+    if not plays_for_me(r) or (r.get("add_reason") or {}).get("kind") == "gamble":
         return False
     if claim_id is not None and str(r.get("player_id")) == str(claim_id):
         return True
@@ -1489,10 +1489,7 @@ def block_claims(ctx: Ctx, blk, rows: list[dict], plan: dict, drops_any: list[di
     import block_value as BV
     if blk is None or not blk.team:
         return []
-    for r in rows:
-        v = blk.value(r["player_id"])
-        if v:
-            r["block"], r["block_mark"] = v, blk.mark(r.get("name"))
+    mark_blocks(blk, rows)
     steps = plan.get("steps") or []
     used = {(s_.get("drop") or {}).get("id") for s_ in steps} | {(s_.get("add") or {}).get("id") for s_ in steps}
     skip = {r["player_id"] for r in rows} | used
@@ -2161,11 +2158,14 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
-                      "why": (f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
+                      # The final week's words say this week, so its number is this week's (never the ros mean).
+                      "why": (f"This week {pivot['this_week'] or 0:.1f} vs {mine.get('this_week') or 0:.1f} for {mine.get('name')}"
+                              if kd.get("final_week") else
+                              f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
                               if kd.get("goal_weeks") else
                               f"Rest of season {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}")
                              + (f" from Week {frm}" if later and frm else "")
-                             + ("" if kd.get("goal_weeks") else
+                             + ("" if kd.get("goal_weeks") or kd.get("final_week") else
                                 f" (playoffs {pivot['playoff_avg']} vs {mine.get('playoff_avg')})") + ". "
                              + bid_why,
                       "importance": piv_imp, "if": wait_if if wait else None,
@@ -2245,7 +2245,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
                       "fallback_of": None, "drop_cost": cost,
                       "why": f"Free agent now: no bid, no bidding war. This week {fa['this_week']} vs {fa['opp']} "
-                             f"(best claim {best_claim}); rest of season {fa['ros']:.1f} a week, playoffs {fa['playoff_avg']}"
+                             f"(best claim {best_claim})" + ("" if kd.get("final_week") else
+                                                              f"; rest of season {fa['ros']:.1f} a week, playoffs {fa['playoff_avg']}")
                              + (f", so with {pivot['name']} you can start the better of the two each week" if pivot else ""),
                       "if": None})
         used_drops.add(stream_drop["player_id"])
@@ -2282,8 +2283,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                           "bid": None, "likely": None, "contested": None, "this_week": fa["this_week"], "ros": fa["ros"],
                           "gain_week": round(fa["this_week"] - base_week, 1), "gain_ros": None,
                           "fallback_of": first, "drop_cost": cost,
-                          "why": f"Free agent: no bid, no waiting. This week {fa['this_week']} vs {fa['opp']}; "
-                                 f"rest of season {fa['ros']:.1f}.",
+                          "why": f"Free agent: no bid, no waiting. This week {fa['this_week']} vs {fa['opp']}"
+                                 + ("." if kd.get("final_week") else f"; rest of season {fa['ros']:.1f}."),
                           "if": f"If no stream claim wins, add him after the run ({run_sast}) before his game"})
         if len(steps) > n0:
             used_drops.add(stream_drop["player_id"])
@@ -2333,7 +2334,8 @@ def second_choice(kd: dict, pos: str, pivot: dict | None, piv_step: dict | None,
                 "gain_week": 0.0 if kd.get("no_game_now") else round((c["this_week"] or 0) - (mine.get("this_week") or 0), 1),
                 "gain_ros": round(c["ros"] - my_ros, 2), "fallback_of": piv_step.get("order") or 1,
                 "from_week": c.get("ros_from_week"), "this_week_only": False, "second_choice": True,
-                "why": f"Second choice: {c['ros']:.1f} a week vs {my_ros:.1f} for {mine.get('name')}. "
+                "why": f"Second choice: {c['ros']:.1f}{' this' if kd.get('final_week') else ' a'} week vs {my_ros:.1f} "
+                       f"for {mine.get('name')}. "
                        f"Costs nothing unless the {pivot['name']} claim loses.",
                 "importance": imp or None,
                 "if": f"Only if the {pivot['name']} claim loses" + (": add him after the run" if free else "")}
@@ -2506,16 +2508,8 @@ def stash_next(rows: list[dict], wk: int, wts: dict, mine: list[dict], val: dict
             x = ws.get(w) or {}
             if w > last or float(wts.get(w, 0.0)) <= 0 or not x.get("starts") or (x.get("gain") or 0.0) < bar:
                 continue
-            cov = stash_cover(r["pos"], w, mine, val)
+            key, reason, why_add, cov = cover_reason(r["pos"], w, x, mine, val)
             byes = (cov or {}).get("byes") or []
-            if cov is not None:
-                key = ("cover", w, str(cov["id"]))
-                reason = (f"covers {_last(cov['name'])}'s bye" if w in byes
-                          else f"fills in for {_last(cov['name'])}, out Week {w}")
-            else:
-                rep = [n for n in x.get("replaces") or [] if n and not n.startswith(("a waiver", "empty"))]
-                key = ("over", w, tuple(rep) or r["pos"])
-                reason = f"starts over {_last(rep[0])}" if rep else f"starts at {r['pos']}"
             bid = r.get("bid") or {}
             row = {"id": r["player_id"], "name": r["name"], "pos": r["pos"], "team": r.get("team"),
                    "week": w, "gain": round(float(x["gain"]), 1), "reason": reason,
@@ -2523,7 +2517,7 @@ def stash_next(rows: list[dict], wk: int, wts: dict, mine: list[dict], val: dict
                    "bid": None if (r.get("availability") or {}).get("status") == "free_agent"
                    else int(bid.get("suggested") or 0),
                    "kickoff_utc": (r.get("availability") or {}).get("kickoff_utc"),   # "Free" ends at his kickoff
-                   "class": imp.get("class"),
+                   "class": imp.get("class"), "add_reason": why_add,
                    "drop": {"id": r["drop"]["player_id"], "name": r["drop"]["name"]},
                    "worth_claim": worth_adding(r, imp)}
             if key not in best or (row["gain"], -row["week"]) > (best[key]["gain"], -best[key]["week"]):
@@ -2542,6 +2536,127 @@ def stash_text(q: dict) -> str:
     """The row's one line: "Stash Tucker for Week 16: covers Olave's bye, +3.5. Bid $2." (<= 140 characters)."""
     bid = "Free add." if q.get("bid") is None else f"Bid ${q['bid']}."
     return f"Stash {_last(q['name'])} for Week {q['week']}: {q['reason']}, {q['gain']:+.1f}. {bid}"
+
+
+# Every waiver needs a reason (owner, 1 Jan 2027: "How is this a suggested waiver? This player would not start,
+# would he? If he would, state that as the reason. Every waiver needs a reason. If no reason, it's a "gamble".
+# Also, no more weeks after this one."). One function names it for every row, plan step, stash, block, K/DEF row
+# and claim suggestion, read only from what the row already carries (rule 8's start test in importance, the stash
+# cover, the Questionable line's cover, the keeper row, the block mark): no new model, no new number. A row with
+# no reason is a gamble: never a Best add, a plan claim or a claim suggestion, only Players to gamble on.
+REASON_KINDS = ("start_now", "start_week", "bye_cover", "absence_cover", "auto_sub", "keeper", "block", "gamble")
+GAMBLE = {"kind": "gamble", "text": "Gamble", "to": ""}
+GAMBLE_MAX = 6          # demoted rows published under waivers.gamble
+
+
+def _reason(kind: str, text: str, to: str) -> dict:
+    """{kind, text (leads a row, ~40 characters), to (the claim suggestion's phrase: "to start over Waddle")}."""
+    return {"kind": kind, "text": text, "to": to}
+
+
+def _real(names) -> list[str]:
+    return [n for n in names or [] if n and not str(n).startswith(("a waiver", "empty"))]
+
+
+def cover_reason(pos: str, w: int, x: dict, mine: list[dict], val: dict):
+    """(key, stash words, reason, starter covered) for a later week w he starts in: the starter of mine he fills
+    in for (stash_cover: a bye or a certain absence), else whom he beats (x["replaces"]). One method for the
+    stash rows and every row's later-week reason."""
+    cov = stash_cover(pos, w, mine, val)
+    if cov is not None:
+        n = _last(cov["name"])
+        if w in (cov.get("byes") or []):
+            return (("cover", w, str(cov["id"])), f"covers {n}'s bye",
+                    _reason("bye_cover", f"Covers {n}'s bye Week {w}", f"to cover {n}'s bye Week {w}"), cov)
+        return (("cover", w, str(cov["id"])), f"fills in for {n}, out Week {w}",
+                _reason("absence_cover", f"Fills in for {n}, out Week {w}", f"to fill in for {n}, out Week {w}"), cov)
+    rep = _real(x.get("replaces"))
+    key = ("over", w, tuple(rep) or pos)
+    if rep:
+        n = _last(rep[0])
+        return key, f"starts over {n}", _reason("start_week", f"Starts Week {w} over {n}",
+                                                f"to start Week {w} over {n}"), None
+    return key, f"starts at {pos}", _reason("start_week", f"Starts Week {w} at {pos}", f"to start Week {w} at {pos}"), None
+
+
+def add_reason(row: dict, final_week: bool = False, week: int | None = None, last: int | None = None,
+               cover=None) -> dict:
+    """Why this free agent is a waiver row: {kind, text, to}, kind in REASON_KINDS. In order:
+      start_now   starts for me this week (importance.class "starter now"): "Starts at WR over Waddle",
+                  an empty spot "Fills the empty TE";
+      start_week / bye_cover / absence_cover  the first later week he starts (importance.weeks' start, a week
+                  after `week` and not after `last`, one that counts: class "starter soon"), in the stash's words
+                  (cover(w, x) -> cover_reason's reason; without it, whom he beats). Never in the final week;
+      auto_sub    the free agent the Questionable line names as cover for a starter under 50% to play
+                  (row["auto_sub_for"]: {name, p_play}): "Covers Smith (40% to play)";
+      keeper      a possible keeper (keeper.possible, or p_worth >= keepers.POSSIBLE_P, keepable): "Keeper: rd 10";
+      block       a block mark or block row (this week's opponent): "Blocks Daybreakers";
+      gamble      none of them: "Gamble".
+    A row that starts and blocks leads with the start (the block stays a mark)."""
+    imp = row.get("importance") or {}
+    pos = row.get("pos") or ""
+    cls = imp.get("class")
+    if cls == "starter now":
+        rep = imp.get("replaces_now") or []
+        real = _real(rep)
+        if real:
+            n = _last(real[0])
+            return _reason("start_now", f"Starts at {pos} over {n}", f"to start over {n}")
+        empty = next((str(n)[len("empty "):] for n in rep if str(n).startswith("empty ")), None)
+        if empty:
+            return _reason("start_now", f"Fills the empty {empty}", f"to fill the empty {empty}")
+        return _reason("start_now", f"Starts at {pos}", f"to start at {pos}")
+    if not final_week and cls == "starter soon":
+        import bid_value
+        # A week that counts is bid_value.classify's "starter soon" week: he starts, or is SOON_P+ to start
+        # with SOON_GAIN+ lineup points (one definition: the reason never calls a "starter soon" row a Gamble).
+        soon = lambda x: x.get("starts") or ((x.get("p_start") or 0.0) >= bid_value.SOON_P  # noqa: E731
+                                             and (x.get("gain") or 0.0) >= bid_value.SOON_GAIN)
+        ws = sorted((x for x in imp.get("weeks") or [] if soon(x)
+                     and (week is None or x["week"] > week) and (last is None or x["week"] <= last)),
+                    key=lambda x: x["week"])
+        if ws:
+            x = ws[0]
+            if cover is not None:
+                got = cover(x["week"], x)
+                if got:
+                    return got
+            rep = _real(x.get("replaces"))
+            n = _last(rep[0]) if rep else None
+            return (_reason("start_week", f"Starts Week {x['week']} over {n}", f"to start Week {x['week']} over {n}")
+                    if n else _reason("start_week", f"Starts Week {x['week']} at {pos}", f"to start Week {x['week']} at {pos}"))
+    aus = row.get("auto_sub_for") or {}
+    if aus.get("name"):
+        import model
+        n = _last(aus["name"])
+        pct = f" ({model.to_play(aus['p_play'])})" if aus.get("p_play") is not None else ""
+        return _reason("auto_sub", f"Covers {n}{pct}", f"to cover {n}{pct}")
+    k = row.get("keeper") or {}
+    if k.get("keepable") and k.get("round") and (k.get("possible") or (k.get("p_worth") or 0.0) >= keepers_mod().POSSIBLE_P):
+        return _reason("keeper", f"Keeper: rd {k['round']}", f"as a keeper (rd {k['round']})")
+    mark = row.get("block_mark") or row.get("mark")
+    if mark and " from " in str(mark):
+        team = str(mark).split(" from ", 1)[1]
+        return _reason("block", f"Blocks {team}", f"to block {team}")
+    return dict(GAMBLE)
+
+
+def final_week(inp) -> bool:
+    """No fantasy week after this one (the league's last week, last_week: never a hard-coded 17)."""
+    try:
+        return int(getattr(inp, "week", 0) or 0) >= last_week(inp)
+    except (TypeError, ValueError):
+        return False
+
+
+def mark_blocks(blk, rows: list[dict]) -> None:
+    """row["block"], row["block_mark"] on every row this week's opponent would start (block_value)."""
+    if blk is None or not getattr(blk, "team", None):
+        return
+    for r in rows:
+        v = blk.value(r["player_id"])
+        if v:
+            r["block"], r["block_mark"] = v, blk.mark(r.get("name"))
 
 
 def _last(name: str | None) -> str:
@@ -2579,12 +2694,21 @@ def plan_top(rows: list[dict], imp_of=None) -> dict | None:
     return max(ok, key=lambda x: x[0])[1] if ok else None
 
 
+def gain_span(gain: float, drop: str, final: bool = False) -> str:
+    """A row's gain over its drop in words: "+1.2 a week over Price for the rest of the season", in the season's
+    last week "+1.2 this week over Price" (owner, 1 Jan 2027: no weeks after this one)."""
+    return f"{gain:+.1f} this week over {drop}" if final else f"{gain:+.1f} a week over {drop} for the rest of the season"
+
+
 def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dict) -> dict:
     """Every suggested move in one list: the QB/RB/WR/TE row worth most to my lineup (plan_top, own
     drop), then the DEF and K moves. Bids never add up to more than the FAAB left. There is no
     bench-depth step (owner, 11 Dec 2026: an add counts only if he plays for me): a row that only
     adds injury cover is no row, so the K/DEF moves have every drop the skill step leaves."""
     my_left = out["faab_left"]
+    fin = bool(out.get("final_week"))       # the season's last week: "this week" words only (owner, 1 Jan 2027)
+    # A gamble (add_reason: no reason) is never the plan's claim, nor named as a row left unclaimed (owner, 1 Jan 2027).
+    skill_rows = [r for r in skill_rows if (r.get("add_reason") or {}).get("kind") != "gamble"]
     steps, used = [], set()
     top = plan_top(skill_rows)
     # A stand-out stash (stash_next) is the skill step when no add that starts for me this week is there,
@@ -2620,7 +2744,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                       "from_week": top.get("ros_from_week"), "this_week_only": bool(top.get("this_week_only")),
                       # The step already shows the gain a week and the drop: the why is the importance's marks.
                       "fallback_of": None, "why": (top.get("importance") or {}).get("why")
-                                                  or f"{top['gain']:+.1f}/wk over {top['drop']['name']}",
+                                                  or gain_span(top['gain'], top['drop']['name'], fin),
                       "importance": top.get("importance"), "if": None}
 
     if top:
@@ -2639,7 +2763,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
         b0 = max(over, key=lambda r: r["gain"])
         v0, v1 = b0["importance"]["value_dollars"], top["importance"]["value_dollars"]
         f = ".0f" if round(v0) != round(v1) else ".1f"
-        skipped.append(f"{b0['name']} ({b0['gain']:+.1f} a week over {b0['drop']['name']} for the rest of the season) "
+        skipped.append(f"{b0['name']} ({gain_span(b0['gain'], b0['drop']['name'], fin)}) "
                        f"not claimed: worth ${v0:{f}} to your lineup, less than {top['name']}'s ${v1:{f}}")
     elif not top and rest:
         b0 = max(rest, key=lambda r: (r["importance"]["value_dollars"], r["gain"]))
@@ -2648,7 +2772,7 @@ def build_plan(out: dict, drops: list[dict], skill_rows: list[dict], market: dic
                     f"he'd add only {max(i0['pts_over_lineup'], 0.0):.1f} lineup points")
         best_unclaimed = {"name": b0["name"], "gain": round(b0["gain"], 1), "drop": b0["drop"]["name"],
                           "value_dollars": i0["value_dollars"], "class": i0["class"], "short_of": short_of}
-        skipped.append(f"{b0['name']} ({b0['gain']:+.1f} a week over {b0['drop']['name']} for the rest of the season) "
+        skipped.append(f"{b0['name']} ({gain_span(b0['gain'], b0['drop']['name'], fin)}) "
                        f"not claimed: {short_of}. {i0['why']}")
     # Streams: a one-week K/DEF stream may only drop a bench player worth no more than the best
     # free agent still on waivers at his position, from the whole pool (CLAUDE.md, Streams);
@@ -4004,6 +4128,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
     # one-week cover whose average falls under MIN_GAIN still shows. Display, and the plan's skill step
     # only when no add beats it (build_plan). A failure costs only the block.
     stash_rows, stash_full = [], {}
+    final, last_wk = wk >= last_week(inp), last_week(inp)     # no fantasy week after this one (owner, 1 Jan 2027)
+    mine_ = []
     try:
         mine_ = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "slot": p.get("slot"),
                   "byes": (p.get("ros") or {}).get("byes") or [], "starter": p["id"] in lineup_ids} for p in players]
@@ -4065,7 +4191,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                                    "game_over_utc": iso(my_ko + GAME_LENGTH) if my_ko else None},
                "stream": stream, "pivot": pivot, "advice": [], **({"goal_weeks": True} if goal_weeks else {}),
                # No game that counts this week (a playoff bye, a place game): a switch has no "now".
-               **({"no_game_now": True} if wk in dead_wks else {})}
+               **({"no_game_now": True} if wk in dead_wks else {}), **({"final_week": True} if final else {})}
         if stream and stream[0]["this_week"] - my_this >= stream_gain():
             c = stream[0]
             out["advice"].append({"kind": "stream", "player_id": c["player_id"],
@@ -4075,12 +4201,16 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             c = pivot[0]
             frm = f" from Week {c['ros_from_week']}" if c["ros_from_week"] > wk else ""
             out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
-                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week "
+                                  "text": f"Switch to {c['name']}: {c['this_week'] or 0:.1f} vs {my_this:.1f} this week"
+                                          if final else
+                                          f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week "
                                           + ("in the games that count" if goal_weeks else "rest of season") + frm})
         if not out["advice"]:
             out["advice"].append({"kind": "hold", "text": f"Keep {mine_p['name'] if mine_p else 'yours'}: "
                                                           f"no free agent is clearly better"})
         rec = stream_record(pos)
+        if rec and final:   # the final week's words never say "/wk" (owner, 1 Jan 2027: no weeks after this one)
+            rec = {**rec, "text": rec["text"].replace("/wk)", " a stream)")}
         if rec:
             out["stream_record"] = rec  # shown on the Defense card; a weak season is a caution
         for c in stream + pivot:
@@ -4128,6 +4258,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
                        key=lambda x: x["value_dollars"], default=None)
             if best:
                 c["importance"] = best
+            c["add_reason"] = add_reason({**c, "pos": pos}, final, wk, last_wk)
         return out
 
     # ---- could spike: free agents whose role just changed (scripts/spikes.py) ----
@@ -4238,7 +4369,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         out["questionable_line"] = questionable_line(doubts, fas, now, tm)
         qa = questionable_add(doubts, fas, now, tm) if out["questionable_line"] else None
         # The free agent that line names (fa_check counts him as on my list; review finding, 13 Dec 2026).
-        out["questionable_add"] = {"id": qa[1].get("id"), "name": qa[1]["name"]} if qa and qa[1].get("id") else None
+        out["questionable_add"] = ({"id": qa[1].get("id"), "name": qa[1]["name"], "for": qa[0]["name"],
+                                    "p_play": qa[0].get("p_play")} if qa and qa[1].get("id") else None)
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Questionable line unavailable ({type(e).__name__}: {e})")
     # Each drop's keeper facts and DropCost's numbers (start_weeks, lineup_cost: a stream's cost too).
@@ -4268,11 +4400,31 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         out["good_stashes"] = good_stashes(ctx, inp, owned, int(settings.get("num_teams") or len(w["rosters"])))
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Good stashes unavailable ({type(e).__name__}: {e})")
+    # Every waiver needs a reason (owner, 1 Jan 2027; add_reason): read off what each row carries, before the plan
+    # so a reason-less row (a gamble) is never its claim. Nothing here changes a number.
+    out["final_week"] = final
+    mark_blocks(blk, rows)
+    qa_ = out.get("questionable_add") or {}
+    for r in rows + second:
+        if qa_.get("for") and str(r["player_id"]) == str(qa_.get("id")):
+            r["auto_sub_for"] = {"name": qa_["for"], "p_play": qa_.get("p_play")}
+        r["add_reason"] = add_reason(r, final, wk, last_wk,
+                                     lambda w_, x_, r=r: cover_reason(r["pos"], w_, x_, mine_, dcost.val)[2])
+    out["gamble"] = [r for r in rows if r["add_reason"]["kind"] == "gamble"][:GAMBLE_MAX]
     try:
         market = {pos: kdef_market(tx, pos, sps) for pos in ("DEF", "K")}
         out["kdef_market"] = market
         out["_week"] = wk
         out["plan"] = build_plan(out, drop_all, rows, market)
+        reasons = {str(r["player_id"]): r["add_reason"] for r in rows + second}
+        reasons.update({str(q["id"]): q["add_reason"] for q in stash_rows if q.get("add_reason")})
+        for k_ in ("kicker", "defense"):
+            for c in (out[k_].get("stream") or []) + (out[k_].get("pivot") or []):
+                reasons.setdefault(str(c["player_id"]), c.get("add_reason"))
+        for st_ in (out["plan"].get("steps") or []) + (out["plan"].get("not_needed") or []):
+            got = reasons.get(str((st_.get("add") or {}).get("id")))
+            if got:
+                st_["add_reason"] = got
     except Exception as e:  # noqa: BLE001  (the plan is a summary; the lists stand without it)
         out["plan"] = {"error": f"{type(e).__name__}: {e}", "steps": []}
     out.pop("_week", None)
@@ -4284,6 +4436,8 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
         blk_rows = out["targets"] + [r for r in rows[:TARGET_ROWS] if r not in out["targets"]]
         out["blocks"] = block_claims(ctx, blk, blk_rows, out.get("plan") or {}, drops_any, dcost,
                                      owned, dropped, sps, my_left, wts, wk, float(settings.get("waiver_bid_min") or 0))
+        for r in out["blocks"]:
+            r["add_reason"] = add_reason({**r, "block_mark": blk.mark(r.get("name"))}, final)
     except Exception as e:  # noqa: BLE001
         inp.warnings.append(f"Block moves unavailable ({type(e).__name__}: {e})")
     try:   # the K/DEF cards' wording: a failure here never costs the plan

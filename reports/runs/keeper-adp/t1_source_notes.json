@@ -1,0 +1,83 @@
+{
+ "task": "keeperadp-t1-source",
+ "date": "2026-12-29",
+ "requests": "9 requests to www.fantasypros.com (robots.txt, /about/legal/, /llms.txt, ppr-overall.php with no year, ?year=2021, 2023, 2026 (same page as no year), 2027), each at least 5 s apart, generic User-Agent, no personal details; 2 refused attempts to cdn.fantasypros.com (proxy: host not allowed). Not fetched: 2020, 2022, 2024, 2025 (same template; would hold the same 5 rows).",
+ "robots": {
+  "url": "https://www.fantasypros.com/robots.txt",
+  "text": "User-agent: * / Disallow: /ajax/ /nfl/ranker/ /mlb/ranker/ /nba/ranker/ /api/ /json/ /xml/ / Crawl-delay: 5 / Content-Signal: ai-train=no, search=yes, ai-input=yes",
+  "reading": "/nfl/adp/ppr-overall.php?year=YYYY is not disallowed; the crawl delay is 5 s."
+ },
+ "terms": {
+  "url": "https://www.fantasypros.com/about/legal/ (Terms of Use, linked from the footer)",
+  "quotes": [
+   "You are only permitted to use the content as expressly authorized by us or the specific content provider. Except for a single copy made for personal use only, you may not copy, reproduce, modify, republish, upload, post, transmit, or distribute any documents or information from this site in any form or by any means without prior written permission from us or the specific content provider",
+   "You agree not to sell, resell, reproduce, duplicate, copy or use for any commercial purposes any portion of this site, or use of or access to this site."
+  ],
+  "no_clause_on": "No sentence mentions scraping, robots, spiders, crawling or automated access (searched: automat, scrap, robot, spider, crawl, data mining, harvest, extract).",
+  "reading": "Reading the public ADP pages politely for personal, non-commercial research is within the terms; committing the rows to this public GitHub repository would be republishing/distributing, which the terms bar without permission. A filled pack belongs in a private store (e.g. the private ledger repo), with only counts and probes here.",
+  "llms_txt": "https://www.fantasypros.com/llms.txt lists a FantasyPros Public API (https://www.fantasypros.com/api-data/, key on request; docs https://api.fantasypros.com/public/v2/docs) and an MCP server as the routes for agents and developers."
+ },
+ "page_shape": "Each year page holds window.FP.reportConfig with table.rows = {rank, player:{id (FantasyPros id), name, team 'SF (8)'}, pos 'RB3', src_<n> per source, avg (the consensus ADP)} and an id='experts' table of sources with MM/DD dates. The static HTML carries only the top 5 rows ('compact'); the remaining rows load in the browser from a script on cdn.fantasypros.com (refused by this machine's proxy), so where they come from could not be seen; most likely /api/ or /ajax/, which robots.txt disallows. The team shown is the player's team today, not at the time (2021 page: Derrick Henry BAL, Dalvin Cook FA; 2023: Austin Ekeler WAS).",
+ "seasons": {
+  "2021": {
+   "url": "https://www.fantasypros.com/nfl/adp/ppr-overall.php?year=2021",
+   "subtitle": "2021 Rankings: Consensus of 7 Sources",
+   "snapshot": "2021-09-08",
+   "first_kickoff": "2021-09-09",
+   "sources": "MyFantasyLeague 9/08, FFC 9/07, RTSports 9/08, Fantrax 9/08, NFL.com 9/08, ESPN 9/07, Sleeper 9/08",
+   "rows_on_page": 5,
+   "players_listed": "unknown (not in the HTML)"
+  },
+  "2023": {
+   "url": "https://www.fantasypros.com/nfl/adp/ppr-overall.php?year=2023",
+   "subtitle": "2023 Rankings: Consensus of 4 Sources",
+   "snapshot": "2023-09-05",
+   "first_kickoff": "2023-09-07",
+   "sources": "ESPN 9/04, NFL.com 8/02, RTSports 9/04, Sleeper 9/05",
+   "rows_on_page": 5,
+   "players_listed": "unknown"
+  },
+  "2026": {
+   "url": "https://www.fantasypros.com/nfl/adp/ppr-overall.php?year=2026",
+   "subtitle": "2026 Rankings: Consensus of 5 Sources",
+   "snapshot": "2026-09-07",
+   "first_kickoff": "2026-09-09",
+   "sources": "ESPN 9/07, CBS 9/07, RTSports 9/06, Fantrax 9/07, Sleeper 9/07",
+   "rows_on_page": 5,
+   "players_listed": "unknown"
+  },
+  "2020": {
+   "fetched": false
+  },
+  "2022": {
+   "fetched": false
+  },
+  "2024": {
+   "fetched": false
+  },
+  "2025": {
+   "fetched": false
+  }
+ },
+ "point_in_time": "Yes for the ADP values: every fetched year page's latest source date is 1-2 days before that season's first kickoff (closed draft-season ADP). The in-season sanity check on late emergers could not be run with 5 rows.",
+ "page_2027": {
+  "url": "https://www.fantasypros.com/nfl/adp/ppr-overall.php?year=2027",
+  "shows": "Title 'Average Draft Position (ADP) - PPR Leagues 2027', subtitle '2027 Rankings: Consensus of 0 Sources', no rows, empty message 'Sorry, this report is not available at the moment'; the season dropdown's newest option is 2026. Round 2's fallback wording: next season's ADP is not published yet (expected about February)."
+ },
+ "coverage": "Mapping on the 5 rows of each fetched page: 5 of 5 mapped by FantasyPros id (2021, 2023, 2026). No season has a top 200, so the 80% bar cannot be measured for any of 2022-2026.",
+ "unmapped_top200": {},
+ "pack": "data/training/adp/adp_hist.json.gz: seasons {} (none usable), scorable false, the reason, the terms note and per-season probes (url, snapshot, sources, rows_on_page). No player rows committed.",
+ "scorable": false,
+ "why_not": "Primary not scorable: no season 2022-2026 has a pre-draft FantasyPros PPR ADP of 200 rows readable within the site's robots rules from this machine (the static pages hold 5 rows; the rest come from a refused host, likely a disallowed path), and the terms bar republishing the rows in this public repo.",
+ "owner_question": "Primary not scorable from the public pages. Should the test run on the experts' preseason consensus rank we already hold for 2020-2026 (data/training/ecr_hist.json.gz 'pre', last scrape 2-9 days before each opener) in place of ADP, registered as a new primary? Alternative: request a FantasyPros Public API key (api.fantasypros.com, needs the host allowed and its own terms read) and keep the ADP pack in the private ledger repo.",
+ "ecr_pre_available": {
+  "2020": "2020-09-03",
+  "2021": "2021-09-03",
+  "2022": "2022-09-02",
+  "2023": "2023-09-01",
+  "2024": "2024-08-30",
+  "2025": "2025-08-29",
+  "2026": "2026-09-04"
+ },
+ "not_tried": "web.archive.org (refused here, per the brief), other ADP sites (not substituted, per the brief), Sleeper's own ADP (.cache/sleeper_adp_2027.json exists from scripts/draft_board.py; a different source, not substituted)."
+}

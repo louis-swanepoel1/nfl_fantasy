@@ -495,6 +495,106 @@ class Page(unittest.TestCase):
         w["stash_next"] = []
         self.render(b, "stash next empty", {"exact": {"#stashnext": 0}})
 
+    @staticmethod
+    def reasons_board(final: bool = True) -> dict:
+        """The fixture board, built as the season's last week when final (waivers.last_week patched to the fixture's
+        week, so the build's own words are the final week's), with one demoted row in waivers.gamble (a copy of the
+        first target, add_reason "Gamble", never in targets or the plan) and one block row with its reason."""
+        import waivers
+        if final:
+            with mock.patch.object(waivers, "last_week", return_value=fixtures.WEEK):
+                b = build_board(fixtures.inputs())
+        else:
+            b = build_board(fixtures.inputs())
+        # Today's clock: the fixture's week is read as now (every ISO time moved by the same amount), so its games are
+        # still to come and the rows are this week's, not kicked off.
+        import re
+        shift = datetime.now(timezone.utc) - timedelta(hours=1) - fixtures.inputs().now
+        iso = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$")
+
+        def move(o):
+            if isinstance(o, dict):
+                return {k: move(v) for k, v in o.items()}
+            if isinstance(o, list):
+                return [move(v) for v in o]
+            if isinstance(o, str) and iso.match(o):
+                t = datetime.strptime(o.replace("Z", "") + ("" if o.count(":") == 2 else ":00"), "%Y-%m-%dT%H:%M:%S")
+                return (t.replace(tzinfo=timezone.utc) + shift).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return o
+        b = move(b)
+        w = b["waivers"]
+        assert w.get("final_week") is final, w.get("final_week")
+        t0 = w["targets"][0]
+        g = copy.deepcopy(t0)
+        g.update(player_id="977", name="Gambler Gus", add_reason=dict(waivers.GAMBLE))
+        w["gamble"] = [g]
+        w["targets"].append(copy.deepcopy(g))    # an older board may still list him: the page keeps him out of Best adds
+        drop = t0.get("drop") or {}
+        w["blocks"] = [{"player_id": "978", "name": "Blocky Bo", "pos": "RB", "team": "NO", "bid": 1,
+                        "mark": "Block: keeps Bo from Daybreakers", "drop": {"id": drop.get("player_id"), "name": drop.get("name")},
+                        "add_reason": {"kind": "block", "text": "Blocks Daybreakers", "to": "to block Daybreakers"}}]
+        return b
+
+    def test_waiver_rows_lead_with_their_reason(self):
+        """Owner, 1 Jan 2027 ("How is this a suggested waiver? This player would not start, would he? If he would, state
+        that as the reason. Every waiver needs a reason. If no reason, it's a "gamble". Also, no more weeks after this
+        one."): every Best adds row, Your moves step and block row opens with waivers.add_reason's text (smoke.mjs, on
+        every board); the gamble row is under Players to gamble on, labelled Gamble, never a Best add; in the season's
+        last week the Waivers view and its suggestions say no later week (no /wk, a week, rest of season, playoff,
+        W18, Week 18), its tap tiles drop Rest of season/wk and Playoff avg, and the step reads this week's gain only."""
+        b = self.reasons_board(final=True)
+        t0, s0 = b["waivers"]["targets"][0], b["waivers"]["plan"]["steps"][0]
+        self.render(b, "waiver reasons, final week", {
+            "text": {"#adds details.row > summary .who > .meta": [t0["add_reason"]["text"], " this week"],
+                     "#plan .rsnline": [s0["add_reason"]["text"] + " · " + f"+{s0['gain_week']:.1f} this week"],
+                     "#spikes .gamble": ["Gambler Gus", "Gamble"], "#blocks .blockrow .meta": ["Blocks Daybreakers"]},
+            "notext": {"#adds": ["Gambler Gus", "Rest of season/wk", "Playoff avg"], "#plan": ["/wk"]},
+            "exact": {"#spikes .gamble": 1}})
+        # An ordinary week keeps its rest-of-season words; the reason still leads and the gamble is still listed.
+        b = self.reasons_board(final=False)
+        t0 = b["waivers"]["targets"][0]
+        self.render(b, "waiver reasons, a regular week", {
+            "text": {"#adds details.row > summary .who > .meta": [t0["add_reason"]["text"], "/wk"], "#spikes .gamble": ["Gamble"]},
+            "notext": {"#adds": ["Gambler Gus"]}})
+        # A gamble with no spikes still shows the section.
+        b["waivers"]["spikes"] = []
+        self.render(b, "waiver reasons, gambles only", {"text": {"#spikes .gamble": ["Gambler Gus", "Gamble"]}})
+
+    def test_kdef_tables_list_only_reasoned_rows(self):
+        """Owner, 1 Jan 2027 ("Every waiver needs a reason"): a K/DEF free agent with no reason (add_reason Gamble: he
+        wouldn't start over mine) is never a table row; the tables list the reasoned ones and name the rest once,
+        "Gamble: G. Kicky"."""
+        import waivers
+        b = self.reasons_board(final=True)
+        k = b["waivers"].get("kicker") or {}
+        self.assertTrue(k.get("stream"), "fixture board has no kicker stream")
+        ok = copy.deepcopy(k["stream"][0])
+        ok.update(player_id="981", name="Reason Rex", add_reason={"kind": "start_now", "text": "Starts at K over Mine",
+                                                                  "to": "to start over Mine"})
+        gam = copy.deepcopy(ok)
+        gam.update(player_id="982", name="Gamble Kicky", add_reason=dict(waivers.GAMBLE))
+        k["stream"], k["pivot"] = [ok, gam], [copy.deepcopy(gam)]
+        self.render(b, "K/DEF gambles named, not listed", {
+            "text": {"table.mini": ["Reason Rex", "Starts at K over Mine"], ".kdgam": ["Gamble: G. Kicky"]},
+            "notext": {"table.mini": ["Gamble Kicky"]}})
+
+    @on_purpose
+    def test_waiver_reason_rules_are_load_bearing(self):
+        """Deliberately breaking each rule fails the smoke test: the reason no longer leading a Best adds row, a gamble
+        rendered as a Best add, and the final week's "/wk" back on a row."""
+        html = (ROOT / "index.html").read_text()
+        lead = "const rsn = addReason(x) && leadReason(x, r.gone);"
+        self.assertEqual(html.count(lead), 1)
+        gam = "const gambleIds = new Set("
+        self.assertEqual(html.count(gam), 1)
+        unit = 'unit: WK_UNIT(),'
+        self.assertEqual(html.count(unit), 1)
+        for name, page in (("reason not leading", lambda h: h.replace(lead, 'const rsn = "";', 1)),
+                           ("gamble in Best adds", lambda h: h.replace(gam, "const gambleIds = new Set([]) || new Set(", 1)),
+                           ("final week says /wk", lambda h: h.replace(unit, 'unit: "/wk",', 1))):
+            out = self.run_smoke(self.reasons_board(final=True), name, {}, page=page)
+            self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -954,6 +1054,111 @@ class Page(unittest.TestCase):
                      "#keepers #keep-cands": ["Get a pick in Trades"]},
             "notext": {"#keepers #keep-hero": ["long shots below"]},
             "count": {"#keepers details#keep-gamble:not([open]) details.row": 2}})
+
+    # ---- The experts' price on keeper rows (adp.attach; owner, 29 Dec 2026: "compared to the pro's adp") ----
+    ADP_NOTE = "Experts' prices from February."
+    ADP_LONG = "Experts 14 Feb: 11th-round price · costs an 11th you'd need back"
+
+    def adp_board(self, state: str = "ok") -> dict:
+        """A Keepers board (two candidates, a gamble row) and a Waivers chip, with task 1's `adp` fields in `state`:
+        "ok" (a read list), "failed" (today's read failed, yesterday's dated list used) or "not_yet" (before February:
+        no line, the section note). Every field carries a distinctive FantasyPros ADP (56.37) that must never show."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ps = b["players"]
+        mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": 9 + 2 * i,
+                 "keep_round": 9 + 2 * i, "keepable": True, "cost_why": f"drafted in round {10 + 2 * i}: round {9 + 2 * i}",
+                 "ppg": 8.0, "games": 11, "proj_pts": 120.0, "proj_par": -20.0, "pick_value": 12.0, "value": -12.0,
+                 "sd": 40.0, "margin": -30.0 - i, "option": 6.0 - i, "p_worth": 0.4 - 0.02 * i, "possible": True}
+                for i, p in enumerate(ps[:2])]
+        mine[1].update(keepable=False, needs_pick=11)
+        dated = state == "failed"
+        lines = ["Experts: 5th-round price · costs a 9th", self.ADP_LONG if dated else "Experts: 11th-round price · costs an 11th you'd need back"]
+        for x, line, rnd in zip(mine, lines, (5, 11)):
+            x["adp"] = {"adp": 56.37, "round": rnd, "cost_round": x["cost_round"], "gap": x["cost_round"] - rnd,
+                        "as_of": "2027-02-14", "state": state, "line": line} if state != "not_yet" else \
+                {"adp": None, "round": None, "cost_round": x["cost_round"], "gap": None, "as_of": None, "state": state, "line": None}
+        gam = {"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", "src": "fa", "round": 10, "option": 4.1,
+               "p_worth": 0.061, "margin": -40.0, "proj_pts": 110.0, "pick_value": 12.0, "ppg": 7.1, "games": 12,
+               "why": "drafted in round 11: round 10", "odds": "about 6% to beat a 10th-round pick",
+               "adp": {"adp": None, "round": None, "cost_round": 10, "gap": None, "as_of": None, "state": state,
+                       "line": None if state == "not_yet" else ("Experts 14 Feb: undrafted · costs a 10th" if dated else "Experts: undrafted · costs a 10th")}}
+        b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
+                        "best": [], "possible": [x["id"] for x in mine], "possible_p": 0.35,
+                        "verdict": "Keep nobody: no one beats his pick (closest: X -12).", "league": [], "surplus": [],
+                        "reacquire": [], "gamble": [gam], "gamble_open": False,
+                        "adp_note": self.ADP_NOTE if state == "not_yet" else None}
+        tg = b["waivers"]["targets"]
+        tg[0]["keeper"] = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10",
+                           "adp": {**mine[0]["adp"], "round": 8 if state != "not_yet" else None, "cost_round": 10}}
+        for t in tg[1:]:
+            t.pop("keeper", None)
+        return b
+
+    def adp_expect(self, b: dict, state: str) -> dict:
+        m0, m1 = b["keepers"]["mine"]
+        sel = lambda pid: f'#keep-cands details.row[data-pid="{pid}"] .rowbody'  # noqa: E731
+        chip = f'#adds details.row[data-pid="{b["waivers"]["targets"][0]["player_id"]}"] > summary .chip'
+        if state == "not_yet":
+            return {"views": [["keepers", ["Your candidates"]]],
+                    "text": {"#keepers #keep-hero": [self.ADP_NOTE], chip: ["Keeps rd 10 · +4.2"],
+                             "#about": ["Experts' price: the round where FantasyPros' consensus ADP has him"]},
+                    "notext": {"#keepers details.row .rowbody": ["Experts"], chip: ["experts rd"], "body": ["56.37"]}}
+        return {"views": [["keepers", ["Your candidates"]]],
+                "text": {sel(m0["id"]): [m0["adp"]["line"]], sel(m1["id"]): [m1["adp"]["line"]],
+                         "#keepers #keep-gamble .rowbody": [b["keepers"]["gamble"][0]["adp"]["line"]],
+                         chip: ["Keeps rd 10 · +4.2 · experts rd 8"]},
+                "notext": {"#keepers": [self.ADP_NOTE], "body": ["56.37"]}}
+
+    def test_keepers_show_the_experts_price(self):
+        """A read list: each opened keeper row ends with its experts' line (built in Python, printed as is), the
+        Waivers chip gains " · experts rd N", no section note, no FantasyPros number anywhere."""
+        b = self.adp_board("ok")
+        self.render(b, "keepers adp ok", self.adp_expect(b, "ok"))
+
+    def test_keepers_experts_price_before_february(self):
+        """Before the list is published: "Experts' prices from February." once in the hero, no per-row line, the
+        Waivers chip unchanged."""
+        b = self.adp_board("not_yet")
+        self.render(b, "keepers adp not yet", self.adp_expect(b, "not_yet"))
+
+    def test_keepers_experts_price_dated_after_a_failed_read(self):
+        """Today's read failed: the cached list's dated line renders (the longest line, no sideways scroll at 360),
+        and the Waivers chip still gains the experts' round."""
+        b = self.adp_board("failed")
+        self.render(b, "keepers adp failed", self.adp_expect(b, "failed"))
+
+    def test_keepers_experts_price_on_another_teams_board(self):
+        """?team=<other>: the same lines on that team's board, no owner's team named in Keepers."""
+        owner, files = self.league_site()
+        other = self.adp_board("ok")
+        other["team"] = files[f"boards/{self.OTHER}.json"]["team"]
+        files[f"boards/{self.OTHER}.json"] = other
+        exp = self.adp_expect(other, "ok")
+        exp["notext"]["#keepers"] = exp["notext"]["#keepers"] + [owner["team"]["name"]]
+        self.render(owner, "keepers adp other team", {**exp, "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json"}, files)
+
+    @on_purpose
+    def test_the_experts_price_is_load_bearing(self):
+        """Printing the line twice, showing FantasyPros' ADP, dropping the line, or the chip's round before February
+        each fail the smoke test."""
+        ok, nyet = self.adp_board("ok"), self.adp_board("not_yet")
+        nyet["waivers"]["targets"][0]["keeper"]["adp"]["round"] = 8     # the page must gate on the state, not the round
+        row = '${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${needs}${expLine(x)}</div></details>`;'
+        breaks = [
+            ("twice", ok, lambda h: h.replace(row, row.replace("${expLine(x)}", "${expLine(x)}${expLine(x)}"), 1)),
+            ("fp number", ok, lambda h: h.replace("`<div class=\"meta kexp\">${esc(x.adp.line)}</div>`",
+                                                 "`<div class=\"meta kexp\">${esc(x.adp.line)} (${x.adp.adp})</div>`", 1)),
+            ("no line", ok, lambda h: h.replace(row, row.replace("${expLine(x)}", ""), 1)),
+            ("chip before February", nyet, lambda h: h.replace('(a.state === "ok" || a.as_of)', "true", 1)),
+            ("note twice", nyet, lambda h: h.replace("const kNote = K.adp_note ?", "const kNote = K.adp_note ? esc(K.adp_note) + ", 1)),
+        ]
+        for name, b, page in breaks:
+            with self.subTest(name):
+                bb = json.loads(json.dumps(b))
+                out = self.run_smoke(bb, f"adp break {name}", page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
 
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
@@ -3352,14 +3557,17 @@ class Page(unittest.TestCase):
                                    "drop": {"id": bench["id"], "name": bench["name"], "pos": bench["pos"]}, "bid": None,
                                    "this_week": 12.0, "gain_week": 3.5, "gain_ros": None, "this_week_only": True, "why": "Stream"})
         b["suggestions"] = SG.suggestions(b)
-        self.assertEqual(b["suggestions"]["waivers"][0]["text"], "Add Gainwell now, drop " + step["drop"]["name"].split()[-1])
+        # Every claim leads with its reason (owner, 1 Jan 2027: waivers.add_reason's "to").
+        self.assertEqual(b["suggestions"]["waivers"][0]["text"],
+                         f"Add Gainwell now {step['add_reason']['to']}; drop " + step["drop"]["name"].split()[-1])
         return b
 
     WAIVERS_KICKED = {
         "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
-                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
+                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"],
+                 "#adds details.row[data-pid='20'] > summary .who > .meta": ["Kicked off ·"]},
         "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
-                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now", "Starts at"],
                    # opened, his row says nothing about this week: not "Starts now", not this week's start
                    "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
 

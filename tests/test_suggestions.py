@@ -458,14 +458,17 @@ class Waivers(unittest.TestCase):
             {"order": 1, "kind": "claim", "add": {"id": "g", "name": "Kenny Gainwell"}, "drop": {"name": "Brenton Strange"},
              "bid": 1, "likely": 3, "gain_week": None, "gain_ros": 2.9, "fallback_of": None,
              "importance": {"class": "bench", "value_dollars": 2.1}}]
+        # Owner, 1 Jan 2027 ("Every waiver needs a reason. If no reason, it's a "gamble""): a bench step is a claim
+        # only with a reason (waivers.add_reason), which leads it; a gamble is never a claim suggestion.
+        b["waivers"]["plan"]["steps"][0]["add_reason"] = {"kind": "keeper", "text": "Keeper: rd 10",
+                                                          "to": "as a keeper (rd 10)"}
         out = SG.suggestions(b)["waivers"]
-        self.assertEqual(out[0]["text"], "Claim Gainwell for $1, drop Strange")
-        self.assertEqual(out[0]["why"], "Bench: he wouldn't start, so $1 at most. +2.9 a week over Strange rest of season.")
+        self.assertEqual(out[0]["text"], "Claim Gainwell for $1 as a keeper (rd 10); drop Strange")
+        self.assertEqual(out[0]["why"], "+2.9 a week rest of season, likely winning bid $3.")
         self.held(out[0])
-        b["waivers"]["plan"]["steps"][0].update(kind="now", bid=None)         # a free agent: no bid to explain
+        b["waivers"]["plan"]["steps"][0]["add_reason"] = {"kind": "gamble", "text": "Gamble", "to": ""}
         out = SG.suggestions(b)["waivers"]
-        self.assertEqual((out[0]["text"], out[0]["why"]), ("Add Gainwell now, drop Strange",
-                         "Bench: he wouldn't start. +2.9 a week over Strange rest of season."))
+        self.assertFalse([x for x in out if x.get("kind") == "claim"])
 
     def test_nothing_to_claim_names_the_best_row_left(self):
         b = board()
@@ -649,11 +652,10 @@ class WaiversAfterKickoff(unittest.TestCase):
         self.assertIn("from Week 13 (he is on bye in Week 12)", SG.suggestions(b)["waivers"][0]["why"])
         c = SG.suggestions(self.b([self.claim_step(from_week=13, add={"id": "CLE", "name": "Browns", "pos": "DEF"})]))
         self.assertIn("(the claim lands after their Week 12 game)", c["waivers"][0]["why"])
-        # Bench depth reads the same.
+        # Bench depth reads the same (owner, 1 Jan 2027: no "Bench: he wouldn't start" branch; the generic words).
         c = SG.suggestions(self.b([self.claim_step(from_week=13, importance={"class": "bench"})]))["waivers"][0]
         self.assertIsNone(c["kickoff_utc"])
-        self.assertTrue(c["why"].endswith("over Warren from Week 13 (the claim lands after his Week 12 game)."),
-                        c["why"])
+        self.assertIn("a week from Week 13 (the claim lands after his Week 12 game)", c["why"])
         # A claim that lands before his game this week keeps its deadline and the after-kickoff words.
         c = SG.suggestions(self.b([self.claim_step(from_week=12)]))["waivers"][0]
         self.assertEqual(c["kickoff_utc"], self.KO)

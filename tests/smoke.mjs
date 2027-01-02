@@ -58,12 +58,13 @@ const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?
 // etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
 // table, no coefficient or points-per-SD list, no factor's points or decimal % on a chip (its whole % with a tone is
 // shown: owner, 6 Dec 2026), no QB rating multiplier, no
-// component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
+// component totals; and nothing from the retired expert ranks ("Experts:" but the keeper row's experts' round, dynasty ranks,
+// buy low / sell high).
 const WEIGHTS = new RegExp([
   String.raw`\b[Ww]hy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
   String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change) [+−-]\d+\.\d+%`, String.raw`Teammates out:? [+−-]\d`, String.raw`Teammates out:[^|]*\((?:[A-Z]{2,3}, )?(?:Out|IR|Doubtful)\)`, String.raw`This week vs `, String.raw`Coin flip`, String.raw`Game by game`, String.raw`\b[Oo]urs\b`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
-  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
+  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:(?! (?:\d+(?:st|nd|rd|th)-round price|undrafted)\b)`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
 ].join("|"));   // case-sensitive: a challenger named "matchup" in the Wrap model check is not a chip
 const fail = [];
 await new Promise(r => srv.listen(0, r));
@@ -1087,7 +1088,9 @@ try {
         if (t === null) fail.push(`${scheme}/waivers: a no-stakes week has no line saying so`);
         else if (!/No moves needed this week/.test(t) || (why && !t.toLowerCase().includes(why.slice(0, 20).toLowerCase()))) fail.push(`${scheme}/waivers: the no-stakes line reads "${t}", not "No moves needed this week" and its reason`);
       }
-      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
+      // The one exception: How this works names the keeper row's experts' price source (owner, 29 Dec 2026), no number.
+      const txtAdp = view === "about" ? txt.replace("the round where FantasyPros' consensus ADP has him", "") : txt;
+      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txtAdp)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
       if (view !== "about") await noOldWarning(page, `${scheme}/${view}`);
@@ -1983,6 +1986,70 @@ try {
           const want = board.keepers.gamble_open === false ? "DETAILS" : "SECTION";
           if (tag !== want) fail.push(`${scheme}/Keepers: the gamble-on list is ${tag === "DETAILS" ? "folded" : "open"} with gamble_open ${board.keepers.gamble_open}`);
         }
+        // The experts' price (adp.attach; owner, 29 Dec 2026: "compared to the pro's adp"): Python builds each keeper
+        // row's line once and the page prints it as the last line of the opened row (meta); the section's note
+        // (before February) is said once, with no per-row line; each line is capped and never says "slot".
+        const KP = board.keepers || {};
+        const kexp = await page.$$eval("#keep-cands details.row, #keep-gamble details.row", els => els.map(e => {
+          const b = e.querySelector(".rowbody"), last = b && b.lastElementChild;
+          return { pid: e.dataset.pid, gamble: !!e.closest("#keep-gamble"), last: last ? last.textContent.replace(/\s+/g, " ").trim() : "",
+            meta: !!(last && last.classList.contains("meta")),
+            n: [...(b ? b.querySelectorAll("div") : [])].filter(m => /^Experts\b/.test(m.textContent.trim())).length };
+        }));
+        for (const r of kexp) {
+          const x = ((r.gamble ? KP.gamble : KP.mine) || []).find(y => y && String(y.id) === r.pid);
+          const line = x && x.adp && x.adp.line;
+          if (line) {
+            if (r.last !== line || !r.meta) fail.push(`${scheme}/Keepers: ${x.name}'s opened row ends "${r.last.slice(0, 60)}", not his experts' line "${line}"`);
+            if (r.n !== 1) fail.push(`${scheme}/Keepers: ${x.name}'s opened row says the experts' price ${r.n} times`);
+            if (line.length > 140 || (line.match(/[.!?](\s|$)/g) || []).length > 2 || /\bslot\b/i.test(line)) fail.push(`${scheme}/Keepers: experts' line over the cap or says "slot": "${line}"`);
+          } else if (r.n) fail.push(`${scheme}/Keepers: ${x ? x.name : r.pid} shows an experts' line the board doesn't have`);
+        }
+        const ktxt = await page.$eval("#keepers", e => e.textContent.replace(/\s+/g, " "));
+        if (KP.adp_note) {
+          const times = ktxt.split(KP.adp_note).length - 1;
+          if (times !== 1) fail.push(`${scheme}/Keepers: "${KP.adp_note}" said ${times} times, not once`);
+        }
+        // No sideways scroll at 360x640 with every keeper row open (the longest line is "Experts 14 Feb: 11th-round
+        // price · costs an 11th you'd need back").
+        const vp0 = page.viewportSize();
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.evaluate(() => document.querySelectorAll("#keepers details").forEach(d => { d.open = true; }));
+        const kover = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (kover > 1) fail.push(`${scheme}/Keepers: ${kover}px sideways scroll at 360x640 with the rows open`);
+        await page.evaluate(() => document.querySelectorAll("#keepers details").forEach(d => { d.open = false; }));
+        if (vp0) await page.setViewportSize(vp0);
+        // What the experts' price is lives behind ⓘ, once, when the board carries it.
+        const anyAdp = (KP.mine || []).some(x => x && x.adp) || !!KP.adp_note;
+        if (anyAdp) {
+          const about = await page.$eval("#about", e => e.textContent.replace(/\s+/g, " "));
+          if ((about.split("Experts' price: the round where FantasyPros' consensus ADP has him").length - 1) !== 1)
+            fail.push(`${scheme}/Keepers: How this works doesn't name the experts' price source once`);
+        }
+      }
+      // FantasyPros' own numbers are never published (their terms): a keeper row's `adp.adp` (ledger-style, stripped by
+      // display.public_board) never shows anywhere on the page, folded text and How this works included.
+      if (view === "keepers" || view === "waivers") {
+        const fpNums = [];
+        const walkAdp = o => { if (Array.isArray(o)) o.forEach(walkAdp); else if (o && typeof o === "object") {
+          if (o.adp && typeof o.adp === "object" && "line" in o.adp && typeof o.adp.adp === "number") fpNums.push(String(o.adp.adp));
+          Object.values(o).forEach(walkAdp); } };
+        walkAdp([board.keepers, board.waivers]);
+        const body = await page.evaluate(() => document.body.textContent);
+        for (const v of new Set(fpNums)) if (v.includes(".") && body.includes(v)) fail.push(`${scheme}/${view}: FantasyPros' ADP ${v} shows on the page`);
+      }
+      // The Waivers keeper chip gains " · experts rd N" only when the experts' price is read (state ok, or a dated
+      // cached list), never before February.
+      if (view === "waivers") {
+        for (const t of ((board.waivers || {}).targets || [])) {
+          const k = t && t.keeper;
+          if (!k || !k.keepable || !(k.value > 0)) continue;
+          const chipTxt = await page.$$eval(`#adds details.row[data-pid="${t.player_id}"] > summary .chip`, els => els.map(e => e.textContent).join(" | "));
+          const a = k.adp, want = a && typeof a.round === "number" && (a.state === "ok" || a.as_of) ? ` · experts rd ${a.round}` : "";
+          if (!chipTxt.includes("Keeps rd")) continue;   // a row not listed in Best adds
+          if (want && !chipTxt.includes(want)) fail.push(`${scheme}/Waivers: ${t.name}'s keeper chip lacks "${want.trim()}"`);
+          if (!want && /experts rd/.test(chipTxt)) fail.push(`${scheme}/Waivers: ${t.name}'s keeper chip shows an experts' round before it is read`);
+        }
       }
       if (view === "trades") {
         const tiny = await page.$$eval("#trades .tctl input, #trades .tctl select", els => els
@@ -2236,7 +2303,7 @@ try {
     {
       const W = board.waivers || {}, ifp = (r, k) => r && (r[k + "_if_plays"] ?? r[k]);
       const wv = (W.kicker || W.defense || (W.targets || []).length || (W.drop_candidates || []).length) ? await (async () => { await go("waivers"); return true; })() : false;
-      for (const k of wv ? ["kicker", "defense"] : []) {
+      for (const k of wv && !W.final_week ? ["kicker", "defense"] : []) {   // the final week shows this week only
         const m = (W[k] || {}).mine, P = m && PL[String(m.id)], r = P && P.ros;
         if (!r || ifp(r, "value") == null) continue;
         const txt = await page.$$eval("#waivers .meta", els => els.map(e => e.textContent.replace(/\s+/g, " ")).filter(t => t.startsWith("Yours:")).join(" | "));
@@ -2254,6 +2321,42 @@ try {
       if (wv) {
         const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
         for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
+      }
+    }
+    // ---- Every waiver needs a reason (owner, 1 Jan 2027: "Every waiver needs a reason. If no reason, it's a "gamble".
+    // Also, no more weeks after this one."; waivers.add_reason) ----
+    // Each Best adds row, Your moves step, block row and stash row opens with its add_reason.text; a gamble
+    // (waivers.gamble) is never a Best adds row and is listed under Players to gamble on, labelled "Gamble"; in the
+    // season's last week (waivers.final_week) the Waivers view and its suggestions never say a later week.
+    {
+      const W = board.waivers || {};
+      const R = {};
+      for (const r of [].concat(W.targets || [], W.blocks || [])) if (r && r.add_reason && r.add_reason.text) R[String(r.player_id)] = r.add_reason.text;
+      for (const s of [].concat((W.plan && W.plan.steps) || [])) if (s && s.add && s.add_reason && s.add_reason.text) { R[String(s.add.id)] ??= s.add_reason.text; R["p" + s.add.id] = s.add_reason.text; }
+      for (const q of W.stash_next || []) if (q && q.add_reason && q.add_reason.text) R["s" + q.id] = q.add_reason.text;
+      const G = (W.gamble || []).filter(g => g && g.name);
+      if (Object.keys(R).length || G.length || W.final_week) {
+        await go("waivers");
+        const leads = await page.$$eval("#adds details.row[data-pid] > summary .who > .meta, #plan li.plan-step[data-pid] .rsnline, #blocks .blockrow[data-pid] .meta, #stashnext details.gbrow[data-stash] .gbwhy",
+          els => els.map(e => { const h = e.closest("[data-pid],[data-stash]"); return [h.matches("li.plan-step") ? "p" + h.dataset.pid : h.dataset.pid ? h.dataset.pid : "s" + h.dataset.stash, e.textContent.replace(/\s+/g, " ").trim()]; }));
+        // A this-week reason gives way to "Kicked off" once his game has started (the page's leadReason).
+        for (const [id, txt] of leads) if (R[id] && !txt.startsWith(R[id]) && !txt.startsWith("Kicked off")) fail.push(`${scheme}/waivers: a waiver row doesn't lead with its reason "${R[id]}": "${txt.slice(0, 100)}"`);
+        const addIds = new Set(await page.$$eval("#adds details.row[data-pid]", els => els.map(e => e.dataset.pid)));
+        const spikeTxt = await page.$$eval("#spikes .gamble", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
+        for (const g of G) {
+          if (addIds.has(String(g.player_id))) fail.push(`${scheme}/waivers: gamble ${g.name} is a Best adds row`);
+          if (!spikeTxt.some(t => t.includes(g.name) && t.includes("Gamble"))) fail.push(`${scheme}/waivers: gamble ${g.name} isn't under Players to gamble on, labelled "Gamble"`);
+        }
+        if (W.final_week) {
+          const LATER = /\/wk|a week|rest of season|playoff|W1[89]|Week 1[89]/i;
+          await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = true; }));
+          const all = await page.evaluate(() => document.querySelector("main > .view:not([hidden])").textContent.replace(/\s+/g, " "));
+          const m = all.match(LATER);
+          if (m) fail.push(`${scheme}/waivers: the final week says a later week: "…${all.slice(Math.max(0, m.index - 50), m.index + 40)}…"`);
+          const sg = ((board.suggestions || {}).waivers || []).flatMap(s => [s.text, s.why, s.after_kickoff && s.after_kickoff.text, s.after_kickoff && s.after_kickoff.why]).filter(Boolean);
+          for (const t of sg) if (LATER.test(t)) fail.push(`${scheme}/waivers: a final-week waiver suggestion says a later week: "${t}"`);
+          await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = false; }));
+        }
       }
     }
     for (const Q of expect.same || []) {
