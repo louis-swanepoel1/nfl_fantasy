@@ -273,13 +273,16 @@ docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
 
-## Item 4: waiver reasons, round 1 (waiver-reasons r1, PR 180; branch not merged)
+## Item 4: waiver reasons, round 1 (waiver-reasons r1, PR 180; merged to main during this re-check)
 
 **Verdict: CORRECTED** (1 number). Every gate count, test and mutant reproduces, and all three mutants the Opus check
 missed are now caught; but the PM's fix for B2 is incomplete: on the rebuilt boards **4 of 22 final-week K/DEF texts
 still print the rest-of-season mean as "this week"** (the fallback step's "Second choice" line, `scripts/waivers.py:2337`,
-boards 3, 4, 5 and 12). **Nothing live to overturn**: PR 180 is open and changes words and a gate only; no owner card.
-It goes back to the chief of staff as one blocking finding on PR 180. Miss size and pick-right: no numeric leaf moves on
+boards 3, 4, 5 and 12). **The change is now live and stands**: PR 180 was merged to main at 13:41 SAST on 2 Jan (11:41 UTC), while this
+re-check ran; main's tree (77d7c8d4) is identical to the head tested here (`git diff 9a21cc79 origin/main` is empty),
+so the 4 texts are on main (`scripts/waivers.py:2337`). Not OVERTURNED: the change makes no accuracy claim and no
+number moves, so the rule (`protocol.verdict` + `season_check`) has nothing to reverse; no owner card, nothing
+switched. It goes to the chief of staff as one wording fix with a test (final week only, 4 of 12 boards). Miss size and pick-right: no numeric leaf moves on
 any of the 12 boards, so MAE against actual points and pick-right on the control's close pairs are exactly 0 apart,
 pooled and in every season (2026 as one among them); `protocol.verdict` does not apply (no accuracy claim, as the
 registered primary `reason_gate` says). Seed count 0.
