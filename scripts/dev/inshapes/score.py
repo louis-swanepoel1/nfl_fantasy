@@ -38,7 +38,7 @@ TOP = {"RB": 24, "WR": 36, "TE": 12, "QB": 12}
 SOUND = "a window or cap on a player's own history is a quantity the data can measure where it binds"
 # A value below which (or above which) the constant has no meaning: an edge there cannot be extended.
 NATURAL = {"L2_WINDOW": (1, None), "TREND_L3_WINDOW": (1, None), "FSG_FORM_WINDOWS:l2": (1, None),
-           "FSG_FORM_WINDOWS:hot": (1, None), "FORM_HL": (None, H.INF), "HIST_CAPS:miss": (None, 17)}
+           "FSG_FORM_WINDOWS:hot": (1, None), "FORM_HL": (None, H.INF), "HIST_CAPS:miss": (None, 17), "HIST_CAPS:yrs": (0, None)}
 
 
 def stat(d, cl):
@@ -399,6 +399,68 @@ def edges():
                 print(f"{r['part']} {pos}: derived {x['derived']} optimum {x['optimum']} grid {x['grid']}"
                       f"{' (natural bound)' if x['edge_natural'] else ''}")
 
+# Registered variants this task could not score, each with its reason (never "stands", never "no change needed").
+BLEND_WHY = ("NOT RUN: the served Blend number needs a scratch rebuild per grid value (feature store, labels, champion "
+             "walk, matrices, then 3 positions x 3 seeds); reports/derive_input_shapes.md section 5 puts one value at "
+             "about 2.5 to 3 CPU-hours and the grids at about 300 CPU-hours (figures from earlier reports, not measured "
+             "here). Seeds registered 3 (protocol.DEFAULT_SEEDS), run 0. Only the registered proxy was read.")
+STORE_WHY = ("NOT RUN: the proxy's columns live only in the feature store (or the rain archive); the harness has no "
+             "store-group rebuild step (scripts/dev/inshapes/run.py NOT_HERE), estimated 6 to 9 hours, not built.")
+MATRIX_WHY = ("NOT RUN: a Base idea whose inputs (vacated, committee) are saved in the training rows, so each grid value "
+              "needs every week's rows rebuilt from raw with matrix.week_rows under a patched matrix.py; that step is "
+              "not built in the harness and was out of this task's budget. Not scored; not 'stands'.")
+
+
+def brief(r):
+    """One part's result, small enough for a registry line (the full numbers are in results/<part>.json)."""
+    out = {}
+    for pos, x in r["positions"].items():
+        pm = x["primary"]
+        pr = x["pick_right"]
+        out[pos] = {"rows": x["n"], "today": r["today"], "grid": x["grid"],
+                    "curve_pct": {v: round(100 * c["pct"], 3) for v, c in x["curve"].items()},
+                    "nested_picks": x["nested_picks"], "optimum": x["optimum"], "interval": x["interval"],
+                    "plateau": x["plateau"], "flat": x["flat"], "derived": x["derived"], "derived_edge": x["derived_edge"],
+                    "nested_path": {"pct": pm["pooled"]["pct"], "z": pm["pooled"]["z"],
+                                    "season_z": {y: (None if d["z"] is None else round(d["z"], 2))
+                                                 for y, d in pm["per_season"].items()}},
+                    "bound_z": pm["bound"].get("z"), "bound_rows": pm["bound"].get("n"),
+                    "verdict": pm["verdict"], "path": pm["path"], "guard": pm["guard"], "registry": pm["registry"],
+                    "pick_right": None if not pr else {"pairs": pr["pairs"], "control_hit": round(pr["control_hit"], 5),
+                                                       "nested": pr["arms"]["nested"]["pooled"],
+                                                       "derived": pr["arms"]["derived"]["pooled"]},
+                    "state": x["state"]}
+    return out
+
+
+def record():
+    sys.path.insert(0, str(H.WT / "scripts"))
+    import protocol as P
+    reg, res = P.Registry(H.REG), load()
+    done = []
+    for (idea, variant), e in list(reg._reg.items()):
+        if reg.entry(idea, variant)["result"] is not None:
+            continue
+        proxy = "proxy" in variant
+        parts = {r["part"]: brief(r) for r in res.values() if r["idea"] == idea and (r["kind"] == "proxy") == proxy}
+        if parts:
+            result = {"status": "SCORED" if not proxy else "DIAGNOSTIC (never adopts)", "parts": parts,
+                      "files": [f"scripts/dev/inshapes/results/{H.fname(p)}.json" for p in parts]}
+            if idea == "BLEND_WEATHER_CUTS":
+                result["not_run"] = {"BLEND_WEATHER_CUTS:rain": STORE_WHY}
+        elif idea == "MATRIX_TEAM4":
+            result = {"status": "NOT RUN", "scored": False, "reason": MATRIX_WHY}
+        elif not proxy and e.get("seeds"):
+            result = {"status": "NOT RUN", "scored": False, "seeds_registered": e["seeds"], "seeds_run": 0,
+                      "reason": BLEND_WHY}
+        else:
+            result = {"status": "NOT RUN", "scored": False, "reason": STORE_WHY}
+        reg.record(idea, variant, result)
+        done.append(f"{idea} / {variant}: {result['status']}")
+    print("\n".join(done))
+    assert all(x["result"] is not None for x in reg.entries())
+    print(f"{len(reg.entries())} registered variants, none without a result")
+
 
 def main():
     cmd, args = sys.argv[1], sys.argv[2:]
@@ -406,6 +468,8 @@ def main():
         return report()
     if cmd == "edges":
         return edges()
+    if cmd == "record":
+        return record()
     sys.path.insert(0, str(H.WT / "scripts"))
     if cmd == "compute":
         ctx = context()
