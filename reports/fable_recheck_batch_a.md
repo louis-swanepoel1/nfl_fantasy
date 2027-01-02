@@ -272,3 +272,49 @@ gate: PASS | numpy: Ran 134 tests in 2.942s OK | no numpy: Ran 134 tests in 2.30
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## Item 5: keeper experts' price, round 2 (keeper-adp r2, PR 181; branch not merged)
+
+**Verdict: CONFIRMED.** Every compared count equals the recorded one, the Opus check's missed break (B2) now fails a
+test, and the three build mutations still fail tests. **Nothing live to overturn**: PR 181 is open, display only, and
+its diff leaves `scripts/keepers.py`, `data/models` and every `data/*switch*.json` as on origin/main. No score: the
+registered primary `ecr_pre_round_2027` (`reports/registry/keeper_ecr_2027_20270101.jsonl`, 2 register lines, 0 result
+lines) is judged on 2027; `protocol.verdict` does not apply. Seed count 0.
+
+Opus-run steps, named in words by the run records (no `ran_on_opus` key): the r2 PM plan and the r2 t3 check
+(`r2-keeperadp-r2-t3-check.json`: "It ran on Opus because the Fable call failed"; owner, 26 Dec 2026, "Carry on on
+Opus (Recommended)").
+
+### What was re-run (detached checkout of origin/claude/keeper-adp at 61b8a6e8, shared `.cache` linked; branch untouched)
+
+```
+git worktree add --detach /tmp/claude-0/s/411218860976/scratchpad/recheckA/ka origin/claude/keeper-adp
+python3 -m unittest tests.test_adp tests.test_keepers tests.test_public_board tests.test_ledger tests.test_research_keeper_adp
+PYTHONPATH=/tmp/claude-0/s/411218860976/scratchpad/nonp python3 -m unittest <the same five>
+python3 -m unittest tests.test_adp tests.test_keepers tests.test_public_board tests.test_display tests.test_ledger tests.test_rank_ledger tests.test_words   # the 7-module run, both modes, and once at the check's commit 5b3630ee
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t3/mut_ka.py     # 5 breaks, each applied, the five modules run, then git checkout -- <file>
+git diff --name-only origin/main 61b8a6e8 ; git diff --quiet origin/main 61b8a6e8 -- scripts/keepers.py data/models scripts/assets.py
+```
+
+### Old vs new
+
+| What | Old (recorded) | New (this re-run) |
+|---|---|---|
+| 7-module run at the check's commit 5b3630ee | 167 tests OK, numpy and no numpy | 167 OK (skipped 5) |
+| 7-module run at the branch head 61b8a6e8 | 167 + the PM's one 0-sources test (6c9580ed) | 168 OK with numpy (skipped 5), 168 OK without (skipped 5) |
+| Five modules named for this re-check, head | no old figure for this set | 154 OK with numpy (skipped 4), 154 OK without (skipped 14) |
+| Break B2: `out["sources"] < 1` -> `< 0` in `adp.classify` | MISSED at the Opus check | **caught**: 1 failure, `tests.test_adp.Published.test_zero_sources_with_full_rows_is_not_yet` |
+| t1 mutation: `attach` moves a row's value | fails tests | caught: 2 failures (`test_adp.Attach.test_attach_changes_nothing_else`, `test_keepers.ExpertsPrice.test_attach_leaves_the_verdict_alone`) |
+| t1 mutation: `price_round` always None | fails tests | caught: 5 failures (`test_adp.Attach.*`) |
+| t1 mutation: the 200-row rule off | fails tests | caught: 1 failure (`test_adp.Published.test_five_rows_with_sources_fails_with_warning`) |
+| Check's B7: `display.public_board` keeps `adp.adp` | caught | caught: 1 failure (`test_public_board.ExpertsPrice.test_no_fantasypros_number_published`) |
+| Breaks caught, of those re-run | 4 of 5 (B2 missed) | 5 of 5 |
+| `scripts/keepers.py`, `scripts/assets.py`, `data/models` vs origin/main | identical | identical (`git diff --quiet` exit 0) |
+| `data/*switch*.json` vs origin/main | identical | identical; the only `data/` file in the diff is `data/training/adp/adp_hist.json.gz` |
+| FantasyPros' ADP number on a public board | none (`test_public_board`) | none: `tests.test_public_board` passes in both modes and the B7 break fails it |
+| Score | none (primary judged on 2027) | none; registry has no result line for `ecr_pre_round_2027` |
+
+One note, not a correction. The check wrote ".github are identical to origin/main"; that was true at its commit. The
+PM commit after it (6c9580ed) adds `tests.test_adp` to the gate list in `.github/workflows/board.yml` (one line), so the
+head's diff does touch `.github`. Seven of the check's 11 breaks were not re-run (B1a, B1b, B4, B5, B6b, B8, B9): the task names B2 and the three
+build mutations; B3 (the 200-row rule) and B6a (attach moves value) are two of those three, and B7 was added.
