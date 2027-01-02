@@ -525,3 +525,44 @@ rules text (33 lines and tokens such as `waivers.add_reason`, `reports/waiver_re
 at 49b42b3d, does not hold. This branch changes no rules file (its whole diff is five files under `reports/`).
 `python3 scripts/dev/docs_check.py --base 49b42b3d` prints `missing lines and tokens: 0`. Bringing main in is the chief
 of staff's step (workers never merge).
+
+## Project manager's review (2 Jan 2027)
+
+**Result in miss size and pick-right.** Nothing in the model moved: all re-scored numbers equal the committed ones.
+
+| Measure | Committed | Re-run | Verdict (`protocol.verdict` + `season_check`) |
+|---|---|---|---|
+| Bid replay, 36 vs 12 comparables, points a team-season | +2.31 ±0.47, z 4.91 | +2.3075 ±0.4697, z 4.91 (today's 1,053 claims: +2.2994 ±0.4708, z 4.88) | adopt, 2-SE, no season block: same |
+| Delivery, weekly miss size (MAE) | 6.0644 -> 6.0002, +1.06%, z 9.21 | the same | adopt, 2-SE, 6 of 6 seasons: same |
+| Delivery, rest-of-season sum MAE | 24.584 -> 24.950, -1.49%, z -2.61 | the same (2023 z -3.35, 2024 z -2.31) | guarded (`ros_sum`), as the owner set it |
+| Delivery, pick-right on the control's close pairs | 0.000 | 0.000 on 2,126,937 pairs | unmoved |
+| Pick-right re-score (K, DEF, WR RIDGE 3) | +0.06 z 0.23, +0.06 z 0.45, +0.02 z +0.37 | the same; no verdict flips | same |
+| Waiver reasons and keeper experts' price | no accuracy claim | 0 numeric leaves changed on 12 boards; no score (judged on 2027) | not applicable |
+
+**Registered primary `reproduce_all`** (deterministic, seed count 0): expected five confirmed; got 4 CONFIRMED,
+1 CORRECTED, 0 OVERTURNED. It is a reproduction check, so `protocol.verdict` applies per item (table above), and
+every item that has one returns the committed verdict and path. Every variant is reported: `neighbours_12_vs_36`
+CONFIRMED, `delivery_served_switch` CONFIRMED, `pick_right_rescore` CONFIRMED (5 skipped entries can't be checked),
+`waiver_reason_gate` CORRECTED, `keeper_adp_r2` CONFIRMED.
+
+**What I checked myself.** The registry holds 6 registrations and 6 result lines (5 diagnostics, 1 primary). The
+branch changes 6 files, all under `reports/`. The corrected finding is real on origin/main (77d7c8d4):
+`scripts/waivers.py:2337` builds the fallback line from `c['ros']` and `my_ros` and writes " this week" after them in
+the final week. The fresh checker re-ran four scorers and two mutants in its own pad and found no gaps; its full
+gate with numpy hidden ran 4,847 tests OK (skipped 104).
+
+**Switches at this branch's head (none touched; all equal origin/main).**
+
+| Switch | Value | Set by |
+|---|---|---|
+| `derived_bars.ON` / `DERIVED["waivers.NEIGHBOURS"]` | True / 36 (the module constant `waivers.NEIGHBOURS` stays 12) | the code cites owner, 29 Dec 2026, "Switch on (Recommended)"; no such line for derived_bars is in `reports/owner_decisions.jsonl`: a recording gap for the chief of staff, unchanged from main |
+| `derived_later.ON` (delivery served values) | True | owner, 2026-12-29: "Switch on anyway" |
+| `data/season_guard.json` `later_delivery` | monitor on `ros_sum`, 2023 z -3.35 and 2024 z -2.31 remembered, min_weeks 6 | owner, 2026-12-29: "Rest-of-season totals (Recommended)" |
+| `data/blend_switch.json`, `data/own_switch.json` | unchanged from main | not in this project's scope |
+
+**Steps that ran on Opus this round:** none. **Open for the chief of staff:** the wording fix at
+`scripts/waivers.py:2337` with a test on the built text (now on main); the page mutant N3d' that no test catches;
+league transaction files missing from the item 1 inputs manifest; the unfrozen research cache behind four item 3
+entries; the 29 Dec NEIGHBOURS decision and the two brief quotes not recorded in `reports/owner_decisions.jsonl`;
+`docs_check` against origin/main reads 33 missing lines only because main gained PR 180's rules text after this
+branch forked (0 against the fork point 49b42b3d; the branch changes no rules file).
