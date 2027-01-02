@@ -28,6 +28,33 @@ Files: `reports/nflverse_unused_screen.json` (every number below), `reports/nflv
 `scripts/dev/nflverse_unused/` (`inventory.py`, `register_candidates.py`, `build_indicators.py`, `check_lag.py`,
 `screen.py`).
 
+## Verdict and review (project manager, round 1)
+
+- **Verdict of the pre-registered primary** (`nflverse_unused_screen` / `resid_slope_target_pos`, registered in
+  commit 2683ed0d before any scoring): **no candidate is a signal** (0 signal, 1 weak, 5 none, by the reading rule
+  fixed in the registration). `protocol.verdict` was **not called** and no adoption verdict exists: the primary is
+  a research screen registered with no adoption claim. Each of the 12 `nfu_*` primaries (still "not run") goes
+  through `protocol.verdict` with `protocol.season_check` in a later build round, with 3 seeds on the three Blend
+  arms.
+- **Miss size and pick-right:** as a one-number correction, all six leave the miss level or slightly larger
+  (+0.01% to +0.08% of MAE, 2022-26) and none moves pick-right on close pairs beyond noise (-0.32 to +0.03 points
+  of %, largest |z| 1.34).
+- **Every variant is reported:** the primary and its five registered diagnostics (Part 4), 24 registry lines.
+- **Switches:** none touched. `data/blend_switch.json` (RB, WR, TE on) and `data/own_switch.json` are identical
+  to main. The branch changes only `reports/` and `scripts/dev/nflverse_unused/`.
+- **What changed this round and why:** new project, so there was no earlier round to correct. The chief of
+  staff asked for the inventory first, then a ranked shortlist with quick signal checks and no builds; that is
+  the order of tasks 1 to 3.
+- **Independent re-run** (a fresh checker): `build_indicators.py` and `screen.py` rebuilt
+  `nflverse_unused_coverage.json` and `nflverse_unused_screen.json` byte-identical to the committed files; the
+  full gate without numpy ran 4,862 tests OK. The checker raised no gaps.
+- **Steps run on Opus because Fable was limited:** none.
+- **Known and not fixed here:** `docs_check` against origin/main fails with 17 missing lines and tokens, all
+  added on main after this branch's base (0 missing against the merge-base 77d7c8d4; no merge conflicts). It
+  clears when the branch is brought up to main. The scorer needs the 26 Dec served frame, which lives in scratch,
+  not in the repo. The backlog note and the two owner-decision lines under "For the chief of staff" are still to
+  be written.
+
 ## Part 4: Signal check (the registered screen)
 
 **What was measured.** For each candidate, at its one registered position: does the indicator line up with the
