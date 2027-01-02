@@ -133,6 +133,7 @@ All done; the items, the full-check log (2026-11-28 to 2026-11-30) and "Where th
 - **Build (started 1 Jan, Opus):** every waiver row and suggestion leads with its reason in words ("Starts at WR over Waddle", "Starts Week N over X", "Covers X's bye", "Auto-sub cover for X", keeper, block); a row with no reason is a "Gamble" and sits in Players to gamble on, not Best adds; in the season's last week no "/wk", "rest of season" or later-week numbers anywhere on Waivers.
 
 ### Fable start list: Sat 2 Jan 2027, 13:00 SAST reset (owner, 1 Jan 2027)
+- **Owner** (option cards, 2 Jan): keeper deadline "I'll tell you the date" (awaiting it); old public `blend-train` branch "You delete it (Recommended)" (owner deletes it on GitHub's Branches page; builds and training use only the private repo).
 - **Done 2 Jan:**
   - **Re-checks:** batch A (models and decisions) passes, 4 confirmed and 1 corrected. Bid basis 36 +2.31 pts a team-season (z 4.91), delivery, shared pick-right and keeper ADP all confirmed. The correction is wording only: the final-week K/DEF "Second choice" line printed rest-of-season means as "this week". Batch B (builds) fails its primary: 74 claims confirmed, 5 corrected, 3 overturned, 13 can't be checked. The overturns: `league_boards.pregame_dir()` has a wrong default, so the pre-kickoff win-chance store is never written and all 12 boards warn (PR 175); `tests.test_assets` fails without private assets, so a failed fetch would stop the deploy (PR 174). Also: the others' ledger records 0 players from 11 boards (PR 176); CI smoke max is 597 s against a 600 s bar; the timer isn't set up (GitHub's cron runs 4-8 h late). Fix round started (`claude/recheck-fixes`). Reports: `claude/fable-recheckA`, `claude/fable-recheckB`.
   - **DEF calibration:** DEF doesn't read low (50.1% above our number over 6,617 rows; 2026 51.2%; the 71% was Week 16 alone). The registered fix fails (miss 5.1495 -> 5.1500, pick-right unchanged); no change (PR 182 merged).
@@ -1421,7 +1422,7 @@ Model tests (Fable where a subtle statistical mistake could be adopted, else Opu
   - [x] (built: PR 122, scripts/season_state.py, tests/test_season_rollover.py) D5 off-season prospect inputs (`set_prospect_offseason` never called; dynasty-rank scrape timing after 10 Jan).
   - Built, not merged (22 Dec 2026): D1, D2, D5, D6 on branch `claude/season-rollover` (`scripts/season_state.py`, `tests/test_season_rollover.py`, `reports/season_rollover_build.md`); tick each when merged. Still needed from the owner: keeper deadline and draft day.
   - [ ] Low: keeper inputs inside the matchups try in `build_board.gather`; picks 7–8 order and the 5th-place game (ask the commissioner); round middle after the order is known; `max_keepers` read live; `trades.my_keepers` naming; the renewal warning's length; the rare "no one else beats his pick" line with a tradeable round.
-  - Keeper deadline: ask the owner (sets the D1/D2 timing).
+  - Keeper deadline: owner, 2 Jan 2027: "I'll tell you the date" (awaiting the date; sets the D1/D2 timing and the experts'-round check before it).
 
 ### Future weeks on This week's basis; Coming weeks renamed (owner, 14 Dec 2026)
 - **Owner** (choosing the basis for Start/Sit's next-week number): "This week’s basis. Sounds like we should update future weeks. I want coming weeks name changed to future weeks".
