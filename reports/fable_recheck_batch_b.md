@@ -438,3 +438,35 @@ merge: PASS | no conflicts with origin/main
 ```
 
 - docs FAIL is not this report: origin/main moved to cda8d6a0 while the task ran, and its new docs lines (PRs 180 to 182) are not on this branch. `python3 scripts/dev/docs_check.py --base 49b42b3d` (the base this round is pinned to): "missing lines and tokens: 0". No other doc was edited.
+
+## Project manager's review (2 Jan 2027, Fable 5.2)
+
+**Verdict: primary `all_five_hold` FAIL.** 95 claims: 74 confirmed, 5 corrected, 3 overturned (2 causes), 13 can't check. No MAE or pick-right exists (no model arm; `protocol.verdict`, seasons and seeds not exercised, 0 seeds). Steps that ran on Opus this round: none.
+
+Re-run by the project manager at origin/main cda8d6a0 (main moved 49b42b3d → cda8d6a0 during the round; both overturned causes are still there):
+
+| check | command | result |
+|---|---|---|
+| item 3, store never written | `cd scripts && python3 -c "import league_boards as LB; LB.pregame_dir()"` | `AttributeError: 'NoneType' object has no attribute 'parent'`; `pregame_dir(store=None)` passes None to `_store`, which maps only the `_STORE` sentinel (origin/main lines 59-60, 100-102) |
+| item 2, gate needs the assets | origin/main `tests/test_assets.py` 134-143; board.yml line 255 | `note_written(ROOT/data/models)` must print, which fails with no `data/models` folder; `tests.test_assets` is in OFFLINE_TESTS (the fresh checker's export of cda8d6a0: 16 tests, failures=1; 16 OK after `mkdir data/models`) |
+| scope | `git diff --name-only origin/main...HEAD` | 6 files, all under `reports/`; nothing in scripts/, data/, index.html, .github/ |
+| registration order | registry timestamps | registered 11:13:01 UTC (13:13 SAST), first result 11:31:20 UTC (13:31 SAST) |
+
+Rulings on the flags
+- **Item 5 local guard time stays CORRECTED, not overturned.** The registered bar is the pre-deploy smoke under 600 s, which runs in CI: 14 of 14 CI smoke steps since the merge are under 600 s (389 / 470 / 597 s). The local runs (730.6, 573.7, 532.3 s) shared 4 CPUs with another job and are not like for like. Margin is thin: 3 of 14 CI steps over 580 s, 3 s at the max; PR 178 added 2 tests since. Listed under open issues.
+- **Item 2 is OVERTURNED as classed**, though not seen live (3 of 3 CI fetches got all 34 files): the registered bar is "build without assets still builds with a page warning and exit 0", and in CI the offline gate runs before the build.
+- **Item 3 is OVERTURNED as classed**: a stated fact (the fallback store is written) is false in 6 of 6 CI builds, and 12 of 12 live boards carry the warning.
+
+Fresh checker: no gaps; its full gate, numpy hidden, 4847 tests OK (skipped=104). Its `docs: FAIL | 50` is main's new lines (PRs 180-182) against a branch based on 49b42b3d; `docs_check --base 49b42b3d` gives 0 and this branch edits no rules file.
+
+Switches: none touched. `data/blend_switch.json`, `data/own_switch.json` and every module constant are unchanged from main.
+
+Owner decision not yet recorded: the 29 Dec re-check quote is in neither copy of `reports/owner_decisions.jsonl` (worktree 101 lines, origin/main 102, 0 matches); the chief of staff should add it. Not added here: the file records owner answers and this job reports findings only.
+
+Open, for the owner and the backlog (nothing fixed here: the brief bars code changes)
+1. `league_boards.pregame_dir()` default argument (item 3): one-line fix plus a test that calls it with no argument.
+2. `tests.test_assets` on a tree without assets (item 2): make the test independent of the folder, or have the failed-fetch path skip it, so a failed fetch falls back as designed.
+3. CI smoke margin (item 5): max 597 s against 600.
+4. Item 4, no class: "others' wide ledger rows: 0 players from 11 boards" in 5 of 5 second builds; 6 of 10 `test_ledger_others` tests skip without private assets.
+5. Item 1: the cron-job.org timer is not set up (0 slot dispatches); GitHub's own cron ran 268 / 373 / 506 min late (min / median / max), 10 of 10 over 1 h.
+6. Can't check, 13 rows: listed per item above.
