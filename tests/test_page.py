@@ -560,6 +560,41 @@ class Page(unittest.TestCase):
         b["waivers"]["spikes"] = []
         self.render(b, "waiver reasons, gambles only", {"text": {"#spikes .gamble": ["Gambler Gus", "Gamble"]}})
 
+    @staticmethod
+    def gamble_target_board() -> dict:
+        """The final-week reasons board with a gamble among waivers.targets (add_reason Gamble) and not in
+        waivers.gamble: only Best adds' own filter (gambleIds reads the targets too) keeps it off that list."""
+        import waivers
+        b = Page.reasons_board(final=True)
+        w = b["waivers"]
+        g = copy.deepcopy(w["targets"][0])
+        g.update(player_id="978", name="Target Gamby", add_reason=dict(waivers.GAMBLE))
+        w["targets"].append(g)
+        assert not any(str(x.get("player_id")) == "978" for x in w.get("gamble") or [])
+        return b
+
+    GAMBLE_FROM_TARGETS = ", ...(w.targets || []).filter(isGamble)"
+
+    def test_best_adds_skip_a_gamble_in_targets(self):
+        """Owner, 1 Jan 2027 ("If no reason, it's a \"gamble\""): a gamble row that reaches waivers.targets is never
+        a Best add, even when waivers.gamble does not list it."""
+        b = self.gamble_target_board()
+        t0 = b["waivers"]["targets"][0]
+        self.render(b, "gamble in targets, not a Best add", {
+            "text": {"#adds details.row > summary .who > .meta": [t0["add_reason"]["text"]]},
+            "notext": {"#adds": ["Target Gamby", "T. Gamby"]}})
+
+    @on_purpose
+    def test_best_adds_gamble_filter_is_load_bearing(self):
+        """Dropping the targets' gambles from Best adds' gambleIds (Fable re-check batch A, mutant N3d') fails the
+        smoke test."""
+        html = (ROOT / "index.html").read_text()
+        self.assertEqual(html.count(self.GAMBLE_FROM_TARGETS), 1)
+        out = self.run_smoke(self.gamble_target_board(), "Best adds without the targets' gamble filter",
+                             {"notext": {"#adds": ["Target Gamby", "T. Gamby"]}},
+                             page=lambda h: h.replace(self.GAMBLE_FROM_TARGETS, "", 1))
+        self.assertNotEqual(out.returncode, 0, "the smoke test passed Best adds listing a gamble from targets")
+
     def test_kdef_tables_list_only_reasoned_rows(self):
         """Owner, 1 Jan 2027 ("Every waiver needs a reason"): a K/DEF free agent with no reason (add_reason Gamble: he
         wouldn't start over mine) is never a table row; the tables list the reasoned ones and name the rest once,
