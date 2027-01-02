@@ -206,6 +206,32 @@ hours, each aims at a different position, and each refines a named general stat,
 chance alone. The formulas, windows and target positions are fixed in
 `reports/registry/nflverse_unused_20270102.jsonl` (ideas `nfu_<candidate>__add` and `nfu_<candidate>__replace`).
 
+### Registered, built and checked (task 2; still no residual read)
+
+- **Registered:** 12 primaries, so 12 later tests: for each of the six candidates one addition
+  (`nfu_<c>__add`) and one replacement of the general stat it refines (`nfu_<c>__replace`; owner, 2 Dec 2026).
+  The three that would join the Blend (`xyac_te`, `neutral_tsh_wr`, `tdprob_rb`) are registered with 3 seeds; the
+  three on own_model (`k_stall`, `def_havoc`, `qb_air_epa`) are deterministic. All read "not run";
+  `scripts/dev/nflverse_unused/register_candidates.py` holds the exact wording.
+- **Built:** `scripts/dev/nflverse_unused/build_indicators.py` reads only key, season, week, pos, team and name
+  from the frame and writes one column per candidate for all 54,946 rows (every indicator is filled wherever it
+  is defined, so the other-position diagnostic can read it). No new download: play by play 2020-25 from the
+  cache, 2026 from task 1's copy.
+- **Lag check:** `scripts/dev/nflverse_unused/check_lag.py` recomputes 3 rows per candidate from raw plays of
+  earlier weeks only, with separate code: 18 of 18 match.
+- **Coverage** (`reports/nflverse_unused_coverage.json`; rows known / frame rows at the target position; the
+  frame's graded mask is not read in this task, so the denominator is every frame row at that position). No
+  candidate is under 50% in any season, so none is dropped from the screen.
+
+| Candidate | Position | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | Screen |
+|---|---|---|---|---|---|---|---|---|
+| `xyac_te` | TE | 1568 / 1648 | 1638 / 1715 | 1544 / 1621 | 1563 / 1644 | 1666 / 1746 | 988 / 1053 | kept |
+| `neutral_tsh_wr` | WR | 3012 / 3147 | 2943 / 3049 | 2861 / 2954 | 2865 / 2996 | 2894 / 3001 | 1758 / 1873 | kept |
+| `tdprob_rb` | RB | 1817 / 1833 | 1897 / 1897 | 1790 / 1798 | 1656 / 1660 | 1754 / 1808 | 1042 / 1045 | kept |
+| `k_stall` | K | 555 / 555 | 553 / 553 | 527 / 527 | 556 / 556 | 553 / 553 | 339 / 339 | kept |
+| `def_havoc` | DEF | 512 / 512 | 510 / 510 | 512 / 512 | 512 / 512 | 512 / 512 | 326 / 326 | kept |
+| `qb_air_epa` | QB | 912 / 912 | 875 / 875 | 924 / 924 | 925 / 925 | 904 / 904 | 527 / 527 | kept |
+
 ## Found on the way
 
 - `CLAUDE.md` says "NGS and participation tested, not inputs". That holds for `own_model.py`. The Blend (live at RB,

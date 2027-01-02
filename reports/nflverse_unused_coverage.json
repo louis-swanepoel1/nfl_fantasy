@@ -1,0 +1,247 @@
+{
+ "note": "rows known / all frame rows at the target position. The frame's graded mask is not read here (only key, season, week, pos, team, name are), so the denominator is every frame row at that position; task 3 applies the graded mask.",
+ "frame": "/tmp/claude-0/s/411218860976/scratchpad/starterbias/out/frame.pkl",
+ "drop_below": 0.5,
+ "candidates": {
+  "xyac_te": {
+   "target_pos": "TE",
+   "by_season": {
+    "2021": {
+     "known": 1568,
+     "rows": 1648,
+     "share": 0.9515
+    },
+    "2022": {
+     "known": 1638,
+     "rows": 1715,
+     "share": 0.9551
+    },
+    "2023": {
+     "known": 1544,
+     "rows": 1621,
+     "share": 0.9525
+    },
+    "2024": {
+     "known": 1563,
+     "rows": 1644,
+     "share": 0.9507
+    },
+    "2025": {
+     "known": 1666,
+     "rows": 1746,
+     "share": 0.9542
+    },
+    "2026": {
+     "known": 988,
+     "rows": 1053,
+     "share": 0.9383
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": -0.00036,
+   "sd": 0.9108,
+   "p05": -1.2867,
+   "p95": 1.66788
+  },
+  "neutral_tsh_wr": {
+   "target_pos": "WR",
+   "by_season": {
+    "2021": {
+     "known": 3012,
+     "rows": 3147,
+     "share": 0.9571
+    },
+    "2022": {
+     "known": 2943,
+     "rows": 3049,
+     "share": 0.9652
+    },
+    "2023": {
+     "known": 2861,
+     "rows": 2954,
+     "share": 0.9685
+    },
+    "2024": {
+     "known": 2865,
+     "rows": 2996,
+     "share": 0.9563
+    },
+    "2025": {
+     "known": 2894,
+     "rows": 3001,
+     "share": 0.9643
+    },
+    "2026": {
+     "known": 1758,
+     "rows": 1873,
+     "share": 0.9386
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": 0.13309,
+   "sd": 0.08784,
+   "p05": 0.02513,
+   "p95": 0.29885
+  },
+  "tdprob_rb": {
+   "target_pos": "RB",
+   "by_season": {
+    "2021": {
+     "known": 1817,
+     "rows": 1833,
+     "share": 0.9913
+    },
+    "2022": {
+     "known": 1897,
+     "rows": 1897,
+     "share": 1.0
+    },
+    "2023": {
+     "known": 1790,
+     "rows": 1798,
+     "share": 0.9956
+    },
+    "2024": {
+     "known": 1656,
+     "rows": 1660,
+     "share": 0.9976
+    },
+    "2025": {
+     "known": 1754,
+     "rows": 1808,
+     "share": 0.9701
+    },
+    "2026": {
+     "known": 1042,
+     "rows": 1045,
+     "share": 0.9971
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": 0.18387,
+   "sd": 0.12299,
+   "p05": 0.02809,
+   "p95": 0.41149
+  },
+  "k_stall": {
+   "target_pos": "K",
+   "by_season": {
+    "2021": {
+     "known": 555,
+     "rows": 555,
+     "share": 1.0
+    },
+    "2022": {
+     "known": 553,
+     "rows": 553,
+     "share": 1.0
+    },
+    "2023": {
+     "known": 527,
+     "rows": 527,
+     "share": 1.0
+    },
+    "2024": {
+     "known": 556,
+     "rows": 556,
+     "share": 1.0
+    },
+    "2025": {
+     "known": 553,
+     "rows": 553,
+     "share": 1.0
+    },
+    "2026": {
+     "known": 339,
+     "rows": 339,
+     "share": 1.0
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": 1.3752,
+   "sd": 0.37336,
+   "p05": 0.75,
+   "p95": 2.0
+  },
+  "def_havoc": {
+   "target_pos": "DEF",
+   "by_season": {
+    "2021": {
+     "known": 512,
+     "rows": 512,
+     "share": 1.0
+    },
+    "2022": {
+     "known": 510,
+     "rows": 510,
+     "share": 1.0
+    },
+    "2023": {
+     "known": 512,
+     "rows": 512,
+     "share": 1.0
+    },
+    "2024": {
+     "known": 512,
+     "rows": 512,
+     "share": 1.0
+    },
+    "2025": {
+     "known": 512,
+     "rows": 512,
+     "share": 1.0
+    },
+    "2026": {
+     "known": 326,
+     "rows": 326,
+     "share": 1.0
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": 0.18981,
+   "sd": 0.02694,
+   "p05": 0.14511,
+   "p95": 0.23529
+  },
+  "qb_air_epa": {
+   "target_pos": "QB",
+   "by_season": {
+    "2021": {
+     "known": 912,
+     "rows": 912,
+     "share": 1.0
+    },
+    "2022": {
+     "known": 875,
+     "rows": 875,
+     "share": 1.0
+    },
+    "2023": {
+     "known": 924,
+     "rows": 924,
+     "share": 1.0
+    },
+    "2024": {
+     "known": 925,
+     "rows": 925,
+     "share": 1.0
+    },
+    "2025": {
+     "known": 904,
+     "rows": 904,
+     "share": 1.0
+    },
+    "2026": {
+     "known": 527,
+     "rows": 527,
+     "share": 1.0
+    }
+   },
+   "dropped_from_screen": false,
+   "mean": 0.22424,
+   "sd": 0.10664,
+   "p05": 0.03829,
+   "p95": 0.39516
+  }
+ }
+}
