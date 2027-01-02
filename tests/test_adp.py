@@ -303,6 +303,13 @@ class Published(unittest.TestCase):
         self.assertIsNone(r["warning"])
         self.assertEqual(r["rows"], {})
 
+    def test_zero_sources_with_full_rows_is_not_yet(self):
+        # A page that says 0 sources is refused on the count alone, whatever else it shows.
+        r = adp.classify(_page(2027, 210, 0), 2027, BIG_IDS, {})
+        self.assertEqual(r["state"], "not_yet")
+        self.assertIsNone(r["warning"])
+        self.assertEqual(r["rows"], {})
+
     def test_five_rows_with_sources_fails_with_warning(self):
         r = adp.classify(_page(2027, 5, 4), 2027, BIG_IDS, {})
         self.assertEqual(r["state"], "failed")

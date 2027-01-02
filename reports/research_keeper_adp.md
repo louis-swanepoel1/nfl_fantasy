@@ -524,3 +524,52 @@ and on job 6 merging.
 - **Steps that ran on Opus because Fable was limited:** none.
 - **Left for the coordinator:** the three 29 Dec owner answers are written out in section 1 but
   not appended to `reports/owner_decisions.jsonl`.
+
+## Round 2: the display build (PM review, 2 Jan 2027)
+
+**What round 2 did.** It built the experts' price on every keeper row (owner, 29 Dec 2026: "Show it,
+and test it (Recommended)", "Redraft PPR ADP (Recommended)", "Experts' rank as a round, judge on 2027
+(Recommended)"; asked again 1 Jan 2027: "For the suggested keepers, how do they compare to the expert
+adp?"). `scripts/adp.py` reads FantasyPros' 2027 PPR ADP page at most once a SAST day, 5 s between
+requests, never raising; `adp.attach` puts `adp: {round, cost_round, gap, as_of, state, line}` on every
+keeper row except K/DEF; `public_board` strips FantasyPros' number; the ledger keeps each changed read
+(`signals_week_*.json`, `adp` list). The page prints `adp.line` last in an opened keeper row, says
+`keepers.adp_note` once in the hero, adds "experts rd N" to the Waivers chip and team table only when
+a list is read, and one sentence behind ⓘ. Nothing in the verdict reads it.
+
+**Answer to the owner's question today.** The comparison can't be made yet: FantasyPros' 2027 page
+reads "Consensus of 0 Sources" (read 1 Jan 2027, 23:40 SAST), so every row reads "Experts' prices from
+February." The hero is unchanged: "Keep Caleb Williams and Jacory Croskey-Merritt." (rd 6, rd 9).
+
+**Primary and variants.** Round 2 is a display build and scores nothing. The primary registered for
+the experts' price, `keeper_ecr_2027` / `ecr_pre_round_2027` (`reports/registry/keeper_ecr_2027_20270101.jsonl`,
+committed 347016a2 before any score), is judged by `protocol.verdict` with `season_check` on the 2027
+season alone, which has not been played: **verdict not yet scorable, nothing adopted.** Its diagnostic
+`adp_round_2027` is likewise unscored. Round 1's primary `adp_round_linear` stays not scorable (no
+200-row ADP history), and its variants are as in 4.2. **Miss size and pick-right: none** (no rows
+scored); the build's own test is that value, p_worth, option, keeper_loss and the hero verdict are
+identical with the experts' price present in every state (ok, not yet, failed, none).
+
+**Fresh checker's gaps, answered.**
+1. *The 0-sources rule had no test* (break B2 missed: the only 0-sources fixture also says "not
+   available at the moment"). Closed: `tests.test_adp.Published.test_zero_sources_with_full_rows_is_not_yet`
+   classifies a 210-row 2027 page with 0 sources as not yet, no warning, no rows. Re-run: passes on the
+   code; with `out["sources"] < 1` changed to `< 0` it fails (1 failure of 33).
+2. *`tests/test_adp.py` was not in CI's gate list.* Closed: added to `board.yml` `OFFLINE_TESTS` beside
+   `tests.test_public_board` (a test list, not a ledger step). It passes with the network blocked and
+   numpy hidden. Task 1's "no new test modules" was wrong. `tests/test_research_keeper_adp.py` (round 1,
+   research only) stays out.
+
+**Switches: none touched.** Every `data/*switch*.json` is identical to `origin/main`; no keeper-ADP
+switch exists (a pass of the 2027 primary would add one, off, on the owner's word).
+
+**Left open (non-blocking).** From February the public page's 5 rows read `failed` ("Experts' prices
+couldn't be read today.") until a fuller permitted source exists (section 7 (ix) Q1, backlog O2/O10).
+A fast build on a cold `.cache/adp` shows that line with no page warning. `signals.json` carries
+`"adp": null` on a build that did not fetch. A failed read with an undated cached list reads "Experts:"
+with no date (the page chip hides it). A live board with both the draft board and keeper rows shows
+"ADP" in ⓘ's keeper sentence; the smoke guard exempts exactly that phrase.
+
+**Steps that ran on Opus because Fable was limited:** the PM plan (keeper-adp r2), the task 3 check
+(keeperadp-r2-t3-check) and this PM review; the owner allowed it (26 Dec 2026: "Carry on on Opus
+(Recommended)").
