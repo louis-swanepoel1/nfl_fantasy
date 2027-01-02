@@ -13,6 +13,96 @@ each); nothing was appended. From the file: 2026-12-26 "Carry on on Opus (Recomm
 Verdict words: CONFIRMED / CORRECTED / CAN'T CHECK; a live setting is OVERTURNED only if the re-run no longer adopts
 under `protocol.verdict` + `protocol.season_check`.
 
+## Summary (all five items)
+
+| Item | What | Verdict | Live setting | Corrected numbers | Can't check |
+|---|---|---|---|---|---|
+| 1 | `waivers.NEIGHBOURS` 12 vs 36 (derive-small-bars) | CONFIRMED | stands (36, ON) | 0 | 1 (sim_budget replays, part B) |
+| 2 | Delivery served switch and rest-of-season guard (PR 173) | CONFIRMED | stands (`derived_later` ON) | 0 | 0 |
+| 3 | Shared pick-right re-score (PR 171) | CONFIRMED | stands (no verdict flips) | 0 | 5 (skipped entries, inputs missing) |
+| 4 | Waiver reasons r1 (PR 180, merged 2 Jan 13:41 SAST) | CORRECTED | stands (no accuracy claim; not OVERTURNED) | 1 | 0 |
+| 5 | Keeper experts' price r2 (PR 181, open) | CONFIRMED | nothing live (display only, not merged) | 0 | 0 |
+
+Registered primary `reproduce_all` expected all five confirmed: **4 CONFIRMED, 1 CORRECTED, 0 OVERTURNED, 0 owner
+cards.** The one correction is a wording defect, not a number in the model: in the final week 4 of 22 K/DEF texts
+print the rest-of-season mean as "this week" (`scripts/waivers.py:2337`), on main since PR 180 merged.
+origin/main's `reports/owner_decisions.jsonl` gained a line while this task ran (102 lines: the owner's 1 Jan 2027
+waiver answer, merged with PR 180); the worktree's copy has 101.
+
+```json
+{
+ "items": [
+  {
+   "item": 1,
+   "key": "neighbours_12_vs_36",
+   "verdict": "CONFIRMED",
+   "corrected": [],
+   "cant_check": [
+    "sim_budget replays (part B, task 2 of derive-small-bars): about 17 minutes a week, three weeks; its score step on the saved Week 11-13 files is identical"
+   ],
+   "live_overturned": false
+  },
+  {
+   "item": 2,
+   "key": "delivery_served_switch",
+   "verdict": "CONFIRMED",
+   "corrected": [],
+   "cant_check": [],
+   "live_overturned": false
+  },
+  {
+   "item": 3,
+   "key": "pick_right_rescore",
+   "verdict": "CONFIRMED",
+   "corrected": [],
+   "cant_check": [
+    "wr_carry_over: blend off/on directories per seed not located",
+    "rb_split: the same",
+    "share_split_wr_te: one arm only",
+    "derived_r4_base: /tmp/r4/s11 missing",
+    "qb_context_rating: /tmp/qbpriors missing"
+   ],
+   "live_overturned": false
+  },
+  {
+   "item": 4,
+   "key": "waiver_reason_gate",
+   "verdict": "CORRECTED",
+   "corrected": [
+    {
+     "what": "B2: final-week K/DEF texts whose 'this week' number equals the row's This week number, 12 rebuilt boards",
+     "old": "fixed by PM commit 049f0548 (source test only, no rebuild)",
+     "new": "18 of 22; the 4 fallback 'Second choice' step lines (scripts/waivers.py:2337; boards 3, 4, 5, 12) print the rest-of-season mean as this week (board 4: 10.0 vs 8.2 where the rows read 8.9 and 7.5)"
+    }
+   ],
+   "cant_check": [],
+   "live_overturned": false
+  },
+  {
+   "item": 5,
+   "key": "keeper_adp_r2",
+   "verdict": "CONFIRMED",
+   "corrected": [],
+   "cant_check": [],
+   "live_overturned": false
+  }
+ ],
+ "owner_cards": [],
+ "decisions_not_in_file": [
+  "owner, 29 Dec 2026: \"For the work completed on opus, if a fable check can ensure accuracy on what opus did, I want it to run when the limit resets\" (brief only)",
+  "owner, 1 Jan 2027: \"Leave all work where fable is needed for tomorrow\" (brief only)",
+  "owner, 29 Dec 2026: \"Switch on (Recommended)\" for waivers.NEIGHBOURS 36, cited by scripts/derived_bars.py; no 29 Dec line for derived_bars in the file",
+  "owner, 29 Dec 2026, keeper experts' price: \"For our keepers, I want them compared to the pro's adp projection. I.e. bryant adp according to experts is 56 so keeping him for a 7th could be worth it as an example\" and the option cards \"Show it, and test it (Recommended)\", \"Redraft PPR ADP (Recommended)\", \"Experts' rank as a round, judge on 2027 (Recommended)\": in the keeper-adp briefs only, on no copy of the file (worktree, origin/main, keeper-adp branch)"
+ ],
+ "for_chief_of_staff": [
+  "PR 180 is on main since 2 Jan 13:41 SAST: fix scripts/waivers.py:2337 (final-week fallback line reads this week's two numbers) and add a test on the built step's text; the source-scan test cannot see that line",
+  "page mutant N3d' (Best adds' own gamble filter on targets) still fails no test",
+  "item 1: league transaction files are not in inputs_manifest.json",
+  "item 3: four re-scored entries read a research cache that is not frozen in the repo"
+ ]
+}
+```
+
 ## Item 1: waivers.NEIGHBOURS 12 vs 36 bid replay (derive-small-bars, job 8)
 
 **Verdict: CONFIRMED.** The committed result reproduces byte for byte from the inputs as they stood at the original
@@ -287,7 +377,7 @@ any of the 12 boards, so MAE against actual points and pick-right on the control
 pooled and in every season (2026 as one among them); `protocol.verdict` does not apply (no accuracy claim, as the
 registered primary `reason_gate` says). Seed count 0.
 
-Owner line in force, only on that branch's `reports/owner_decisions.jsonl` (2027-01-01): "How is this a suggested
+Owner line in force, on that branch's `reports/owner_decisions.jsonl` and, since the merge, origin/main's (2027-01-01): "How is this a suggested
 waiver? This player would not start, would he? If he would, state that as the reason. Every waiver needs a reason. If
 no reason, it's a \"gamble\". Also, no more weeks after this one."
 
