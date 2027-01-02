@@ -1,5 +1,32 @@
 # DEF calibration: does our defence number read low?
 
+**DEF does not read low; the registered fix fails; closed with no change (task 3, 2 Jan 2027).**
+
+- **Miss size (MAE against points scored), primary `season_drift_shift`:** 5.1495 → 5.1500, −0.0006 points
+  (−0.01%), z −0.87 pooled 2013-26 (6,617 rows, seasons equal); 2021-26 −0.00003, z −2.74. Per season z:
+  2013 −0.84, 2014 −0.49, 2015 −0.70, 2016 +0.05, 2017 −0.03, 2018 −0.83, 2019 −0.98, 2020 −0.27 (2013-2020 pooled
+  only) | 2021 −1.26, 2022 +0.73, 2023 −0.20, 2024 −1.40, 2025 −2.05, 2026 −3.16 (each a few ten-thousandths of a point).
+- **Pick-right on close pairs:** change exactly 0 on every season and pooled (65,801 pairs within 3.0, set once from
+  the control; control 56.4% right; z 0.00): a league-wide shift cannot reorder defences.
+- **Bias:** 50.1% of defences scored above our number on the walk (z +0.22); every season 47.7-52.5%; 2026 51.2%;
+  2026 Weeks 13+ 53.3% on 122 rows (z +0.43). The ledger's 60% / Week 16 71% is one week (without it 51.3% on 40
+  rows), and the published number is not below the walk's (+0.10 mean).
+- **The answer:** `protocol.verdict` not adopted on every path (2-SE and small-win: z not above 2 SE, 2 of 6 seasons
+  won or tied; sound path: pooled and targeted z clear −1 but 2025 and 2026 are both below z −2, two seasons block).
+  Passing rule (adopt AND pick-right z ≥ −1): FAIL, `primary_passes: false`. The derived K is beyond every grid value
+  (extended to 102,400, the curve never turns): "no shift", which is today's served number.
+- **Every variant, all failing or diagnostic:** primary on the 7-point grid −0.03% (z −2.11); `drift_unshrunk` −0.40%
+  (z −4.06, worse in all 14 seasons); `fit_median_def` −0.04% (z −0.32; pick-right +0.02 points of %, z +0.19);
+  `calib_def_edges` −0.07% (z −0.65; pick-right 0); `live_walk_gap`: no live-only bias.
+- **Behind an OFF switch:** nothing. No module, switch, model, page or live file changed; `git diff origin/main
+  --stat` lists only `reports/` and `scripts/dev/defcalib/`. No season guard is proposed (nothing to switch on).
+- **For the owner to decide:** nothing now; this closes the "DEF reads low" question. Recommendation: re-read the
+  ledger's DEF coin rate after the first four graded weeks of 2027.
+- **Follow-ups named by task 2 (not scored):** (1) Weeks 13+ over all seasons read 52.0% above (z +1.91, one of 96
+  cells): if pursued, one registered primary, a late-season level term fitted on earlier seasons only; today's check
+  leans against it. (2) 2026 defensive TDs 0.076 a game against 0.117-0.140 in 2020-25: a note for the season-end
+  full check (it points down, not up).
+
 Research only; nothing live changed. Registry: `reports/registry/def_calibration_20270102.jsonl` (idea
 `def_calibration`, registered 2 Jan 2027 before any fix was scored). Numbers: `reports/research_def_calibration.json`,
 made by `scripts/dev/defcalib/measure.py` (reruns from the cached control in about 1 second).
