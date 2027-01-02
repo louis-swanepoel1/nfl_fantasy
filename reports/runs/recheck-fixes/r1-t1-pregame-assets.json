@@ -1,0 +1,34 @@
+{
+ "id": "t1-pregame-assets",
+ "task": "t1-pregame-assets",
+ "status": "done",
+ "summary": "Bug 1: LB.pregame_dir() with no argument returned None.parent (AttributeError); default now _STORE (scripts/league_boards.py:100). Test tests.test_league_boards.PregameStore (2 tests): before FAILED (errors=2, AttributeError), after OK with numpy and numpy hidden. Live build (Week 17, after the week's first lock): exit 0, 11 of 11 other boards built, 0 of 12 boards carry 'Pre-kickoff matchup odds unreadable' (the last post-lock board before carried it); .cache/pregame_matchups not written because keep_pregame writes nothing after the first lock, by design, so the write is shown by the offline round trip only. Bug 2: NoteWritten now builds its own temp tree (assets.ROOT patched), four assertions unchanged; new tests.test_assets_missing.NoAssetsTree copies tracked files (no private assets) and runs the asset suites there (NO_ASSETS_SUITES=all for every OFFLINE_TESTS module): fails with the old test, passes now (11.7s). Whole gate without assets on origin/main cda8d6a0, numpy hidden: Ran 4756 tests, failures=1 (only NoteWritten, now fixed), skipped=244. pr_ready --only the 5 suites: gate PASS (147 tests OK numpy / no numpy), docs PASS 0, merge PASS. No board number changed; data/ reverted, nothing in data/ committed. Owner-decision lines cited for 29 Dec/30 Dec/2 Jan are not in owner_decisions.jsonl (either copy); none added. Report: reports/recheck_fixes.md.",
+ "commits": [
+  "06972a7a",
+  "dc639f5c",
+  "b7e0e8cb"
+ ],
+ "tests": [
+  "tests.test_league_boards.PregameStore",
+  "tests.test_assets.NoteWritten",
+  "tests.test_assets_missing.NoAssetsTree"
+ ],
+ "before": {
+  "PregameStore": "FAILED (errors=2) AttributeError: 'NoneType' object has no attribute 'parent'",
+  "NoAssetsTree_on_old_NoteWritten": "FAIL ... not found in '' : .../repo/data/models",
+  "gate_without_assets_origin_main": "Ran 4756 tests FAILED (failures=1, skipped=244)"
+ },
+ "after": {
+  "PregameStore": "Ran 2 tests OK (numpy and numpy hidden)",
+  "NoAssetsTree": "Ran 1 test OK",
+  "pr_ready": [
+   "gate: PASS | numpy: Ran 147 tests in 36.902s OK | no numpy: Ran 147 tests in 34.641s OK",
+   "docs: PASS | missing lines and tokens: 0",
+   "merge: PASS | no conflicts with origin/main"
+  ],
+  "live": "0 of 12 boards carry the pre-kickoff warning; build exit 0"
+ },
+ "open": [
+  "live write of .cache/pregame_matchups needs a build before a week's first lock (next: Week 1 2027)"
+ ]
+}
