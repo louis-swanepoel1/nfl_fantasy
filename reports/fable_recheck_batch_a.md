@@ -262,3 +262,13 @@ Two notes, neither a correction. Job 7's control here (2,124,639 close pairs) is
 (2,126,937) today's served numbers: two pair sets from two controls, both right. The other four entries read the
 shared research cache (`.cache/calib_season`, `kdefpriors`, `qbstat`, `longhist`), which is not frozen in the repo;
 it has not moved since the original run (0 differing leaves).
+
+### pr_ready after items 2 and 3
+
+`python3 scripts/dev/pr_ready.py --only tests.test_derived_later tests.test_delivery tests.test_season_guard_ros tests.test_season_guard_ros_ledger tests.test_pick_right_shared tests.test_protocol`
+
+```
+gate: PASS | numpy: Ran 134 tests in 2.942s OK | no numpy: Ran 134 tests in 2.309s OK (skipped=5)
+docs: PASS | missing lines and tokens: 0
+merge: PASS | no conflicts with origin/main
+```
