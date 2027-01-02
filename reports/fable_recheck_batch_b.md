@@ -178,7 +178,7 @@ No MAE or pick-right: no model arm, 0 seeds, nothing refits; none claimed.
 
 | claim | source file | old | new | class |
 |---|---|---|---|---|
-| The suites pass, numpy and numpy hidden | `r2-r2-t1/t2/t3*.json` | PASS | 12 modules, 510 tests, OK in both modes (table below) | CONFIRMED |
+| The suites pass, numpy and numpy hidden | `r2-r2-t1/t2/t3*.json` | PASS | 12 modules, 482 tests, OK in both modes (list below) | CONFIRMED |
 | Test counts of the narrow gates | `r2-r2-t1-schedule.json`, `r2-r2-t2-fields.json` | 244, 259 | not comparable: the records don't list the modules behind 244 and 259 | CAN'T CHECK |
 | Owner's start to upload at most round 1's p90 (bar 2,967 s, class main) | `board_parity.jsonl` `two_publishes` (1) | to be measured on CI | 958 / 1,164 / 1,187 / 1,238 / 2,842 s; over the bar 0 of 5 | CONFIRMED |
 | `pages-main` held at most 60 s longer at p90 | same, (1); `separate_workflow` `hold_change_s_main` 0 | 0 s | 0 s in 5 of 5 (holds 976 to 2,876 s; round 1 p90 3,034 s) | CONFIRMED |
@@ -237,3 +237,72 @@ clean export: python3 -c "import league_boards as LB; LB.pregame_dir()"  -> Attr
 
 **Verdict, item 3: overturned on one claim, back to the owner.** 9 confirmed, 1 corrected (B 6.5 min estimated, 4.85 measured), 1 overturned (row 6's store is never written; all 12 boards show a warning), 5 can't check.
 The three registered bars hold: start to upload 0 of 5 over 2,967 s, hold change 0 s against 60, B 4.85 min against 10.
+
+## 4. Others' ledger round 1 (PR 176)
+
+Opus marker: only `r1-plan.json` carries the words; both task records name no model, so every measured claim is re-checked.
+No MAE or pick-right: no model arm, 0 seeds, nothing refits; none claimed.
+
+| claim | source file | old | new | class |
+|---|---|---|---|---|
+| `tests.test_ledger_others` | `r1-r1-t1-merge.json` | 10 tests, numpy-free | 10 OK / 10 OK (numpy / hidden) | CONFIRMED |
+| `tests.test_ledger_push`, PushRetry 5 checks | `r1-r1-t2-push.json`, `others_ledger_20261230.jsonl` `push_retry` | 5 of 5 (8 tests named) | 14 OK / 14 OK; PushRetry 9 tests (8 named + `test_5b`), 5 of 5 checks pass | CONFIRMED |
+| TokenScope, 20 breakages each caught | `token_scope` | pass, 20 | 5 tests OK; 2 redone on the real workflow files: each FAILED (failures=2) | CONFIRMED |
+| Five mutations of the merge each fail a test | `others_ledger.md` section 1 | each fails | 2 redone: owner ids written FAILED (failures=1), kickoff ignored FAILED (failures=1) | CONFIRMED |
+| Owner's step records on main | `board.yml` line 550 | wired | "ledger: recorded" in 5 of 5 deployed builds (4 of the latest 5 runs; the 5th failed before the step) | CONFIRMED |
+| Second build records on main | `others.yml` line 186 | wired | "ledger: recorded" in 5 of 5 runs that ran | CONFIRMED |
+| Push needs no retry in normal running; warnings | `ledger_push.py` | none measured | "attempt 1 of 5" in 10 of 10; `ledger_push` warnings 0 | CONFIRMED |
+| Token never printed | `push_retry` check 4 | by test | 0 token strings in 18 job logs (22 lines show the literal `${LEDGER_TOKEN}`, no value) | CONFIRMED |
+| Linear history, both writers kept | `push_retry` check 2 | by test | last 30 commits: 0 merges, every parent is the commit before; last 5 cycles 5 "Ledger update" + 5 "Ledger others", alternating; update numbers 20 to 24 in order | CONFIRMED |
+| Owner's files byte-identical, main vs branch | `r1-r1-t1-merge.json` (e) | identical | snapshot of 29 Dec: same reason as section 3 | CAN'T CHECK |
+| The others-only file test fails on origin/main 7618b016 | same | fails | not re-run (out of budget) | CAN'T CHECK |
+| Full gate counts | both records | 4806, 4829 | not re-run here (task 1 ran the full gate: 4705 on an export with no assets) | CAN'T CHECK |
+
+Mutations (scratch export with the 34 private files copied in; each file restored, suites OK again after):
+
+| mutation | suite | result | failing tests |
+|---|---|---|---|
+| owner ids written: fresh rows, derive row and weights guards removed | `test_ledger_others` | FAILED (failures=1) | `test_owner_rows_in_the_others_doc_are_never_written` |
+| derive row guard alone / weights guard alone | same | FAILED (failures=1) each | same test |
+| `_pre_kickoff` always true | same | FAILED (failures=1) | `test_kicked_off_rows_never_written_and_frozen_stays` |
+| others.yml record step without `continue-on-error` | `test_ledger_push.TokenScope` | FAILED (failures=2) | `test_the_workflows_hold_every_rule`, `test_each_deliberate_breakage_fails` |
+| board.yml record step no longer main-only | same | FAILED (failures=2) | same two |
+
+The latest main runs (record step `if`: board.yml not a pull request and on main; others.yml `workflow_run` and a cache hit):
+
+| run | workflow | event | should record | step | "ledger: recorded" | the line's counts |
+|---|---|---|---|---|---|---|
+| 53288585160 | board | push | yes | success | yes, attempt 1 of 5 | week 17: 14 players, 1 frozen; 216 more league-wide (14 frozen); 2.11 MB; update #24 |
+| 53267402429 | board | schedule | yes | success | yes, attempt 1 of 5 | same counts; 2.07 MB; update #23 |
+| 53236910283 | board | schedule | yes | success | yes, attempt 1 of 5 | same counts; 2.03 MB; update #22 |
+| 53224210300 | board | push | yes | success | yes, attempt 1 of 5 | same counts; 1.99 MB; update #21 |
+| 53206863324 | board | schedule | no: the smoke test failed first | skipped | no | none; 0 ledger commits from it |
+| 53139352508 | board | schedule | yes | success | yes, attempt 1 of 5 | 215 more league-wide; 1.93 MB; update #20 |
+| 53290335980 | others | workflow_run | yes | success | yes, attempt 1 of 5 | others' boards (11) folded in; 216 league-wide, 66 free agents |
+| 53269525870 | others | workflow_run | yes | success | yes, attempt 1 of 5 | same |
+| 53238923797 | others | workflow_run | yes | success | yes, attempt 1 of 5 | same |
+| 53226419930 | others | workflow_run | yes | success | yes, attempt 1 of 5 | same |
+| 53144668222 | others | workflow_run | yes | success | yes, attempt 1 of 5 | 215 league-wide, 65 free agents |
+
+- Totals: board 5 of 5 that should record; others 5 of 5; retries used 0 of 10; warnings 0; token strings 0.
+- Two others runs between them (53228870395, 53228364812) had every job skipped: nothing to record.
+- Ledger repo `louis-swanepoel1/nfl_fantasy_ledger` was readable. A force push can't be seen from the commit list; the unbroken parent chain and update numbers 20 to 24 show none lost.
+- Sampled "Ledger others" commits change `2026/week_17.json`: +184 −14, +4,543 −2,203, +4,887 −2,359 lines.
+
+New, no class (not recorded claims):
+- In 5 of 5 second builds the log says "others' wide ledger rows: 0 players from 11 boards". Marks and counts still reach the ledger (line changes above); whether 0 rows is right in Week 17 is not checked.
+- On an export with no private assets, 6 of 10 `test_ledger_others` tests skip, and both merge mutations pass unseen there.
+- Removing the owner-id guard on the fresh rows alone, or on the start/sit loop alone, fails no test (failures=0 each).
+
+Commands:
+```
+python3 -m unittest tests.test_ledger_push | tests.test_ledger_others  (numpy and PYTHONPATH=<nonp>)
+scratch export (git archive HEAD), 34 asset files copied in: 7 mutations, python3 -m unittest <suite> after each
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/jobs/<job id>/logs   (the same 18 logs as section 3)
+grep -E 'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|x-access-token:[^$*@{]{8,}@' log_*.txt   -> 0
+gh api "repos/louis-swanepoel1/nfl_fantasy_ledger/commits?sha=ledger&per_page=30"; .../commits/<sha> (4)
+```
+
+**Verdict, item 4: confirmed.** 9 confirmed, 0 corrected, 0 overturned, 3 can't check. "ledger: recorded" in 10 of 10 runs that should record, each on attempt 1 of 5.
+
+Sections 5 and the summary follow from the last task.
