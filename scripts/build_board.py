@@ -325,6 +325,20 @@ def gather(week: int | None = None, replay: int | None = None, config_path: Path
             inputs.prior_lines = {w: actuals.week_stats(f, season, w, final=True) for w in range(1, wk)}
             inputs.keeper_inputs = {"picks": picks, "season_points": keepers.season_points(
                 inputs.prior_lines, league["scoring_settings"], f.sleeper_players())}
+            try:   # the experts' keeper price (scripts/adp.py): next season's list, one read a SAST day,
+                # fast builds read the cache; display only. A failure is a warning, never a failed build.
+                import adp as ADP
+                res = ADP.live(season + 1, now, cache_dir=f.cache_dir / "adp", fast=os.environ.get("FAST_BUILD") == "1",
+                               id_rows=(ADP._id_rows(f.cache_dir / "db_playerids.csv")
+                                        if (f.cache_dir / "db_playerids.csv").exists() else []),
+                               players=inputs.sleeper_players)
+                inputs.keeper_inputs["adp"] = res
+                if res.get("warning"):
+                    warnings.append(res["warning"])
+                if ADP.signal(res) and inputs.signals is not None:
+                    inputs.signals["adp"] = ADP.signal(res)
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"Experts' keeper prices couldn't be read today ({type(e).__name__})")
             # Prospect inputs for rookies and second-year players (keepers.prospect_project):
             # draft capital and this season's team scoring.
             keepers.set_prospect_inputs(keepers.draft_by_sleeper(f.cache_dir / "db_playerids.csv"),
@@ -424,14 +438,15 @@ def wx_signals(schedule: list, season: int, week: int, signals: dict | None, now
 
 
 def write_signals(path: Path, board: dict, signals: dict | None) -> None:
-    """data/signals.json: this build's live ECR, trending adds, Sleeper news state and the play-caller list's
-    dated copy (caller_changes.record) (not committed; the ledger step reads it)."""
+    """data/signals.json: this build's live ECR, trending adds, Sleeper news state, the play-caller list's
+    dated copy (caller_changes.record) and the experts' keeper prices when this build fetched them (adp.signal)
+    (not committed; the ledger step reads it)."""
     s = signals or {}
     if not (s.get("ecr") or s.get("trending") or s.get("news") or s.get("news_text") or s.get("callers")
-            or s.get("wx") or s.get("lines")):
+            or s.get("wx") or s.get("lines") or s.get("adp")):
         return
     keep = ("experts_date", "experts_fetched_at", "ecr", "trending", "trending_fetched_at", "news", "news_fetched_at",
-            "news_text", "callers", "wx", "lines", "lines_at")
+            "news_text", "callers", "wx", "lines", "lines_at", "adp")
     path.write_text(json.dumps({"season": board.get("season"), "week": board.get("week"),
                                 **{k: s.get(k) for k in keep}}, separators=(",", ":")))
 

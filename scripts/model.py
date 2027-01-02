@@ -2607,6 +2607,11 @@ def build_board(inp: Inputs, ctx: Ctx | None = None) -> dict:
                 cache=shared(ctx, "keeper_rows", dict))      # every team's rows and count: once a build
         except Exception as e:  # noqa: BLE001
             warnings.append(f"Keeper values unavailable ({type(e).__name__}: {e})")
+    try:   # the experts' price beside the cost on every keeper row (scripts/adp.py; display only)
+        import adp as ADP
+        ADP.attach_inputs(board, inp)
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Experts' keeper prices unavailable ({type(e).__name__})")
     # Next season's draft board (More; scripts/draft_board.py). Never raises: a failure warns and skips the key.
     import draft_board
     d_ = draft_board.build(ctx, inp)
