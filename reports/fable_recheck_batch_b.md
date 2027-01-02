@@ -305,4 +305,91 @@ gh api "repos/louis-swanepoel1/nfl_fantasy_ledger/commits?sha=ledger&per_page=30
 
 **Verdict, item 4: confirmed.** 9 confirmed, 0 corrected, 0 overturned, 3 can't check. "ledger: recorded" in 10 of 10 runs that should record, each on attempt 1 of 5.
 
-Sections 5 and the summary follow from the last task.
+## 5. Faster smoke round 1 (PR 177, on main since 30 Dec 14:26 SAST)
+
+Opus steps: plan, t1-timing, pm-review (`grep -il 'on opus' reports/runs/faster-smoke/*.json`); t2 and t3 name no
+model. Every measured claim is re-checked; "Opus" marks the ones an Opus step measured or re-stated.
+This task (t3) ran on Fable 5.2 (`claude-fable-5-2`). Checked 2 Jan 2027, 13:40 to 14:35 SAST, at 49b42b3d.
+
+| # | claim | source file | old | new | class |
+|---|---|---|---|---|---|
+| 1 | test ids in the two page modules | runs/faster-smoke/r1-t3-score-docs.json; pm-review (Opus) | 141 | 143 | CONFIRMED (+2 on main, PR 178: 1 guard, 1 break) |
+| 2 | guard set | same | 116 | 117 | CONFIRMED (+1: `test_projection_under_the_score_when_opened`) |
+| 3 | breaks set | same | 25 | 26 | CONFIRMED (+1: `test_projection_shown_on_a_closed_played_row_fails_the_smoke_test`) |
+| 4 | overlap / missing | same | 0 / 0 | 0 / 0 (143 unique ids, 0 loader failures) | CONFIRMED |
+| 5 | test_smoke_split + test_ci_gate + test_private_assets_ci, numpy hidden | r1-pm-review.json (Opus) | 85 OK | 85 OK (16 + 52 + 17); numpy 85 OK | CONFIRMED |
+| 6 | guard command, local wall time (bar: under 600 s) | r1-t3-score-docs.json; registry faster_smoke | 343.5, 356.0; median 349.8 s | 730.6, 573.7, 532.3 s; median of 3 = 573.7; first two = 652.2 | CORRECTED, flagged (machine shared: table below) |
+| 7 | guard result and skips | same | 116 OK (skipped=2) | 117 OK (skipped=2) in 3 of 3 runs; the same two skips | CONFIRMED |
+| 8 | breaks command, local | same | 327.9 s, 25 of 25 | 445.5 s, 26 of 26 | CORRECTED (+36%; no bar on it; longest test 405.5 s, old 318) |
+| 9 | speed-up ratio | same | 6.44x (2,252 / 349.8) | 3.93x = old before 2,252 / new after 573.7 | CORRECTED (the before is not re-measured: main no longer runs it) |
+| 10 | CI smoke step before, 5 runs | r1-t1-timing.json (Opus) | 2,010 to 2,497 s | 1,961 to 2,389 s (5 successful main builds before the merge; 2,222 and 2,389 match) | CORRECTED (other window of runs; the point stands) |
+| 11 | pre-deploy smoke step in CI under 600 s | registered bar (no CI number recorded) | none | last 5: 418 / 466 / 481 s (min / median / max); all 14 since the merge: 389 / 470 / 597, 14 of 14 under 600 | CONFIRMED (margin 3 s at the max; 3 of 14 over 580) |
+| 12 | smoke-breaks job runs and passes on push | board.yml 734-761; r1-t2 | new job | 3 of 3 push runs success: job 371 / 436 / 505 s; skipped on the 11 schedule and dispatch runs (its `if`) | CONFIRMED |
+| 13 | deploy needs build only | r1-pm-review.json (Opus); board.yml 626 | `needs: build` | `needs: build` | CONFIRMED |
+| 14 | both smoke jobs on pull_request and push | r1-t3-score-docs.json; board.yml | yes | yes (lines quoted below) | CONFIRMED |
+| 15 | no failure, timeout or flake from the parallel runner | r1-t1-timing.json (Opus) | 0 in 911 node calls | local 0 in 4 runs (377 test runs); CI 14 smoke steps: 13 pass, 1 real page fault | CONFIRMED |
+| 16 | a visible "slot" makes the guard fail | r1-t3-score-docs.json (4) | exit 1, 111 failures | `test_full_board` alone fails: light/dark week and about say "slot" | CONFIRMED (1 test re-run, not the whole 111-failure run) |
+| 17 | unmarking a break test fails test_smoke_split | r1-t3-score-docs.json | fails | FAILED (failures=1) | CONFIRMED |
+| 18 | nothing weakened in tests/ | r1-t3-score-docs.json (3) | 25 `@on_purpose` + import lines only | 7618b016..8299ba61: test_page +25, test_week_timing_page +2, 0 lines removed; 0 `.mjs` changes | CONFIRMED |
+| 19 | gap: a "Bench slot" header passes the smoke test | r1-pm-review.json (Opus); faster_smoke_timing.md 115 | open | still open: `test_full_board` OK (6.8 s) with the header changed | CONFIRMED (the stated fact; no fix) |
+| 20 | full pr_ready gate | r1-t3-score-docs.json (5) | 4,822 OK both modes | not re-run | CAN'T CHECK (out of budget) |
+
+Row 6, local runs (4 shared CPUs, `REQUIRE_BROWSER=1`, `OPENBLAS_NUM_THREADS=1`, 4 workers, one at a time):
+
+| run | start SAST | wall s | result | load start → end | other jobs on the machine |
+|---|---|---|---|---|---|
+| guard 1 | 13:40 | 730.6 | 117 OK (skipped=2) | 5.65 → 15.16 | another job's browser smoke suite (4 + 3 workers) the whole run |
+| guard 2 | 14:00 | 573.7 | 117 OK (skipped=2) | 4.57 → 11.25 | one process at 80% of a core from minute 3 |
+| guard 3 | 14:10 | 532.3 | 117 OK (skipped=2) | 9.77 → 11.29 | 1 to 2 processes, 0.8 to 1.6 cores, all 8 samples |
+| breaks | 14:19 | 445.5 | 26 OK | 9.45 → 11.97 | 2 processes, 1.1 to 1.7 cores, all 7 samples |
+| old guard (t3) | 30 Dec | 343.5, 356.0 | 116 OK (skipped=2) | to 6.62, 5.89 | not recorded |
+
+- No run here had the machine to itself, so 349.8 s is not reproduced (+52% to +109%). Sum of per-test seconds: 2,921 / 2,295 (runs 1, 2).
+- The bar: 2 of 3 local runs under 600 s; CI, the deploy path itself, 14 of 14 under 600 s. Classed CORRECTED on that.
+- The other reading, for the chief of staff: the registered measure was the median of 2 runs; the first two here give 652.2 s, over the bar.
+
+Row 11 and 12, CI (last 5 completed main builds; `gh api .../actions/runs/<id>/jobs`):
+
+| run | start SAST | event | smoke step s | build job s | build start → deploy end s | smoke-breaks |
+|---|---|---|---|---|---|---|
+| 53288585160 | 2 Jan 13:05 | push | 442 (117 OK, skipped=1) | 965 | 976 | success, 505 s (26 OK in 456.6 s) |
+| 53267402429 | 2 Jan 09:39 | schedule | 481 (116 OK, skipped=1) | 1,245 | 1,259 | skipped (schedule) |
+| 53236910283 | 2 Jan 04:38 | schedule | 466 | 1,175 | 1,187 | skipped (schedule) |
+| 53224210300 | 2 Jan 02:39 | push | 418 (116 OK, skipped=1) | 1,198 | 1,211 | success, 371 s (25 OK in 343.4 s) |
+| 53206863324 | 2 Jan 00:06 | schedule | 475, FAILED (failures=1, skipped=1) | 1,413 | no deploy | skipped (schedule) |
+| min / median / max | | | 418 / 466 / 481 | 965 / 1,198 / 1,413 | 976 / 1,199 / 1,259 (4 deployed) | 371 / 436 / 505 (3 push runs since the merge) |
+
+- All 14 builds since the merge, smoke step: 389, 404, 408, 418, 442, 466, 466, 474, 475, 481, 489, 584, 593, 597 s. Before: median 2,356 s, so about 5.0x in CI.
+- Run 53206863324 is the failure item 1 noted: `test_live_board_if_built`, "no Auto-subs card" on the built board (a week with no game). A real page fault the guard caught; PR 179 (a747589d) fixed it and the next 4 builds pass. Not a runner fault.
+- CI breaks step 343 s → 457 s between the two push runs (25 → 26 tests; the longest test sets the time).
+
+board.yml lines (49b42b3d):
+```
+196:  push:
+197:    branches: [main]
+200:  pull_request:
+544:        run: python tests/run_smoke.py --set guard --workers 0 tests.test_page tests.test_week_timing_page
+626:    needs: build
+735:    if: github.event_name == 'pull_request' || github.event_name == 'push'
+761:        run: python tests/run_smoke.py --set breaks --workers 0 tests.test_page tests.test_week_timing_page
+```
+The build job has no event filter (its `if` reads only the gate and slot jobs, both skipped on push and pull_request).
+
+New, no class:
+- origin/main moved to cda8d6a0 (PRs 180 to 182) while this task ran; test_page.py grew 214 lines there. Counts above are at 49b42b3d.
+- The breaks job does not run on schedule or dispatch builds (11 of 14 since the merge), as designed.
+
+Commands:
+```
+python3: smoke_split.load([...]); select(tests, 'guard' | 'breaks'); ids vs reports/runs/faster-smoke/timing.json
+python3 -m unittest tests.test_smoke_split tests.test_ci_gate tests.test_private_assets_ci   (numpy and PYTHONPATH=<nonp>)
+REQUIRE_BROWSER=1 python tests/run_smoke.py --set guard --workers 0 tests.test_page tests.test_week_timing_page   (3 runs)
+REQUIRE_BROWSER=1 python tests/run_smoke.py --set breaks --workers 0 tests.test_page tests.test_week_timing_page  (1 run)
+gh api "repos/louis-swanepoel1/nfl_fantasy/actions/workflows/board.yml/runs?branch=main&status=completed&per_page=30"
+gh api repos/louis-swanepoel1/nfl_fantasy/actions/runs/<id>/jobs (19 runs); .../actions/jobs/<job id>/logs (6)
+scratch export (git archive HEAD): header "Bench slot" | "Your lineup slots" | one @on_purpose removed, then
+  REQUIRE_BROWSER=1 python3 -m unittest tests.test_page.Page.test_full_board | tests.test_smoke_split
+git diff --stat 7618b016 8299ba61 -- tests/
+```
+
+**Verdict, item 5: corrected, nothing overturned.** 15 confirmed, 4 corrected, 0 overturned, 1 can't check. Corrected: local guard time 349.8 → 573.7 s on a shared machine (one run 730.6 s); breaks 327.9 → 445.5 s; ratio 6.44x → 3.93x; CI before 2,010-2,497 → 1,961-2,389 s.
