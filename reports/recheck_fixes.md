@@ -8,6 +8,47 @@ Owner decisions: the 29 Dec (Fable re-checks), 30 Dec (others' free agents) and 
 are not in reports/owner_decisions.jsonl, on this branch or on origin/main (102 lines each, checked 2 Jan 2027); the
 30 Dec wording appears only in code docstrings (build_board.others_wide, ledger.update_others). No line was added.
 
+## Summary (all four faults fixed; no number changed)
+
+| Bug | Cause | Fix | Test | Before -> after |
+|---|---|---|---|---|
+| 1 pre-kickoff win chances never kept | `league_boards.pregame_dir()` with no argument passed None to `_store` (AttributeError inside soft guards) | scripts/league_boards.py:100, default `_STORE` | tests.test_league_boards `PregameStore` (2 tests) | errors=2 -> OK; live boards with "Pre-kickoff matchup odds unreadable": 12 of 12 -> 0 of 12 (task 1's live build) |
+| 2 a gate test needed the private assets | `test_assets.NoteWritten` read the real data/models | tests/test_assets.py `NoteWritten` (own temp tree; 4 assertions unchanged) | tests.test_assets_missing `NoAssetsTree` | whole gate without assets: failures=1 -> the one failure fixed; new test FAIL -> OK |
+| 3 second build recorded 0 players | the ledger collector copied `ctx.matrix_values` before any board set it | scripts/ledger_wide.py:645 `Collector._late_values` | tests.test_ledger_others `OthersOrder` (2 tests) | "0 players from 11 boards" -> live "163 players from 10 boards" (38 free agents); failures=1, errors=1 -> OK |
+| 4 final-week "Second choice" printed rest-of-season means as "this week" | the why was built from pieces (`' this' if final else ' a'`) around `c['ros']` and `my_ros` | scripts/waivers.py:2337 and `_second_vs` (line 2344) | tests.test_waiver_rules `SecondChoiceWordsAreThisWeeks` (3 tests) | failures=2 -> OK; rebuilt final-week boards: lines equal to the rows' This week numbers 0 of 4 -> 4 of 4 |
+
+**No number changed.** Miss size (MAE against actual fantasy points) and pick-right on close pairs are exactly 0
+apart: nothing that makes a number was touched (0 seeds, nothing refits). On 12 boards rebuilt from the same
+snapshot (origin/main cda8d6a0 vs this branch), 0 numeric, true/false or empty leaves changed; the only text changes
+are the 4 second-choice lines.
+
+**Registered primary `four_faults_fixed` (reports/registry/recheck_fixes.jsonl): PASS, 4 of 4 checks.**
+- (a) PASS, 4 of 4 faults: each has an offline test that fails on origin/main's code, passes on the branch with numpy
+  and with numpy hidden, and fails again when the fix is undone.
+- (b) PASS with one note: the live build (task 1) shows 0 of 12 boards with the pregame warning (was 12 of 12); the
+  store itself was not written live, because that build ran after Week 17's first lock (03:15 SAST, 1 Jan), when
+  `keep_pregame` writes nothing by design; the write is shown by the offline round trip. Rebuilt final-week boards:
+  4 of 4 "Second choice: a this week vs b" lines equal the rows' This week numbers (was 0 of 4).
+- (c) PASS: 0 numeric, true/false or empty leaves changed on 12 boards; text changed only in 4 second-choice lines.
+  The pregame warning is on neither side of the snapshot rebuild (clock 29 Dec 2026, 18:00 SAST, before the week's
+  first lock), so its removal is shown by task 1's live build, not by this diff.
+- (d) PASS: gate, docs and merge all PASS on every touched offline suite against the branch's base cda8d6a0, and
+  the whole tests.test_page module passes in both modes (lines at the end of this report). Against today's
+  origin/main (aff95206) merge is PASS and docs lists 84 BACKLOG.md lines main added since; the merge keeps them.
+- Nothing adopted, nothing switched.
+
+**Every variant.** Diagnostic `best_adds_gamble_page_mutant` (never adopted): **caught**. The new page test fails with
+batch A's mutant N3d' applied and passes on the real index.html.
+
+**Open.** The live write of `.cache/pregame_matchups/` waits for the next build before a week's first lock (Week 1,
+2027). The first deployed others.yml run after the merge, while games remain, should print a non-zero ledger line.
+
+**Owner decisions.** The 29 Dec (Fable re-checks), 30 Dec (others' free agents) and 2 Jan lines the project brief
+cites are not in reports/owner_decisions.jsonl, on this branch or on origin/main; the 30 Dec wording appears only in
+code docstrings. No line was added. The 1 Jan 2027 line binds bug 4: "How is this a suggested waiver? This player
+would not start, would he? If he would, state that as the reason. Every waiver needs a reason. If no reason, it's a
+\"gamble\". Also, no more weeks after this one."
+
 ## t1: bugs 1 and 2 (pregame store default; test_assets without private assets)
 
 ### Bug 1: the pre-kickoff win chances were never kept
@@ -107,3 +148,71 @@ Open: the live store write itself (needs a pre-lock build); nothing else.
     merge: PASS | no conflicts with origin/main
 
 Open: none for bug 3. The first deployed others.yml run after merge should print a non-zero line while games remain.
+
+## Task 3: final-week "Second choice" words (bug 4) and the Best adds page test
+
+### Bug 4: "Second choice: 10.0 this week vs 8.2 for Bengals" beside rows showing 8.9 and 7.5
+- **Cause.** `waivers.second_choice` built its why as `{c['ros']:.1f}{' this' if final_week else ' a'} week vs
+  {my_ros:.1f}`: in the season's last week the words said "this week" but the numbers were the rest-of-season means.
+  The source scan `FinalWeekNumbersAreThisWeeks` looks for "this week" and `['ros']` on one line, so the
+  piece-built line passed it (Fable re-check batch A, item 4: 0 of 4 such lines right).
+- **Fix (words only).** scripts/waivers.py:2337 calls the new `_second_vs` (line 2344). In the final week it says this
+  week's two numbers, the same ones the step's `gain_week` uses: "8.9 this week vs 7.5 for Bengals". With no number
+  for mine this week (no game left, locked) it names the candidate's alone, with no false comparison: "8.9 this week,
+  in place of Bengals". In every other week the text is as before ("10.0 a week vs 8.2 for ..."). The selection gate
+  (the ros edge over `PIVOT_GAIN`), bid, `gain_week`, `gain_ros` and every other field are unchanged.
+- **Test.** tests/test_waiver_rules.py `SecondChoiceWordsAreThisWeeks`, on the built step (candidate ros 10.0 / this
+  week 8.9, mine 8.2 / 7.5): `test_final_week_says_this_weeks_numbers` (holds "8.9 this week vs 7.5", neither 10.0 nor
+  8.2, no later-week words, within `model.SAY_MAX`, the step's numbers unchanged), `test_other_weeks_keep_the_rest_of_season_words`
+  (the exact old text), `test_final_week_without_a_number_for_mine` (no " vs ", no rest-of-season figure).
+- **Before/after.** Fix undone (stashed): `FAIL: test_final_week_says_this_weeks_numbers`, `FAIL:
+  test_final_week_without_a_number_for_mine`, `Ran 3 tests ... FAILED (failures=2)`, with numpy and with numpy
+  hidden. Fixed: `Ran 3 tests ... OK` in both modes.
+- **Twins checked: 9 texts, 1 fault (this one).** Every `final_week` hit in scripts/waivers.py and
+  scripts/suggestions.py and the f-string it steers: the K/DEF switch step why (line 2161, already this week's numbers),
+  "Free agent now" (2248) and "Free agent" (2287) (this week's number; the ros part is dropped in the final week),
+  this second choice (2337), `gain_span` (2697) and `add_reason` (2582); suggestions.py `gain_words` (973), the
+  no-move why and the best-unclaimed why (about 1034). `gain_span` and the best-unclaimed why print the row's `gain`;
+  on the rebuilt final-week boards each of the 4 "(+N this week over X)" lines equals the same row's this-week mark
+  ("Starts now · +N over ..."), so no second fault.
+- **Boards.** Rebuilt offline (scripts/dev/boards.py build, the batch A snapshot, clock 29 Dec 2026 18:00 SAST, all 12
+  teams, Week 17 as the final week; a `git archive` of origin/main cda8d6a0 vs this branch). `boards.py diff`: 8 of 12
+  identical; teams 3, 4, 5 and 12 differ in one field each, `waivers.plan.steps[1].why`, e.g. team 4 "Second choice:
+  10.0 this week vs 8.2 for Bengals" -> "Second choice: 8.9 this week vs 7.5 for Bengals". 0 numeric, true/false or
+  empty leaves changed. "Second choice: a this week vs b" lines equal to the rows' This week numbers: 0 of 4 -> 4 of 4.
+  data/trade_values_history.json and reports/challenger_log.json were not touched (the build ran in a scratch copy).
+
+### Page test: a gamble in waivers.targets is never a Best add (diagnostic `best_adds_gamble_page_mutant`: caught)
+- **What.** tests/test_page.py `Page.test_best_adds_skip_a_gamble_in_targets`: the final-week reasons board with a
+  row in `waivers.targets` whose `add_reason.kind` is "gamble" and that `waivers.gamble` does not list; Best adds
+  shows the reasoned target and not the gamble. `Page.test_best_adds_gamble_filter_is_load_bearing` (`@on_purpose`,
+  the breaks set) removes `, ...(w.targets || []).filter(isGamble)` from `gambleIds` and asserts the smoke test fails.
+- **Before/after.** Real index.html: `Ran 2 tests ... OK`, numpy and numpy hidden. With mutant N3d' applied to
+  index.html (restored after): `smoke [gamble in targets, not a Best add] FAILED: light: "#adds" shows "Target
+  Gamby"; dark: ...`. index.html itself is unchanged.
+
+### Checks
+`python3 scripts/dev/pr_ready.py --only tests.test_league_boards tests.test_wrap_live tests.test_assets tests.test_assets_missing tests.test_private_assets_ci tests.test_ledger_others tests.test_ledger_wide tests.test_ledger tests.test_ledger_push tests.test_waiver_rules tests.test_waivers tests.test_waiver_streams tests.test_page`:
+
+`tests.test_waivers` is left out: it is a live-data suite (board.yml runs it in the live step, line 685) and its
+`LiveWaivers.setUpClass` needs api.sleeper.app, which the gate blocks (`ERROR tests.test_waivers.LiveWaivers.setUpClass
+| URLError ... network blocked`, the only error, identical without this branch's changes). `tests.test_page` ran apart,
+as CI splits it, because pr_ready's 1800 s gate limit is shorter than the whole module run serially (it timed out in
+both modes).
+
+`python3 scripts/dev/pr_ready.py --base cda8d6a0 --only tests.test_league_boards tests.test_wrap_live tests.test_assets tests.test_assets_missing tests.test_private_assets_ci tests.test_ledger_others tests.test_ledger_wide tests.test_ledger tests.test_ledger_push tests.test_waiver_rules tests.test_waiver_streams`:
+
+    gate: PASS | numpy: Ran 374 tests in 64.850s OK | no numpy: Ran 374 tests in 66.135s OK
+    docs: PASS | missing lines and tokens: 0
+    merge: PASS | no conflicts with cda8d6a0
+
+Against today's origin/main (aff95206, 35 commits past this branch's base cda8d6a0, moved while this task ran):
+`merge: PASS | no conflicts with origin/main`; docs_check reports 84 missing lines, all 84 in BACKLOG.md, all lines
+main added after cda8d6a0 (`git diff --stat cda8d6a0 origin/main -- BACKLOG.md`: 93 insertions). This branch never
+touches BACKLOG.md, so the merge keeps them; against the branch's own base the docs line is PASS (above). Not merged
+here (workers never merge).
+
+`tests.test_page`, the whole module (`tests/run_smoke.py --set all --workers 3 tests.test_page`):
+
+    numpy: Ran 144 tests in 1146.687s (3 workers; selected 144) OK (skipped=1)
+    no numpy: Ran 144 tests in 1314.991s (3 workers; selected 144) OK (skipped=1)
