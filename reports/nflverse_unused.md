@@ -148,6 +148,64 @@ lists are if anything short.
 - **Next Gen Stats, 9 unused:** plain totals we already have elsewhere; `avg_rush_yards` is rebuilt as a rate.
 - **Injuries:** the dictionary lists `date_modified` (when a line was posted); the 2026 file no longer has it.
 
+## Part 3: Ranked shortlist (written before any scoring)
+
+Every unused or research-only dataset and column family from Part 2, ranked by chance of helping against build
+time (S hours, M a day, L days). Written and committed before any residual was read; the signal-check column is
+filled by the screen (task 3). A candidate is screened only if it is point-in-time (built from games finished
+before the row's week, or published before kickoff) and reaches back to 2021. "Lagged" means the file appears
+after the games, so only earlier weeks' rows are used. What the earlier tests set as the bar: route share and
+targets per route as additions at WR +0.19% (z 1.8), nothing at RB or TE; estimated routes closed on 25 Dec
+(snap share does the same job); NGS TE YAC over expected +0.25% (z 1.80) on the watch list, with the NGS file
+not dated; matchups are priced by the lines, so opponent inputs start with a low chance.
+
+### Shortlisted (6 candidates, 12 later tests: one addition and one replacement each)
+
+| Rank | Dataset | Columns | Decision | Point-in-time | Seasons | Size | Signal check | Recommendation |
+|---|---|---|---|---|---|---|---|---|
+| 1 | play by play, expected YAC | `xyac_mean_yardage` with `yards_after_catch` | This week's projection, TE (`xyac_te`) | lagged: per-game rows, dated by the game | 1999-2026 (xYAC from 2006) | in the 582 MB we already cache | | Screen. S, medium: the dated form of the NGS TE YAC-over-expected watch-list item (z 1.80, 6 of 6 seasons), whose only stated flaw was the undated file. Refines `om_ppg`. |
+| 2 | play by play, win probability | `vegas_wp` | This week's projection, WR (`neutral_tsh_wr`): target share on plays with the game still open | lagged | 1999-2026 | cached | | Screen. S, medium: rule 3 already halves 45+ pass games as noise; this measures the same thing per play. Refines `om_tsh`. |
+| 3 | play by play, EP and EPA | `td_prob` | This week's projection, RB (`tdprob_rb`): his share of the team's scoring-chance-weighted touches | lagged | 1999-2026 | cached | | Screen. S, medium: touchdowns are the largest RB miss and the red-zone share (`rz`) is a hard cut at the 20; this weights every touch by the chance the drive scores. Refines `rz`. |
+| 4 | play by play, drive and series | `drive_inside20`, `fixed_drive`, `fixed_drive_result` | K (`k_stall`): drives inside the 20 that don't end in a touchdown | lagged, team-week | 1999-2026 | cached | | Screen. S, low to medium: the kicker model reads implied points and attempts; the field-goal versus touchdown mix of a team's scoring chances isn't read. Refines `implied`. |
+| 5 | play by play, pressure, tackles, fumbles | `tackled_for_loss`, `fumble_forced`, `pass_defense_1_player_id` with `qb_hit`, `sack`, `interception` | DEF (`def_havoc`): disruptive plays per defensive snap | lagged, team-week | 1999-2026 | cached | | Screen. S, low to medium: DEF points come from sacks and turnovers, which are noisy; the plays that lead to them are more frequent. Refines `recent`. |
+| 6 | play by play, EP and EPA | `air_epa` | This week's projection, QB (`qb_air_epa`): value of his throws before the catch | lagged | 1999-2026 (air EPA from 2006) | cached | | Screen. S, low to medium: no challenger has beaten the QB model; this splits his passing value from his receivers' YAC. Refines `om_ppg`. |
+
+### Ranked, not screened
+
+| Rank | Dataset | Columns | Decision | Point-in-time | Seasons | Size | Signal check | Recommendation |
+|---|---|---|---|---|---|---|---|---|
+| 7 | ffopportunity weekly | actual-minus-expected splits (`*_yards_gained_diff`, `*_touchdown_diff`, `*_first_down_diff`) | This week's projection, RB/WR/TE efficiency | lagged | 2006-2026 | 32 MB, cached | not screened | Next round. S, low to medium: the Blend already reads expected points and the actuals, so the difference is a linear mix of inputs trees have; passes both tests, left out to keep the screen to six. |
+| 8 | play by play, pass and run detail | `pass_length`, `yards_after_catch`, `incomplete_pass` | WR deep-target share | lagged | 1999-2026 | cached | not screened | Next round. S, low: air yards and aDOT are already read, and this is a coarser cut of them. |
+| 9 | ffopportunity weekly | 73 `*_team` columns | Team volume (rule 1) | lagged | 2006-2026 | cached | not screened | Next round. S, low: team totals are rebuilt from team stats and the lines price volume. |
+| 10 | player stats (week) | kicking detail (`fg_long`, made and missed by distance, `gwfg_att`, `pat_blocked`) | K, distance-weighted | lagged | 1999-2026 | 50 MB, cached | not screened | Next round. S, low: kickers are distance-weighted here and `om_k_ppa` already reads points per attempt; few attempts per kicker. |
+| 11 | PFR advanced stats (week) | coverage allowed per defender (`def_adot`, `def_yards_allowed_per_tgt`, `def_passer_rating_allowed`), `def_missed_tackles` | Matchup for WR/TE; DEF | lagged; stops a week behind (Week 16 on 2 Jan) | 2018-2026 | 9 MB | not screened | Later. M, low: matchups are priced by the lines (opponent inputs added nothing), and it needs who covers whom. |
+| 12 | play by play, clock, formation, timeouts, score state | `shotgun`, `no_huddle`, `qtr`, `play_clock`, `third_down_converted` | Team pace and pass volume | lagged | 1999-2026 | cached | not screened | Later. S, low: pass attempts come from spread and total (rule 2); pass rate over expected is already read. |
+| 13 | play by play, special teams, penalties, kicks | punt and kickoff outcomes, returner ids, `penalty_type`, `two_point_conv_result` | DEF return scores; K | lagged | 1999-2026 | cached | not screened | Later. S, low: return touchdowns are too rare to predict; penalties have no fantasy points. |
+| 14 | player stats (week) | defensive player lines (`def_tackles_solo`, `def_qb_hits`, `def_pass_defended`), punting, fumble detail | DEF, through who is out | lagged | 1999-2026 | cached | not screened | Later. M, low: `def_absences` already prices missing defenders from snaps; a quality weight per defender is a bigger build. |
+| 15 | ESPN QBR (week) | 12 unused of 32 (`qb_plays`, `epa_total`, `pass`, `run`, `sack`, `penalty` parts) | QB | lagged | 2006-2026 | 4 MB | not screened | Later. S, low: the Blend reads the other 20; at QB no challenger beat the model. |
+| 16 | Next Gen Stats | 9 unused totals | none new | lagged, weekly file not dated | 2016-2026 | 6 MB | not screened | Skip: plain totals we have elsewhere. |
+| 17 | rosters (weekly) | 11 unused (`years_exp`, `entry_year`, `draft_number`, `status_description_abbr`) | Injuries and chance of playing; prospects | unknown whether a week's rows are out before kickoff | 2002-2026 | 91 MB | not screened | Fails point-in-time until a week's publication time is measured. S, low. |
+| 18 | transactions | all 12 | Traded or released players; waivers | yes, dated | 1999-2026 | 5 MB | not screened | Not a projection screen: a fact source. S, medium as a cross-check for "gone, not out" (Sleeper and snaps do this today); propose as its own small job. |
+| 19 | NFL trades | all 11 | Traded players; keepers | yes, dated | unknown | 0.3 MB | not screened | As 18; first season unknown, so it fails the 2021 test until fetched whole. |
+| 20 | contracts (OverTheCap) | all 26 (`apy`, `guaranteed`, `years`) | Keepers and prospects: pay as the team's view of a role | not dated per week (one current file) | unknown | 2 MB, csv.gz | not screened | Fails both tests: no history of what was known when. M, medium for the prospect model if a dated signing year is enough; off-season job. |
+| 21 | players (ids and bio) | all 39 (`birth_date`, `draft_pick`, `rookie_season`, `height`, `weight`) | Keepers and prospects; id matching | yes for bio | unknown | 8 MB | not screened | Not a weekly screen. S, low: age and draft pick are already read from draft picks and the combine; useful as a spare id map. |
+| 22 | draft picks, combine | 18 and 1 unused (career totals, `cfb_player_id`) | Prospects | career totals are as of today, not dated | 1980-2026 | 2 MB | not screened | Fails point-in-time (totals include later seasons). Skip. |
+| 23 | FTN charting | 10 unused (`read_thrown`, `is_interception_worthy`, `is_throw_away`, `is_qb_fault_sack`) | QB; DEF interceptions | lagged; stops a week behind | 2022-2026 | 39 MB | not screened | Fails the 2021 test. S, medium for QB interception-worthy throws once five seasons are enough; the Blend reads the other 19. |
+| 24 | participation | 15 unused (`offense_formation`, `time_to_throw`, `defense_players`, `n_offense`); `was_pressure` research only | Routes, personnel, pressure | lagged by a season: 2026 is published after the post-season | 2016-2025 | 194 MB | not screened | Fails the seasons test (no 2026 rows, so 0% coverage in one of six seasons); route share +0.19% at WR (z 1.8) and estimated routes are closed. Re-look when 2026 is published. |
+| 25 | depth charts | 5 unused (`dt`, `pos_rank` detail, `elias_id`) | Starters, QB changes | dated only from 2025 | 2001-2026 | 162 MB | not screened | Fails point-in-time before 2025. The timestamps are worth a live check of our QB-change alert, not a screen. |
+| 26 | ffopportunity per play | all 75 | Expected points per play | lagged | 2006-2026 | 92 MB | not screened | Skip. L, low: the weekly file is these rows summed, and play by play carries the same plays. |
+| 27 | officials | all 8 | Penalties, pace | crew assignment timing unknown | unknown | 3 MB | not screened | Fails both tests as known today. S, low. |
+| 28 | season totals: player stats, team stats, PFR advanced, QBR | 148, 136, 78, 24 | none | no: a season's total includes weeks after the row | 1999-2026 | 8 MB | not screened | Fails point-in-time. Skip: the weekly files hold the same numbers, dated. |
+| 29 | rosters (season), teams | 36, 16 | none | yes | 1999-2026 | 6 MB | not screened | Skip: nothing the weekly rosters and our team table lack. |
+| 30 | schedules; player id map; FantasyPros file | 4, 21, 14 unused | none | yes | to 2026 | 6 MB | not screened | Skip: ids we don't need; unused rank columns are barred by the expert-ranks rule (one use only). |
+| 31 | play by play, ids, names, description, win-probability and EPA columns not named above | about 150 | none directly | lagged | 1999-2026 | cached | not screened | Skip for now: `desc` text could date in-game injuries (L, low); the rest repeat columns above. |
+
+How the six were picked: all are built from play-by-play files already on disk (no new download), each takes
+hours, each aims at a different position, and each refines a named general stat, so the owner's 2 Dec rule
+(addition and replacement) can be tested for every one. Build time is the same for all six, so the order is
+chance alone. The formulas, windows and target positions are fixed in
+`reports/registry/nflverse_unused_20270102.jsonl` (ideas `nfu_<candidate>__add` and `nfu_<candidate>__replace`).
+
 ## Found on the way
 
 - `CLAUDE.md` says "NGS and participation tested, not inputs". That holds for `own_model.py`. The Blend (live at RB,
