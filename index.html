@@ -2866,14 +2866,21 @@ function renderWaivers(w, b) {
     // Each row leads with its reason (waivers.add_reason: "Starts at DEF over Bengals", else "Gamble").
     const row = (c, key, shared) => `<tr><td>${esc(c.name)}<div class="meta">${addReason(c) ? esc(addReason(c)) + " · " : ""}${oppTxt(c, shared) ? oppTxt(c, shared) + " · " : ""}${c.availability?.status === "free_agent" && !koGone(c.availability.kickoff_utc) ? "FA now" : "waivers"}</div>${comp(c)}</td>
       <td class="num">${n1(c[key])}</td>${FINAL_WK ? "" : `<td class="num">${key === "this_week" ? n1(c.ros) : n1(c.playoff_avg)}</td>`}<td class="num">${c.bid ? money(c.bid.suggested) : "–"}</td></tr>`;
+    // Only a row with a reason is listed (owner, 1 Jan 2027: "Every waiver needs a reason"); the rest are named once
+    // as Gambles under the tables, never as rows (a K/DEF that wouldn't start over yours has no reason to be added).
+    const gam = [...(k.stream || []), ...(FINAL_WK ? [] : piv)].filter(isGamble);
+    const gamNames = [...new Set(gam.map(c => abbr(c.name)))];
+    const gamLine = gamNames.length ? `<div class="meta kdgam">Gamble: ${esc(gamNames.slice(0, 3).join(", "))}${gamNames.length > 3 ? ` +${gamNames.length - 3} more` : ""}</div>` : "";
+    const strRows = (k.stream || []).filter(c => !isGamble(c) && !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos]));
+    const pivRows = piv.filter(c => !isGamble(c));
     const rec = k.stream_record ? `<div class="flag ${k.stream_record.weak ? "medium" : "info"}">${esc(k.stream_record.text)}</div>` : "";
     const act = live.find(a => a.kind !== "hold");
     const sum = act ? (act.kind === "stream" ? "Stream" : act.kind === "pivot" ? "Switch" : esc(act.kind)) + (act.player_id ? " " + esc(act.player_id) : "") : k.mine ? "Hold " + esc(abbr(k.mine.name)) : "";
     note(pos === "K" ? "Kickers" : "Defense", pos === "K" ? "Kickers: implied team points, dome and the kicker's own long-FG record, scored with this league's distance points. Rest of season counts every week the same."
       : "Defenses: opponent implied points and the defense's recent sacks and takeaways, scored with this league's points-allowed tiers. Rest of season counts every week the same.");
     return fold(label, sum, `${mine}${advice}${rec}
-      <h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th>${FINAL_WK ? "" : "<th>ROS</th>"}<th>Bid</th></tr>${(k.stream || []).filter(c => !koGone((c.availability || {}).kickoff_utc) && !koGone(SLOT_KO[pos])).map(c => row(c, "this_week")).join("")}</table>
-      ${FINAL_WK ? "" : `<h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : ""}</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${piv.map(c => row(c, "ros", pivWk)).join("")}</table>`}`);
+      ${strRows.length ? `<h3>Stream this week</h3><table class="mini"><tr><th></th><th>Wk</th>${FINAL_WK ? "" : "<th>ROS</th>"}<th>Bid</th></tr>${strRows.map(c => row(c, "this_week")).join("")}</table>` : ""}
+      ${FINAL_WK || !pivRows.length ? "" : `<h3>Rest of season${pivWk ? ` · from Wk ${esc(pivWk)}` : ""}</h3><table class="mini"><tr><th></th><th>ROS</th><th>Playoffs</th><th>Bid</th></tr>${pivRows.map(c => row(c, "ros", pivWk)).join("")}</table>`}${gamLine}`);
   };
 
   const league = fold("League FAAB", `you ${money(w.faab_left)} · avg ${money(w.avg_faab_left)}`, `

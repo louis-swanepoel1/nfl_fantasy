@@ -43,3 +43,9 @@ New:
      - **The plan's RB/WR/TE step is the row worth most to my lineup** (`waivers.plan_top`) among rows with a reason (`waivers.add_reason`). There is no bench-depth step: a row with no reason is a Gamble, listed under Players to gamble on, never a claim (owner, 1 Jan 2027: "Every waiver needs a reason. If no reason, it's a "gamble""; the old wording is in `reports/archive/2027-01-01-claude-waiver-reasons.md`). A row left unclaimed is explained by worth, never by "he'd sit on your bench".
 
 Why: every waiver needs a reason and a reason-less row is a Gamble (owner, 1 Jan 2027); the bench-depth $1 step had no reason, so it is retired.
+
+
+## PM review, 2 Jan 2027: replaced wording (verbatim)
+
+- .claude/rules/page.md Page > Waivers: "Your moves, Stash for next week, Block moves and the K/DEF tables the same;"
+- .claude/rules/waivers.md rule 8, Every waiver needs a reason: "a kicked-off add is gone. No number changes."

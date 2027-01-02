@@ -560,6 +560,24 @@ class Page(unittest.TestCase):
         b["waivers"]["spikes"] = []
         self.render(b, "waiver reasons, gambles only", {"text": {"#spikes .gamble": ["Gambler Gus", "Gamble"]}})
 
+    def test_kdef_tables_list_only_reasoned_rows(self):
+        """Owner, 1 Jan 2027 ("Every waiver needs a reason"): a K/DEF free agent with no reason (add_reason Gamble: he
+        wouldn't start over mine) is never a table row; the tables list the reasoned ones and name the rest once,
+        "Gamble: G. Kicky"."""
+        import waivers
+        b = self.reasons_board(final=True)
+        k = b["waivers"].get("kicker") or {}
+        self.assertTrue(k.get("stream"), "fixture board has no kicker stream")
+        ok = copy.deepcopy(k["stream"][0])
+        ok.update(player_id="981", name="Reason Rex", add_reason={"kind": "start_now", "text": "Starts at K over Mine",
+                                                                  "to": "to start over Mine"})
+        gam = copy.deepcopy(ok)
+        gam.update(player_id="982", name="Gamble Kicky", add_reason=dict(waivers.GAMBLE))
+        k["stream"], k["pivot"] = [ok, gam], [copy.deepcopy(gam)]
+        self.render(b, "K/DEF gambles named, not listed", {
+            "text": {"table.mini": ["Reason Rex", "Starts at K over Mine"], ".kdgam": ["Gamble: G. Kicky"]},
+            "notext": {"table.mini": ["Gamble Kicky"]}})
+
     @on_purpose
     def test_waiver_reason_rules_are_load_bearing(self):
         """Deliberately breaking each rule fails the smoke test: the reason no longer leading a Best adds row, a gamble

@@ -2158,7 +2158,8 @@ def claim_plan(kd: dict, pos: str, market: dict, my_left: float, drops: list[dic
                       "gain_ros": round(pivot["ros"] - my_piv, 2), "fallback_of": None,
                       "from_week": frm, "this_week_only": False,
                       "run_utc": wait and wait["run_utc"], "run_sast": wait and wait["run_sast"],
-                      "why": (f"This week {pivot['ros']:.1f} vs {my_piv:.1f} for {mine.get('name')}"
+                      # The final week's words say this week, so its number is this week's (never the ros mean).
+                      "why": (f"This week {pivot['this_week'] or 0:.1f} vs {mine.get('this_week') or 0:.1f} for {mine.get('name')}"
                               if kd.get("final_week") else
                               f"In the games that count {pivot['ros']:.1f} a week vs {my_piv:.1f} for {mine.get('name')}"
                               if kd.get("goal_weeks") else
@@ -2606,7 +2607,12 @@ def add_reason(row: dict, final_week: bool = False, week: int | None = None, las
             return _reason("start_now", f"Fills the empty {empty}", f"to fill the empty {empty}")
         return _reason("start_now", f"Starts at {pos}", f"to start at {pos}")
     if not final_week and cls == "starter soon":
-        ws = sorted((x for x in imp.get("weeks") or [] if x.get("starts")
+        import bid_value
+        # A week that counts is bid_value.classify's "starter soon" week: he starts, or is SOON_P+ to start
+        # with SOON_GAIN+ lineup points (one definition: the reason never calls a "starter soon" row a Gamble).
+        soon = lambda x: x.get("starts") or ((x.get("p_start") or 0.0) >= bid_value.SOON_P  # noqa: E731
+                                             and (x.get("gain") or 0.0) >= bid_value.SOON_GAIN)
+        ws = sorted((x for x in imp.get("weeks") or [] if soon(x)
                      and (week is None or x["week"] > week) and (last is None or x["week"] <= last)),
                     key=lambda x: x["week"])
         if ws:
@@ -4195,7 +4201,7 @@ def build(ctx: Ctx, km, dm, players: list[dict], starters: set[str], inp) -> dic
             c = pivot[0]
             frm = f" from Week {c['ros_from_week']}" if c["ros_from_week"] > wk else ""
             out["advice"].append({"kind": "pivot", "player_id": c["player_id"],
-                                  "text": f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} this week"
+                                  "text": f"Switch to {c['name']}: {c['this_week'] or 0:.1f} vs {my_this:.1f} this week"
                                           if final else
                                           f"Switch to {c['name']}: {c['ros']:.1f} vs {c['my_ros']:.1f} a week "
                                           + ("in the games that count" if goal_weeks else "rest of season") + frm})

@@ -335,6 +335,43 @@ class AddReason(unittest.TestCase):
         row = _row("starter soon", [_wk(17, False), _wk(18, True, ["Cooper Kupp"])])
         self.assertEqual(waivers.add_reason(row, final_week=True, week=17, last=17)["kind"], "gamble")
         self.assertEqual(waivers.add_reason(row, week=17, last=17)["kind"], "gamble")   # after the last week
+        # A block row calls it without week/last: the final week alone must keep a later-week start out.
+        self.assertEqual(waivers.add_reason(row, final_week=True)["kind"], "gamble")
+        self.assertEqual(waivers.add_reason(row)["kind"], "start_week")
+
+    def test_starter_soon_on_the_chance_of_starting(self):
+        """bid_value.classify's "starter soon" also counts a week he is SOON_P+ to start with SOON_GAIN+ points, though
+        not a sure start: the reason reads that week, never Gamble (one definition for the class and the reason)."""
+        import bid_value
+        wk = {"week": 16, "starts": False, "p_start": bid_value.SOON_P, "gain": bid_value.SOON_GAIN,
+              "replaces": ["Cooper Kupp"], "fills_hole": False}
+        self.assertEqual(bid_value.classify([_wk(15, False), wk], 15, False), "starter soon")
+        r = waivers.add_reason(_row("starter soon", [_wk(15, False), wk]), week=15, last=17)
+        self.assertEqual((r["kind"], r["text"]), ("start_week", "Starts Week 16 over Kupp"))
+        weak = {**wk, "gain": bid_value.SOON_GAIN - 0.1}
+        self.assertEqual(waivers.add_reason(_row("starter soon", [weak]), week=15, last=17)["kind"], "gamble")
+
+
+class PlanNeverClaimsAGamble(unittest.TestCase):
+    def test_build_plan_drops_gambles_before_choosing(self):
+        """build_plan's QB/RB/WR/TE step is chosen from reasoned rows only: a gamble never reaches plan_top."""
+        from unittest import mock
+        seen = []
+
+        class Chosen(Exception):
+            pass
+
+        def top(rows, imp_of=None):
+            seen.extend(r["player_id"] for r in rows)
+            raise Chosen
+
+        g = {**_row("bench", name="Gus Gamble"), "player_id": "1", "add_reason": dict(waivers.GAMBLE)}
+        s = {**_row("starter now", replaces_now=["X Y"]), "player_id": "2",
+             "add_reason": {"kind": "start_now", "text": "Starts at WR over Y", "to": "to start over Y"}}
+        with mock.patch.object(waivers, "plan_top", side_effect=top):
+            with self.assertRaises(Chosen):
+                waivers.build_plan({"faab_left": 100, "final_week": True}, [], [g, s], {})
+        self.assertEqual(seen, ["2"])
 
 
 def _board(steps, final=True, **w):
@@ -407,3 +444,13 @@ class FinalWeekWords(unittest.TestCase):
         self.assertTrue(waivers.final_week(Inp))
         Inp.week = 16
         self.assertFalse(waivers.final_week(Inp))
+
+
+class FinalWeekNumbersAreThisWeeks(unittest.TestCase):
+    def test_no_rest_of_season_figure_under_this_week(self):
+        """A text that says "this week" prints this week's number, never the rest-of-season mean (ros, my_ros): in the
+        final week the K/DEF step why and the switch advice once read "This week 12.5" for a row showing 11.5."""
+        src = (Path(__file__).resolve().parents[1] / "scripts" / "waivers.py").read_text().splitlines()
+        bad = [f"{i}: {ln.strip()}" for i, ln in enumerate(src, 1)
+               if re.search(r"this week", ln, re.I) and re.search(r"f[\"'].*\{[^}]*\[['\"](?:my_)?ros['\"]\]", ln)]
+        self.assertEqual(bad, [])
