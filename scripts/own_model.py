@@ -365,6 +365,36 @@ def r4(name: str, pos: str | None, on: bool | None = None):
         return v
     return 1.0 if name in ("PRIOR_PPG", "COND_CORE", "PPC_PPT") else globals()[name]
 
+# Derived input shapes (derive-input-shapes, owner 23 Dec 2026: "It must be derived from data";
+# reports/derive_input_shapes.md): OFF. Windows and caps that build om_* inputs, each read per position on
+# rolling-origin walks 2021-26 (nested walk-forward path, registry reports/registry/derive_input_shapes_20270102.jsonl);
+# SHAPES_VALUES holds the values whose registered primary passed the sound path (none is a measured gain: Base MAE
+# moved -0.04% to +0.01%). On, a row of a listed position reads its value (shape); every other position, and every
+# position while off, reads the constants below, so the fields are unchanged key for key. Every value changes fields
+# the Blend's stores read: switching on needs a FIELDS_VERSION bump, rebuilt stores and the owner's word
+# (tests/test_derived_shapes.py refuses ON at FIELDS_VERSION 22). USAGE_WINDOW passed too (RB 3, WR 8, TE 7) but is
+# not wired: it sets the team's usage denominator, so a per-position window mixes values no walk measured.
+NTD_WINDOW = 6          # games in om_ntd (non-touchdown points)
+TD_WINDOW = 8           # games in om_td (touchdowns)
+TREND_L3_WINDOW = 3     # trend()'s recent games (b_step, b_snap_step and the other b_* "last 3" inputs)
+MISS_CAP = 8            # om_miss: games missed in a row, capped
+YRS_CAP = 12            # om_yrs: years since his draft, capped
+DERIVED_SHAPES = False
+SHAPES_VALUES: dict = {
+    "NTD_WINDOW": {"RB": 4, "WR": 16, "TE": 18},
+    "TD_WINDOW": {"TE": 10},
+    "TREND_L3_WINDOW": {"WR": 4},               # season guard if on: 2026, z -2.24
+    "MISS_CAP": {"WR": 9, "TE": 3},             # season guard if on: TE 2025, z -2.33
+    "YRS_CAP": {"RB": 9},
+}
+
+
+def shape(name: str, pos: str | None, on: bool | None = None):
+    """The input shape `name` for a row of `pos`: its derived value when DERIVED_SHAPES is on and one is listed, else
+    today's constant."""
+    v = SHAPES_VALUES.get(name, {}).get(pos) if (DERIVED_SHAPES if on is None else on) else None
+    return globals()[name] if v is None else v
+
 # QB-specific team volume and catch rate (History.qb_index): who throws changes how much the
 # team throws and how often his targets are caught (Richardson's IND: 27 passes a game, TEs
 # caught 45%; Jones's: 32 and 67%).
@@ -864,7 +894,7 @@ class History:
         shr = (sc + PREV_W * sp + SHRINK_K * prior) / (len(cur) + PREV_W * len(prev) + SHRINK_K)
         last = [g for _, g in past]
         l2 = last[-2:]
-        l6, l8 = last[-6:], last[-8:]
+        l6, l8 = last[-shape("NTD_WINDOW", pos):], last[-shape("TD_WINDOW", pos):]
         # Games missed in a row: his team's games this season after his last one. Only a game
         # the team has stats for counts: a scheduled game not yet played (next week's rows are
         # built while this week is unplayed) or not yet published is not a game he missed.
@@ -879,10 +909,10 @@ class History:
             "om_l2": statistics.mean(g["pts"] for g in l2) if l2 else None,
             "om_ntd": (sum(g["ntd"] for g in l6) + 2 * 0.6 * prior) / (len(l6) + 2),
             "om_td": (sum(g["tds"] for g in l8) + 2 * 0.25) / (len(l8) + 2),
-            "om_miss": float(min(miss, 8)), "om_back": 1.0 if miss >= 1 and last else 0.0,
+            "om_miss": float(min(miss, shape("MISS_CAP", pos))), "om_back": 1.0 if miss >= 1 and last else 0.0,
             "om_rookie": 1.0 if dy and dy[0] == season else 0.0,
             "om_pick": math.log(max(1, min(pick, 260))),
-            "om_yrs": float(min(max(season - dy[0], 0), 12)) if dy and dy[0] else DEFAULTS["om_yrs"],
+            "om_yrs": float(min(max(season - dy[0], 0), shape("YRS_CAP", pos))) if dy and dy[0] else DEFAULTS["om_yrs"],
         }
         # Return points a game (kick and punt return yards and return TDs on the league's scoring): this season and
         # last at PREV_W, one game of 0 as prior; games strictly before the week. Needs the league's scoring.
@@ -1037,8 +1067,9 @@ def trend(hist, g, s, w, pos, team, shr) -> dict:
     cur = [(k, gm) for k, gm in past if k[0] == s and gm["team"] == team] or [(k, gm) for k, gm in past if k[0] == s]
     prev = [(k, gm) for k, gm in past if k[0] == s - 1]
     out = {}
-    if len(cur) >= 3:
-        l3, early = cur[-3:], cur[:-3]
+    n3 = shape("TREND_L3_WINDOW", pos)
+    if len(cur) >= n3:
+        l3, early = cur[-n3:], cur[:-n3]
         base = early + prev
         pw = [1.0] * len(early) + [r4("PREV_W", pos)] * len(prev)
         sh3 = statistics.mean(_share(hist, k[0], k[1], gm, pos) for k, gm in l3)
