@@ -1,0 +1,10 @@
+{
+ "id": "t3-close",
+ "status": "done",
+ "summary": "Branch A (primary_passes false in r1-t2-score.json): nothing built. DEF does not read low: 50.1% above our number on 6,617 walked rows 2013-26 (z +0.22); 2026 51.2%; 2026 Weeks 13+ 53.3% on 122 rows. Primary season_drift_shift: miss size (MAE) 5.1495 -> 5.1500, -0.0006 pts (-0.01%), z -0.87 pooled 2013-26; 2021-26 z -2.74; per season z 2013-20 -0.84/-0.49/-0.70/+0.05/-0.03/-0.83/-0.98/-0.27 (pooled only), 2021 -1.26, 2022 +0.73, 2023 -0.20, 2024 -1.40, 2025 -2.05, 2026 -3.16; pick-right change 0 on every season (65,801 close pairs, z 0.00). protocol.verdict not adopted on every path (two seasons below z -2 block the sound path); pass rule FAIL; derived K = no shift (today's number). Every variant reported: 7-point grid -0.03% (z -2.11), drift_unshrunk -0.40% (z -4.06), fit_median_def -0.04% (z -0.32, pick-right +0.02 pts of %), calib_def_edges -0.07% (z -0.65), live_walk_gap no live-only bias. Done this task: reports/research_def_calibration.md gets a numbers-first top block (answer, nothing behind an OFF switch, nothing for the owner to decide now, follow-ups: Weeks 13+ level term 52.0% z +1.91; 2026 defensive TDs note for season-end check) and section 4 with pr_ready lines. No switch, model, page or live file changed; git diff origin/main --stat lists reports/ and scripts/dev/defcalib/ only; no season guard proposed; nothing pushed. pr_ready --only tests.test_protocol: gate: PASS | numpy: Ran 61 tests OK | no numpy: Ran 61 tests OK (skipped=4); docs: PASS | missing lines and tokens: 0; merge: PASS | no conflicts with origin/main. Open points: the brief's 'Hold for Fable' (29 Dec) is not in reports/owner_decisions.jsonl (worktree and origin/main identical), cited from the brief only; no decision conflicts with the brief. No new test for OFFLINE_TESTS.",
+ "commits": [
+  "ebdcf5b4",
+  "db6d5df1"
+ ],
+ "primary_passes": false
+}
