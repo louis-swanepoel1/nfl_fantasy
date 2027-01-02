@@ -53,11 +53,13 @@ def cdf(z):
     return 0.5 * math.erfc(-z / math.sqrt(2))
 
 
-def build_rows() -> list[dict]:
-    """Held-out (prediction, outcome) rows, one per player and target season."""
+def build_rows(targets=None, seasons=None) -> list[dict]:
+    """Held-out (prediction, outcome) rows, one per player and target season. targets and seasons
+    default to this study's (2022-2025 from seasons 2020-2025); research_keeper_adp.py passes 2022-2026."""
     import sim_fit as SF
     scoring, players = SF.sim_scoring(), SF.sleeper_players()
-    seasons = list(range(2020, 2026))
+    targets = list(TARGETS if targets is None else targets)
+    seasons = list(range(2020, 2026) if seasons is None else seasons)
     last = {s: (17 if s < 2021 else 18) for s in seasons}
     full = {s: KF.season_table(s, last[s], scoring, players) for s in seasons}
     repl = {s: KF.replacement(full[s]) for s in seasons}
@@ -80,7 +82,7 @@ def build_rows() -> list[dict]:
     live = K.load_params()
     adopted = [p for p in (live.get("prospect") or {}) if p in K.PROSPECT_POS]
     out = []
-    for t in TARGETS:
+    for t in targets:
         cm = KF.fit_carryover(crows, t)
         pm = KF.fit_prospect(prows, t)
         rp = {pos: float(np.mean([repl[s][pos] for s in (t - 3, t - 2, t - 1) if s in repl])) for pos in K.POSITIONS}

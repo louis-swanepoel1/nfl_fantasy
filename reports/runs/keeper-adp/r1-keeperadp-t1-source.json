@@ -1,0 +1,9 @@
+{
+ "id": "keeperadp-t1-source",
+ "status": "partial",
+ "summary": "PRIMARY NOT SCORABLE. Fetched 9 FantasyPros pages (robots, terms, llms.txt, ADP 2021/2023/2026/2027), each 5+ s apart. Year pages are point in time (latest source date 2021-09-08, 2023-09-05, 2026-09-07, each 1-2 days before the opener) but the static HTML holds only the top 5 rows; the rest load from cdn.fantasypros.com (refused by this machine's proxy), most likely from /api/ or /ajax/ (robots-disallowed). 0 of 5 seasons 2022-2026 have 200 rows; 5/5 page rows map by FantasyPros id. Terms allow 'a single copy made for personal use only' and bar republishing, so a filled pack must not go in this public repo. 2027 page: 0 sources, 'not available'. Delivered scripts/adp.py (fetch/parse/page_meta/to_sleeper/adp_round/coverage/pack/load/lookup), tests/test_adp.py (13 tests, both modes; mutations of adp_round and the date check each fail a test), data/training/adp/adp_hist.json.gz (seasons {}, probes, reason), reports/runs/keeper-adp/t1_source_notes.json. pr_ready: gate PASS (74 tests numpy, 74 no numpy), docs PASS, merge PASS. Owner question: run the test on the preseason ECR already held for 2020-2026 as a new primary, or get a FantasyPros API key and keep ADP in the private repo?",
+ "commits": [
+  "f6dd1934",
+  "b470cd51"
+ ]
+}

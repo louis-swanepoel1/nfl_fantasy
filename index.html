@@ -2470,7 +2470,11 @@ function keepMark(k) {
 // returns says so, in a chip beside his name and one sentence when his row opens. Display only; no number.
 const retChip = x => x && x.ret_note ? chip("Return yards", "warn ret") : "";
 const retLine = x => x && x.ret_note ? `<div class="meta retx">A good part of his recent points came from kick and punt returns.</div>` : "";
-const keepChip = k => k && k.keepable && k.value > 0 ? chip(esc(keepMark(k)), "good") : "";
+// The experts' round on the chip (adp.attach, owner 29 Dec 2026), only once the list is read (ok, or a dated cached list).
+const expMark = a => a && isNum(a.round) && (a.state === "ok" || a.as_of) ? ` · experts rd ${a.round}` : "";
+const keepChip = k => k && k.keepable && k.value > 0 ? chip(esc(keepMark(k) + expMark(k.adp)), "good") : "";
+// A keeper row's experts' price: the line adp.price_line built once in Python, printed as is (the page computes nothing).
+const expLine = x => x && x.adp && x.adp.line ? `<div class="meta kexp">${esc(x.adp.line)}</div>` : "";
 // A keeper's prospect basis without an old board's expert dynasty rank ("dynasty WR47").
 const keepBasis = t => String(t || "").replace(/,?\s*dynasty [A-Z]{1,3}\d+/gi, "");
 const keepLine = k => keepMark(k) ? `<div class="meta" title="${esc(k.why || "")}">${esc(keepMark(k))} pts over that pick next season</div>` : "";
@@ -3230,8 +3234,10 @@ function renderKeepers(K, hasTrades = false) {
   if (mi) mi.textContent = said.length ? `Keep ${said.join(", ")}` : "Keep nobody yet";
   const sub = picks.length ? picks.map(x => `${esc(x.name)} rd ${esc(x.cost_round)}`).join(" · ")
     : `${nPossible ? nPossible + " possible keeper" + (nPossible > 1 ? "s" : "") : "No possible keepers"}${G.length && gOpen ? " · long shots below" : ""}`;
+  // Before the experts' list is published (or when it can't be read), its one sentence, said once here (adp.attach).
+  const kNote = K.adp_note ? `<div class="meta">${esc(K.adp_note)}</div>` : "";
   const hero = `<section class="card hero keep-hero" id="keep-hero"><div style="min-width:0"><div class="eyebrow">Keepers for ${esc(K.season)}</div>
-      <h2 class="kv">${esc(verdict)}</h2><div class="meta">${sub}</div></div></section>`;
+      <h2 class="kv">${esc(verdict)}</h2><div class="meta">${sub}</div>${kNote}</div></section>`;
   const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
   const candRow = (x, i) => {
     const rnd = x.cost_round ?? x.keep_round, repl = isNum(x.proj_pts) && isNum(x.proj_par) ? x.proj_pts - x.proj_par : null;
@@ -3246,7 +3252,7 @@ function renderKeepers(K, hasTrades = false) {
         <div class="meta">${esc(x.cost_why || "")}</div>
         <div class="meta">On the mean ${ksg(x.value ?? x.margin)} over the pick${isNum(x.sd) ? ` (±${Math.round(x.sd)})` : ""}; the option is ${n1(x.option)}.${isNum(x.keeper_loss) && x.keeper_loss > 0 ? ` Dropping or trading him gives up ${n1(x.keeper_loss)}.` : ""}</div>
         <div class="meta">${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games${x.age ? ` · ${Math.round(x.age)} next season` : ""}</div>
-        ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${needs}</div></details>`;
+        ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${needs}${expLine(x)}</div></details>`;
   };
   const nTop = 6, top = cands.slice(0, nTop), rest = cands.slice(nTop);
   const candCard = `<section class="card" id="keep-cands"><div class="ch"><h2>Your candidates</h2><span class="meta">${nPossible} possible · ${picks.length} of ${K.keep || 2}</span></div>
@@ -3261,7 +3267,7 @@ function renderKeepers(K, hasTrades = false) {
         <div class="tiles t3">${tile(isNum(x.proj_pts) ? Math.round(x.proj_pts) : "–", "Proj Wk 1–14")}${tile(isNum(x.pick_value) ? Math.round(x.pick_value) : "–", `Rd ${esc(x.round)} pick`)}${tile(pct(x.p_worth), "Beats the pick")}</div>
         <div class="meta">${esc(x.why || "")}${x.src === "fa" ? " · a free agent: add him first" : ""}</div>
         <div class="meta">${n1(x.ppg)} pts a game in ${esc(x.games ?? 0)} games · on the mean ${ksg(x.margin)} against the pick</div>
-        ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}</div></details>`;
+        ${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${expLine(x)}</div></details>`;
   // Always built (coordinator, 4 Dec 2026): open when fewer than K.keep are possible keepers (K.gamble_open),
   // else folded under the candidates as "Long shots (N)".
   const gamble = !G.length ? "" : gOpen ? `<section class="card" id="keep-gamble"><div class="ch"><h2>Gamble on</h2><span class="meta">long shots</span></div>
@@ -3280,7 +3286,7 @@ function renderKeepers(K, hasTrades = false) {
   };
   const counted = (K.league || []).some(t => isNum(t.count));
   const league = (K.league || []).map(t => `<tr class="kt${t.me ? " me" : ""}"><td class="lt">${t.me ? `<b>${esc(t.team)}</b>` : esc(t.team)}
-      <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}`).join(" · ") || "keeps nobody"}</div>
+      <div class="meta">${(t.best || []).map(b => `${esc(last(b.name))} rd ${esc(b.round ?? b.cost_round)}${expMark(b.adp) ? ` (experts rd ${esc(b.adp.round)})` : ""}`).join(" · ") || "keeps nobody"}</div>
       ${spareNote(t) ? `<div class="meta">${esc(spareNote(t))}</div>` : ""}</td><td class="num"><b>${isNum(t.count) ? t.count : (t.best || []).length}</b></td></tr>`).join("");
   const offer = p => p.offer ? ` · your ${(p.offer.give || []).map(g => kOrd(g.round)).join(" + ")}: you ${plus(p.offer.my_gain)}, them ${plus(p.offer.their_gain)}` : "";
   const sellers = (K.surplus || []).filter(t => !t.me);
@@ -3296,6 +3302,7 @@ function renderKeepers(K, hasTrades = false) {
   note("Keepers", `Your candidates are ranked by option: what the right (not the duty) to keep him is worth now, in next season's points over the pick he costs: his upside if he beats it, nothing if he doesn't, since you only keep him next August if he still looks worth it. "Worth it" is his chance to beat that pick. A possible keeper has ${pct(K.possible_p ?? 0.25)} or more, and is never a drop candidate. Proj = projected Weeks 1–14 points next season from this season's points a game, games and age; rookies and second-year WR/TE use the prospect model (draft capital, team scoring, role trend; reports/keepers_prospect.md). The verdict uses the mean: expected points above replacement minus what the pick usually returns (this league's 2023–25 drafts). Kickers and defenses are never kept: they're streamed. When nobody beats his pick cost, keeping nobody is the call. ${esc(K.rule || "")}`);
   if (G.length) note("Keepers", `Gamble on: open when fewer than ${esc(K.keep || 2)} of your players are possible keepers (one who needs a traded pick back counts), otherwise folded under your candidates as "Long shots". Late-round keeps (a 7th or later, on your roster or free), ranked by the same option; the odds are his chance to beat that round's pick. A long-shot list, not a verdict: mostly unlikely to beat the pick, but a hit costs little. Free agents keep at their draft round less one, or a 7th undrafted; a few games make a shaky projection.`);
   if (surplus) note("Keepers", "Teams with keepers to spare: a pick is named only where a fair offer gains you something.");
+  if (K.adp_note || K.mine.some(x => x.adp)) noteOnce("Keepers", "Experts' price: the round where FantasyPros' consensus ADP has him; shown only, it doesn't change the verdict.");
   noteOnce("Keepers", esc(K.surplus_basis || ""));   // the method sentence, behind How this works only
   el.innerHTML = hero + candCard + gamble
     + (league ? fold("Every team's keepers", `${(K.league || []).length} teams`, `<table class="mini league keep kteams"><tr><th>Team · best ${K.keep || 2} · picks</th><th>${counted ? "Keepable" : "Kept"}</th></tr>${league}</table>`, false, ' id="keep-teams"') : "")

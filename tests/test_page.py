@@ -1055,6 +1055,111 @@ class Page(unittest.TestCase):
             "notext": {"#keepers #keep-hero": ["long shots below"]},
             "count": {"#keepers details#keep-gamble:not([open]) details.row": 2}})
 
+    # ---- The experts' price on keeper rows (adp.attach; owner, 29 Dec 2026: "compared to the pro's adp") ----
+    ADP_NOTE = "Experts' prices from February."
+    ADP_LONG = "Experts 14 Feb: 11th-round price · costs an 11th you'd need back"
+
+    def adp_board(self, state: str = "ok") -> dict:
+        """A Keepers board (two candidates, a gamble row) and a Waivers chip, with task 1's `adp` fields in `state`:
+        "ok" (a read list), "failed" (today's read failed, yesterday's dated list used) or "not_yet" (before February:
+        no line, the section note). Every field carries a distinctive FantasyPros ADP (56.37) that must never show."""
+        with fixtures.rb21_starts_once():
+            b = build_board(fixtures.inputs())
+        b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ps = b["players"]
+        mine = [{"id": p["id"], "name": p["name"], "pos": p["pos"], "team": p["team"], "cost_round": 9 + 2 * i,
+                 "keep_round": 9 + 2 * i, "keepable": True, "cost_why": f"drafted in round {10 + 2 * i}: round {9 + 2 * i}",
+                 "ppg": 8.0, "games": 11, "proj_pts": 120.0, "proj_par": -20.0, "pick_value": 12.0, "value": -12.0,
+                 "sd": 40.0, "margin": -30.0 - i, "option": 6.0 - i, "p_worth": 0.4 - 0.02 * i, "possible": True}
+                for i, p in enumerate(ps[:2])]
+        mine[1].update(keepable=False, needs_pick=11)
+        dated = state == "failed"
+        lines = ["Experts: 5th-round price · costs a 9th", self.ADP_LONG if dated else "Experts: 11th-round price · costs an 11th you'd need back"]
+        for x, line, rnd in zip(mine, lines, (5, 11)):
+            x["adp"] = {"adp": 56.37, "round": rnd, "cost_round": x["cost_round"], "gap": x["cost_round"] - rnd,
+                        "as_of": "2027-02-14", "state": state, "line": line} if state != "not_yet" else \
+                {"adp": None, "round": None, "cost_round": x["cost_round"], "gap": None, "as_of": None, "state": state, "line": None}
+        gam = {"id": "13001", "name": "Caleb Douglas", "pos": "WR", "team": "MIA", "src": "fa", "round": 10, "option": 4.1,
+               "p_worth": 0.061, "margin": -40.0, "proj_pts": 110.0, "pick_value": 12.0, "ppg": 7.1, "games": 12,
+               "why": "drafted in round 11: round 10", "odds": "about 6% to beat a 10th-round pick",
+               "adp": {"adp": None, "round": None, "cost_round": 10, "gap": None, "as_of": None, "state": state,
+                       "line": None if state == "not_yet" else ("Experts 14 Feb: undrafted · costs a 10th" if dated else "Experts: undrafted · costs a 10th")}}
+        b["keepers"] = {"season": 2027, "keep": 2, "rule": "A keeper costs the round before ...", "mine": mine,
+                        "best": [], "possible": [x["id"] for x in mine], "possible_p": 0.35,
+                        "verdict": "Keep nobody: no one beats his pick (closest: X -12).", "league": [], "surplus": [],
+                        "reacquire": [], "gamble": [gam], "gamble_open": False,
+                        "adp_note": self.ADP_NOTE if state == "not_yet" else None}
+        tg = b["waivers"]["targets"]
+        tg[0]["keeper"] = {"round": 10, "value": 4.2, "keepable": True, "needs_pick": None, "why": "drafted in round 11: round 10",
+                           "adp": {**mine[0]["adp"], "round": 8 if state != "not_yet" else None, "cost_round": 10}}
+        for t in tg[1:]:
+            t.pop("keeper", None)
+        return b
+
+    def adp_expect(self, b: dict, state: str) -> dict:
+        m0, m1 = b["keepers"]["mine"]
+        sel = lambda pid: f'#keep-cands details.row[data-pid="{pid}"] .rowbody'  # noqa: E731
+        chip = f'#adds details.row[data-pid="{b["waivers"]["targets"][0]["player_id"]}"] > summary .chip'
+        if state == "not_yet":
+            return {"views": [["keepers", ["Your candidates"]]],
+                    "text": {"#keepers #keep-hero": [self.ADP_NOTE], chip: ["Keeps rd 10 · +4.2"],
+                             "#about": ["Experts' price: the round where FantasyPros' consensus ADP has him"]},
+                    "notext": {"#keepers details.row .rowbody": ["Experts"], chip: ["experts rd"], "body": ["56.37"]}}
+        return {"views": [["keepers", ["Your candidates"]]],
+                "text": {sel(m0["id"]): [m0["adp"]["line"]], sel(m1["id"]): [m1["adp"]["line"]],
+                         "#keepers #keep-gamble .rowbody": [b["keepers"]["gamble"][0]["adp"]["line"]],
+                         chip: ["Keeps rd 10 · +4.2 · experts rd 8"]},
+                "notext": {"#keepers": [self.ADP_NOTE], "body": ["56.37"]}}
+
+    def test_keepers_show_the_experts_price(self):
+        """A read list: each opened keeper row ends with its experts' line (built in Python, printed as is), the
+        Waivers chip gains " · experts rd N", no section note, no FantasyPros number anywhere."""
+        b = self.adp_board("ok")
+        self.render(b, "keepers adp ok", self.adp_expect(b, "ok"))
+
+    def test_keepers_experts_price_before_february(self):
+        """Before the list is published: "Experts' prices from February." once in the hero, no per-row line, the
+        Waivers chip unchanged."""
+        b = self.adp_board("not_yet")
+        self.render(b, "keepers adp not yet", self.adp_expect(b, "not_yet"))
+
+    def test_keepers_experts_price_dated_after_a_failed_read(self):
+        """Today's read failed: the cached list's dated line renders (the longest line, no sideways scroll at 360),
+        and the Waivers chip still gains the experts' round."""
+        b = self.adp_board("failed")
+        self.render(b, "keepers adp failed", self.adp_expect(b, "failed"))
+
+    def test_keepers_experts_price_on_another_teams_board(self):
+        """?team=<other>: the same lines on that team's board, no owner's team named in Keepers."""
+        owner, files = self.league_site()
+        other = self.adp_board("ok")
+        other["team"] = files[f"boards/{self.OTHER}.json"]["team"]
+        files[f"boards/{self.OTHER}.json"] = other
+        exp = self.adp_expect(other, "ok")
+        exp["notext"]["#keepers"] = exp["notext"]["#keepers"] + [owner["team"]["name"]]
+        self.render(owner, "keepers adp other team", {**exp, "url": f"?team={self.OTHER}", "board": f"boards/{self.OTHER}.json"}, files)
+
+    @on_purpose
+    def test_the_experts_price_is_load_bearing(self):
+        """Printing the line twice, showing FantasyPros' ADP, dropping the line, or the chip's round before February
+        each fail the smoke test."""
+        ok, nyet = self.adp_board("ok"), self.adp_board("not_yet")
+        nyet["waivers"]["targets"][0]["keeper"]["adp"]["round"] = 8     # the page must gate on the state, not the round
+        row = '${x.basis ? `<div class="meta">${esc(keepBasis(x.basis))}</div>` : ""}${needs}${expLine(x)}</div></details>`;'
+        breaks = [
+            ("twice", ok, lambda h: h.replace(row, row.replace("${expLine(x)}", "${expLine(x)}${expLine(x)}"), 1)),
+            ("fp number", ok, lambda h: h.replace("`<div class=\"meta kexp\">${esc(x.adp.line)}</div>`",
+                                                 "`<div class=\"meta kexp\">${esc(x.adp.line)} (${x.adp.adp})</div>`", 1)),
+            ("no line", ok, lambda h: h.replace(row, row.replace("${expLine(x)}", ""), 1)),
+            ("chip before February", nyet, lambda h: h.replace('(a.state === "ok" || a.as_of)', "true", 1)),
+            ("note twice", nyet, lambda h: h.replace("const kNote = K.adp_note ?", "const kNote = K.adp_note ? esc(K.adp_note) + ", 1)),
+        ]
+        for name, b, page in breaks:
+            with self.subTest(name):
+                bb = json.loads(json.dumps(b))
+                out = self.run_smoke(bb, f"adp break {name}", page=page)
+                self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
+
     def test_a_waiver_row_shows_its_keeper_mark(self):
         """Owner, 2 Dec 2026: the row says the round he keeps at and his points over that pick; the
         closed row carries the chip only when that is above 0. Two rows: "21" gets a real start week

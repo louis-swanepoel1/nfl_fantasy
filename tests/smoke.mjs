@@ -58,12 +58,13 @@ const SLEEPER = /\bSlp\b|Sleeper(?:'s)? projects|Sleeper(?:'s)? (?:projection )?
 // etc from all locations. It basically gives our entire weighting system away"): no "Why N pts" control or factor
 // table, no coefficient or points-per-SD list, no factor's points or decimal % on a chip (its whole % with a tone is
 // shown: owner, 6 Dec 2026), no QB rating multiplier, no
-// component totals; and nothing from the retired expert ranks ("Experts:", dynasty ranks, buy low / sell high).
+// component totals; and nothing from the retired expert ranks ("Experts:" but the keeper row's experts' round, dynasty ranks,
+// buy low / sell high).
 const WEIGHTS = new RegExp([
   String.raw`\b[Ww]hy [\d.]+\*? pts\b`, String.raw`Average (?:QB|RB|WR|TE|K|DEF) who plays`, String.raw`\bFactorValuePoints\b`,
   String.raw`standard deviation\) change in that factor`, String.raw`(?:Game script|Matchup|Weather|Injuries around him|QB change) [+−-]\d+\.\d+%`, String.raw`Teammates out:? [+−-]\d`, String.raw`Teammates out:[^|]*\((?:[A-Z]{2,3}, )?(?:Out|IR|Doubtful)\)`, String.raw`This week vs `, String.raw`Coin flip`, String.raw`Game by game`, String.raw`\b[Oo]urs\b`,
   String.raw`[+−-]\d+(?:\.\d+)? pts from teammates`, String.raw`\bQB [A-Z][\w'.-]* \d\.\d\d×`, String.raw`Built from (?:components|his stats)`,
-  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
+  String.raw`Points-allowed tier(?!s)`, String.raw`keeper points ×`, String.raw`\bExperts:(?! (?:\d+(?:st|nd|rd|th)-round price|undrafted)\b)`, String.raw`\b[Dd]ynasty\b`, String.raw`\b[Bb]uy low\b`, String.raw`\b[Ss]ell high\b`,
 ].join("|"));   // case-sensitive: a challenger named "matchup" in the Wrap model check is not a chip
 const fail = [];
 await new Promise(r => srv.listen(0, r));
@@ -1087,7 +1088,9 @@ try {
         if (t === null) fail.push(`${scheme}/waivers: a no-stakes week has no line saying so`);
         else if (!/No moves needed this week/.test(t) || (why && !t.toLowerCase().includes(why.slice(0, 20).toLowerCase()))) fail.push(`${scheme}/waivers: the no-stakes line reads "${t}", not "No moves needed this week" and its reason`);
       }
-      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txt)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
+      // The one exception: How this works names the keeper row's experts' price source (owner, 29 Dec 2026), no number.
+      const txtAdp = view === "about" ? txt.replace("the round where FantasyPros' consensus ADP has him", "") : txt;
+      if (view !== "draft" && /\bADP\b|average (?:draft )?pick/i.test(txtAdp)) fail.push(`${scheme}/${view}: shows the ADP outside the draft board`);
       // The free-agent check is the benchmark's neighbour: it exists once, inside How this works, and nowhere else.
       if (view !== "about" && (await page.$(`#${view} #fa-check`) || /Free agents Sleeper projects highest/.test(txt))) fail.push(`${scheme}/${view}: shows the free-agent check outside How this works`);
       if (view !== "about") await noOldWarning(page, `${scheme}/${view}`);
@@ -1982,6 +1985,70 @@ try {
           const tag = await page.$eval("#keep-gamble", e => e.tagName);
           const want = board.keepers.gamble_open === false ? "DETAILS" : "SECTION";
           if (tag !== want) fail.push(`${scheme}/Keepers: the gamble-on list is ${tag === "DETAILS" ? "folded" : "open"} with gamble_open ${board.keepers.gamble_open}`);
+        }
+        // The experts' price (adp.attach; owner, 29 Dec 2026: "compared to the pro's adp"): Python builds each keeper
+        // row's line once and the page prints it as the last line of the opened row (meta); the section's note
+        // (before February) is said once, with no per-row line; each line is capped and never says "slot".
+        const KP = board.keepers || {};
+        const kexp = await page.$$eval("#keep-cands details.row, #keep-gamble details.row", els => els.map(e => {
+          const b = e.querySelector(".rowbody"), last = b && b.lastElementChild;
+          return { pid: e.dataset.pid, gamble: !!e.closest("#keep-gamble"), last: last ? last.textContent.replace(/\s+/g, " ").trim() : "",
+            meta: !!(last && last.classList.contains("meta")),
+            n: [...(b ? b.querySelectorAll("div") : [])].filter(m => /^Experts\b/.test(m.textContent.trim())).length };
+        }));
+        for (const r of kexp) {
+          const x = ((r.gamble ? KP.gamble : KP.mine) || []).find(y => y && String(y.id) === r.pid);
+          const line = x && x.adp && x.adp.line;
+          if (line) {
+            if (r.last !== line || !r.meta) fail.push(`${scheme}/Keepers: ${x.name}'s opened row ends "${r.last.slice(0, 60)}", not his experts' line "${line}"`);
+            if (r.n !== 1) fail.push(`${scheme}/Keepers: ${x.name}'s opened row says the experts' price ${r.n} times`);
+            if (line.length > 140 || (line.match(/[.!?](\s|$)/g) || []).length > 2 || /\bslot\b/i.test(line)) fail.push(`${scheme}/Keepers: experts' line over the cap or says "slot": "${line}"`);
+          } else if (r.n) fail.push(`${scheme}/Keepers: ${x ? x.name : r.pid} shows an experts' line the board doesn't have`);
+        }
+        const ktxt = await page.$eval("#keepers", e => e.textContent.replace(/\s+/g, " "));
+        if (KP.adp_note) {
+          const times = ktxt.split(KP.adp_note).length - 1;
+          if (times !== 1) fail.push(`${scheme}/Keepers: "${KP.adp_note}" said ${times} times, not once`);
+        }
+        // No sideways scroll at 360x640 with every keeper row open (the longest line is "Experts 14 Feb: 11th-round
+        // price · costs an 11th you'd need back").
+        const vp0 = page.viewportSize();
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.evaluate(() => document.querySelectorAll("#keepers details").forEach(d => { d.open = true; }));
+        const kover = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (kover > 1) fail.push(`${scheme}/Keepers: ${kover}px sideways scroll at 360x640 with the rows open`);
+        await page.evaluate(() => document.querySelectorAll("#keepers details").forEach(d => { d.open = false; }));
+        if (vp0) await page.setViewportSize(vp0);
+        // What the experts' price is lives behind ⓘ, once, when the board carries it.
+        const anyAdp = (KP.mine || []).some(x => x && x.adp) || !!KP.adp_note;
+        if (anyAdp) {
+          const about = await page.$eval("#about", e => e.textContent.replace(/\s+/g, " "));
+          if ((about.split("Experts' price: the round where FantasyPros' consensus ADP has him").length - 1) !== 1)
+            fail.push(`${scheme}/Keepers: How this works doesn't name the experts' price source once`);
+        }
+      }
+      // FantasyPros' own numbers are never published (their terms): a keeper row's `adp.adp` (ledger-style, stripped by
+      // display.public_board) never shows anywhere on the page, folded text and How this works included.
+      if (view === "keepers" || view === "waivers") {
+        const fpNums = [];
+        const walkAdp = o => { if (Array.isArray(o)) o.forEach(walkAdp); else if (o && typeof o === "object") {
+          if (o.adp && typeof o.adp === "object" && "line" in o.adp && typeof o.adp.adp === "number") fpNums.push(String(o.adp.adp));
+          Object.values(o).forEach(walkAdp); } };
+        walkAdp([board.keepers, board.waivers]);
+        const body = await page.evaluate(() => document.body.textContent);
+        for (const v of new Set(fpNums)) if (v.includes(".") && body.includes(v)) fail.push(`${scheme}/${view}: FantasyPros' ADP ${v} shows on the page`);
+      }
+      // The Waivers keeper chip gains " · experts rd N" only when the experts' price is read (state ok, or a dated
+      // cached list), never before February.
+      if (view === "waivers") {
+        for (const t of ((board.waivers || {}).targets || [])) {
+          const k = t && t.keeper;
+          if (!k || !k.keepable || !(k.value > 0)) continue;
+          const chipTxt = await page.$$eval(`#adds details.row[data-pid="${t.player_id}"] > summary .chip`, els => els.map(e => e.textContent).join(" | "));
+          const a = k.adp, want = a && typeof a.round === "number" && (a.state === "ok" || a.as_of) ? ` · experts rd ${a.round}` : "";
+          if (!chipTxt.includes("Keeps rd")) continue;   // a row not listed in Best adds
+          if (want && !chipTxt.includes(want)) fail.push(`${scheme}/Waivers: ${t.name}'s keeper chip lacks "${want.trim()}"`);
+          if (!want && /experts rd/.test(chipTxt)) fail.push(`${scheme}/Waivers: ${t.name}'s keeper chip shows an experts' round before it is read`);
         }
       }
       if (view === "trades") {

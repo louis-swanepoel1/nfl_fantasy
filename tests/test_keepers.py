@@ -623,6 +623,35 @@ class Block(unittest.TestCase):
                     self.assertLess(m["coef"]["dyn_l"], 0, pos)   # a better (lower) dynasty rank projects more
 
 
+class ExpertsPrice(unittest.TestCase):
+    """The experts' price (scripts/adp.py attach) is display only: the keeper verdict never reads it."""
+    KEYS = ("value", "p_worth", "option", "keeper_loss", "keep_round", "cost_round", "keepable", "possible")
+
+    def test_attach_leaves_the_verdict_alone(self):
+        import copy
+        import adp
+        sp = {pid: {"position": "WR", "full_name": f"Player {pid}", "team": "KC", "birth_date": "2001-01-01"}
+              for pid in "abcdef"}
+        pts = {"a": {"ppg": 18.0, "games": 10}, "b": {"ppg": 9.0, "games": 10}, "c": {"ppg": 22.0, "games": 10},
+               "d": {"ppg": 14.0, "games": 10}, "e": {"ppg": 5.0, "games": 3}}
+        rosters = [{"roster_id": 11, "players": list("abcdef")}, {"roster_id": 4, "players": []}]
+        out = K.keepers_block(2026, rosters, PICKS, TX, pts, sp, 11, names={11: "Me"}, params=PARAMS)
+        before = copy.deepcopy(out)
+        live = {"state": "ok", "as_of": "2027-02-14", "rows": {"a": 56.37, "b": 140.2, "c": 3.1, "d": 30.0}}
+        board = {"keepers": out}
+        adp.attach(board, live, teams=12, rounds=17)
+        after = board["keepers"]
+        self.assertTrue(any("adp" in x for x in after["mine"]))
+        for x0, x1 in zip(before["mine"], after["mine"]):
+            self.assertEqual({k: x0.get(k) for k in self.KEYS}, {k: x1.get(k) for k in self.KEYS}, x0["id"])
+        for key in ("verdict", "best", "possible", "league", "surplus", "reacquire"):
+            strip = lambda o: ([strip(v) for v in o] if isinstance(o, list) else
+                               {k: strip(v) for k, v in o.items() if k != "adp"} if isinstance(o, dict) else o)
+            self.assertEqual(strip(after.get(key)), before.get(key), key)
+        for g0, g1 in zip(before.get("gamble") or [], after.get("gamble") or []):
+            self.assertEqual({k: v for k, v in g1.items() if k != "adp"}, g0)
+
+
 class Count(unittest.TestCase):
     """The keeper count (owner, 2 Dec 2026: "Other teams have keepers and wouldn't trade for both
     ... Add a count of keeper values"): team_keepers, needs_for, mark_holders, the surplus list."""
