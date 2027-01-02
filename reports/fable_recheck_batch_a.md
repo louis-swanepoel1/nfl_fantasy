@@ -196,3 +196,69 @@ Miss size = MAE of each later week's delivered value against points scored (zero
 
 Nothing corrected. One path in the brief does not exist (`scripts/dev/season_guard.py`); the live module's `show`
 was used.
+
+## Item 3: shared pick-right re-score (shared-pick-right, PR 171)
+
+**Verdict: CONFIRMED.** All six committed result files reproduce with 0 differing leaves, the frozen-rows check
+passes, and every headline figure equals the committed one. **No verdict flips; no live setting is overturned, every
+live setting stands.** Seed count 0 (ridge walks and a fitted table, no tree or boosted refit; the bootstrap is the
+scorer's fixed seed 20261229, 200 draws), as the original.
+
+Plainly: on the control's close pairs no re-scored change picks the better player more or less often beyond noise
+(every pooled |z| under 1.1); each stands on miss size. WR shrinkage (`own_model.RIDGE` WR 3) keeps no pick-right
+support (+0.02 points, z +0.37 against the per-arm z +2.56) and stays on the sound path on miss size (z +0.22).
+The two kicker values held off on per-arm pick-right (`K_SEASONS`, `K_LONG_PRIOR`) are not clearly worse on identical
+pairs (z -0.59, -0.74; bar -1); they are not live, and the report's owner card for them is unchanged by this re-run.
+
+### What was re-run (never `record`; committed `results/` copied aside, `git status` clean after)
+
+```
+export OPENBLAS_NUM_THREADS=1 DERIVED_LATER_CACHE=/tmp/claude-0/s/411218860976/scratchpad/job7chk
+for n in job7_frozen delivery_table_job7 derived_calib_ridge kdef_priors_job3 qb_statline_job4 \
+         longer_history_window kdef_held_off; do python3 scripts/dev/pickright/rescore.py $n; done      # 1 min 42 s
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t2/leafdiff.py <committed results/X.json> <re-run>
+python3 /tmp/claude-0/s/411218860976/scratchpad/recheckA/t2/indep_pr.py    # own pick-right on the frozen job 7 rows
+python3 -m unittest tests.test_pick_right_shared      # with numpy and with PYTHONPATH=.../scratchpad/nonp
+# mutation on a scratch copy (recheckA/t2/mut/scripts/protocol.py, line 809: _pairs(rs, "a0", close)); worktree untouched
+```
+
+`indep_pr.py` uses none of `protocol.py`: pairs from the control within 3.0 per (season, origin week, position,
+target week), numpy. It finds the same 2,124,639 close and 4,557,609 total pairs and the same hit rates.
+
+### Old vs new, identical pairs (close pairs from the control, 2021-26, seasons equal)
+
+Gain in points of pick-right (arm hit % minus control hit %); season z in order 2021 / 22 / 23 / 24 / 25 / 26.
+
+| Comparison | Committed | Re-run | Season z (re-run = committed) | File leaves differing |
+|---|---|---|---|---|
+| Inventory | 23 changes; class A 10, C 9, D 4; 5 re-scored (9 comparisons), 5 skipped | 23; A 10, B 0, C 9, D 4; 5 + 5 of the 10 class A | n/a | n/a |
+| Job 7 delivery table (cell arm) | per-arm +0.25 z 7.39 -> -0.02, z -0.72 | per-arm +0.25 z 7.39 (2,124,639 vs 2,234,670); identical -0.02, z -0.72 on 2,124,639; all pairs -0.03, z -1.49 | 0.00 / -1.50 / -0.75 / -0.08 / -0.59 / +1.42 | 0 of 161 |
+| Job 7, own code | n/a | 54.62% -> 54.58%, -0.025 on 2,124,639; all pairs 62.38% -> 62.35% on 4,557,609 | gains 0.00 / -0.19 / -0.05 / -0.01 / -0.05 / +0.14 | n/a |
+| Job 7 from committed frozen rows | identical to results file | "identical to committed" (167,439 rows, exit 0) | n/a | n/a |
+| Job 7 weekly miss size (cell arm) | +0.63%, z 5.97, 2022 z -2.24 | 6.068 -> 6.0297, +0.63%, z 5.97; `season_check`: 2022 z -2.24 | n/a | same file |
+| `own_model.RIDGE` WR 3 | per-arm z +2.56 -> +0.02, z +0.37; miss size z +0.22 | per-arm +0.09, z +2.56; identical +0.02, z +0.37 on 243,558; miss size z +0.22 | -0.29 / -0.40 / +0.66 / +1.46 / +0.18 / -0.19 | 0 of 978 |
+| `own_model.RIDGE` QB 1000 | +0.30, z 0.61 | +0.30, z +0.61 on 13,901; miss size z +1.58 (2013-26) | +1.25 / +0.07 / -0.57 / -0.17 / +0.94 / -0.10 | same file |
+| `own_model.RIDGE` DEF 100 | -0.08, z -0.67 | -0.08, z -0.67 on 27,596; miss size z +1.46 | -0.34 / -0.10 / +0.57 / -0.18 / -0.41 / -1.28 | same file |
+| K/DEF priors, K | +0.06, z 0.23 | +0.06, z +0.23 on 35,284 | +0.57 / 0.00 / -0.67 / +1.19 / +0.56 / -0.62 | 0 of 416 |
+| K/DEF priors, DEF | +0.06, z 0.45 | +0.06, z +0.45 on 27,596 | -0.34 / +0.09 / +0.87 / -0.25 / +0.88 / -0.37 | same file |
+| QB stat line (joint) | -0.14, z -0.57 | -0.14, z -0.57 on 13,297 | +0.23 / -0.99 / -0.93 / -0.78 / +0.06 / +0.91 | 0 of 274 |
+| Longer history, QB | +0.25, z 1.07 | +0.25, z +1.07 on 10,792 | +1.86 / +0.06 / +0.15 / -0.73 / 0.00 / -0.78 | 0 of 326 |
+| Longer history, RB | +0.06, z 0.29 | +0.06, z +0.29 on 13,060 | -0.39 / +0.48 / +0.43 / +0.21 / 0.00 / +0.13 | same file |
+| Held off: `K_SEASONS` | z -0.59 (2013-26 frame, bar -1) | -0.04, z -0.59 on 81,131; 2021-26: -0.04, z -0.28 on 35,284; miss size z -0.32, sound path | in the file, identical | 0 of 1,152 |
+| Held off: `K_LONG_PRIOR` | z -0.74 | -0.02, z -0.74 on 81,131; 2021-26: -0.04, z -0.70; miss size z -0.93, sound path | identical | same file |
+| Held off: `K_BUCKET_D` | stands on miss size | identical pairs z -1.05 (2013-26), -0.45 (2021-26); miss size z -1.02, targeted z -1.04, not adopted | identical | same file |
+| Test (a), shared set | 8,941 pairs, gain -0.0024, z -0.45 | 8,941 pairs, -0.0024, z -0.45 (own-set 57.35% on 8,941 vs 63.08% on 16,469) | n/a | n/a |
+| `tests.test_pick_right_shared` | 11 tests, both modes | 11 OK with numpy, 11 OK without | n/a | n/a |
+| Mutation: `_pairs` from the arm | 1 failure (`test_e_hand_case`) + 8 errors | 1 failure (`test_e_hand_case`) + 8 errors, `test_b_pair_count_identical_and_from_control` among them | n/a | n/a |
+| Verdict flips | none | none: each re-scored change's miss-size verdict is unchanged | n/a | n/a |
+
+**CAN'T CHECK (the 5 skipped class A entries; inputs still not on disk, as the inventory says):**
+`wr_carry_over`, `rb_split` (paired off/on blend matrix and walk-forward directories per seed, not located);
+`share_split_wr_te` (one arm only, under `/home/user/nfl_fantasy/.claude/worktrees/splitrebuild/.cache/blend/`);
+`derived_r4_base` (`/tmp/r4/s11`, missing); `qb_context_rating` (`/tmp/qbpriors`, missing). Each needs a model or
+blend refit, which this re-check does not do.
+
+Two notes, neither a correction. Job 7's control here (2,124,639 close pairs) is the cell arm's control, item 2's
+(2,126,937) today's served numbers: two pair sets from two controls, both right. The other four entries read the
+shared research cache (`.cache/calib_season`, `kdefpriors`, `qbstat`, `longhist`), which is not frozen in the repo;
+it has not moved since the original run (0 differing leaves).
