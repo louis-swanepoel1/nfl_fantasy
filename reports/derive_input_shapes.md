@@ -1,4 +1,4 @@
-# Derive input shapes: the list, the registration, the harness (task 1)
+# Derive input shapes: the list, the scores, what is wired (derivation job 9)
 
 ## What the owner decides (2 Jan 2027, 3 tasks done)
 
@@ -19,6 +19,39 @@
 - **Not run, needs a rebuild per value:** the 9 Blend-side ideas (`FORM_HL`, `VET_YEARS`, the feature-store windows,
   scheme and flags, level shapes, weather cuts), about 2.5 to 3 CPU-hours a grid value; `MATRIX_TEAM4` (needs a
   matrix-row rebuild step). `HOT_WINDOW` is moot (nothing reads `om_hot`).
+
+
+## PM review (2 Jan 2027)
+
+**Verdict: inconclusive.** The Base half is complete and checks out; the Blend half (9 primaries) and `MATRIX_TEAM4`
+were never scored, and 31 listed rows were never registered.
+
+- **Miss size and pick-right (the pre-registered primary, `protocol.verdict` sound path with `protocol.season_check`):**
+  24 Base readings; the nested path against today's value moves Base MAE by −0.07% to +0.01% and close-pair
+  pick-right by −0.18 to +0.05 points. 11 pass (8 wired, `USAGE_WINDOW`'s 3 recorded only), 5 derive today's value,
+  8 do not pass. No reading is a measured gain. Every variant is in T2 and T4; the registry holds a result for all 27.
+- **Checked against the files:** all 8 values in `own_model.SHAPES_VALUES` equal the `derived` value and a passing
+  primary in `scripts/dev/inshapes/results/`; the two guards (WR 2026 z −2.24, TE 2025 z −2.33) match. The wired value
+  held fixed for every season (not the nested path) is also not harmful: pooled z −0.55 to +1.74, no season below −2
+  beyond the two guards. The fresh checker re-walked `NTD_WINDOW` from committed code and matched it exactly.
+- **Switches:** `own_model.DERIVED_SHAPES` is `False` (new; no owner decision sets it on). `DERIVED_R4` `True`,
+  `FIELDS_VERSION` 22, `data/own_switch.json` and `data/blend_switch.json` are as on main.
+- **Checker gap 1, closed (commit `767a89c1`):** `tests.test_derived_shapes` is not in `board.yml`'s `OFFLINE_TESTS`
+  and this job may not edit workflows. Its cases now also run under the listed `tests.test_derived_r4` (10 → 21 tests,
+  with numpy and with numpy hidden); flipping the switch on fails 3 of them. When the module is listed, delete that
+  bridge block.
+- **Checker gap 2, rebutted:** the docs line fails only because main moved (77d7c8d4 → aff95206). On the merged tree
+  (`git merge-tree --write-tree origin/main HEAD`, checked out in scratch, on no branch) `docs_check.py --base
+  origin/main` reads `missing lines and tokens: 0`, and the shapes tests pass there (32 tests, numpy hidden). The
+  branch's own pr_ready line stays red until main is merged in at integration.
+- **pr_ready** (`--only tests.test_derived_r4 tests.test_derived_shapes tests.test_dev_tools tests.test_protocol
+  tests.test_own_model`; the full gate ran in task 3 and in the checker's run, 4862 tests, both modes):
+  - `gate: PASS | numpy: Ran 269 tests in 32.229s OK | no numpy: Ran 269 tests in 39.080s OK (skipped=11)`
+  - `docs: FAIL | missing lines and tokens: 101`
+  - `merge: PASS | no conflicts with origin/main`
+- **Open:** the 9 Blend primaries (3 seeds registered, 0 run) and `MATRIX_TEAM4` are NOT RUN; the store proxies
+  have no rebuild step; 31 UNDERIVED rows are unregistered; five derived values moved when grid points were added.
+- **Steps that ran on Opus:** none.
 
 
 Research only. Nothing live changed: no switch, no export, no `blend-train` push. Every time is SAST.
