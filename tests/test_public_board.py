@@ -160,6 +160,44 @@ class PublicBoard(unittest.TestCase):
                 self.assertIsNone(LB.last_good(4, site, None))
             self.assertFalse((site / "4.json").exists())
 
+class ExpertsPrice(unittest.TestCase):
+    """FantasyPros' terms bar republishing their numbers: a keeper row's `adp` field (scripts/adp.py attach) goes
+    out with the round we derive and the line, never the ADP itself (owner, 29 Dec 2026; reports/research_keeper_adp.md)."""
+    def test_no_fantasypros_number_published(self):
+        import adp
+        board = {"keepers": {"mine": [{"id": "a", "pos": "WR", "keep_round": 7, "cost_round": 7, "keepable": True},
+                                      {"id": "b", "pos": "RB", "keep_round": 9, "cost_round": 9, "keepable": True}],
+                             "league": [{"roster_id": 4, "best": [{"id": "b", "pos": "RB", "cost_round": 9,
+                                                                   "round": 9}]}]},
+                 "waivers": {"targets": [{"player_id": "c", "pos": "TE", "keeper": {"round": 10, "keepable": True}}]},
+                 "draft": {"adp": {"updated": 1}, "picks": [{"id": "z", "adp": 12.5}]}}   # Sleeper's own ADP
+        live = {"state": "ok", "as_of": "2027-02-14", "rows": {"a": 56.37, "b": 97.81, "c": 131.29}}
+        adp.attach(board, live, teams=12, rounds=17)
+        self.assertEqual(board["keepers"]["mine"][0]["adp"]["adp"], 56.37)     # the ledger's copy keeps it
+        out = display.public_board(board)
+        fields = []
+
+        def walk(o, key=None):
+            if isinstance(o, dict):
+                if key == "adp" and "line" in o:
+                    fields.append(o)
+                for k, v in o.items():
+                    walk(v, k)
+            elif isinstance(o, list):
+                for v in o:
+                    walk(v, key)
+        walk(out)
+        self.assertEqual(len(fields), 4)
+        text = json.dumps(fields)
+        for n in ("56.37", "97.81", "131.29", "56.4", "97.8", "131.3", ": 56", ": 98", ": 131"):
+            self.assertNotIn(n, text, n)
+        for f in fields:
+            self.assertNotIn("adp", f)
+            self.assertTrue({"round", "cost_round", "gap", "as_of", "state", "line"} <= set(f))
+        self.assertEqual(out["keepers"]["mine"][0]["adp"]["line"], "Experts: 5th-round price · costs a 7th")
+        self.assertEqual(out["draft"]["picks"][0]["adp"], 12.5)        # another section's "adp" is untouched
+
+
 class AdjustmentEffects(unittest.TestCase):
     """Owner, 6 Dec 2026: each adjustment shows its effect (% and a green/orange/red tone) and the
     teammates out by name; never its points, a factor's entry, a share or a weight."""

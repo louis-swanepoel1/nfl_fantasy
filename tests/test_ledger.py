@@ -1,4 +1,5 @@
 """Offline tests for the prediction ledger (scripts/ledger.py)."""
+import json
 import math
 import sys
 import tempfile
@@ -80,6 +81,33 @@ class Ledger(unittest.TestCase):
             self.assertTrue(rec["decisions"]["frozen"])
             # The lineup published before the first lock stands; post-lock builds can't change it.
             self.assertEqual(rec["decisions"]["lineup"], [{"slot": "WR", "player_id": "a"}])
+
+    def test_signals_record_each_adp_fetch(self):
+        """The experts' keeper price (scripts/adp.py): each new fetch is recorded point in time in the signals file;
+        a build that read the cache carries no "adp" key (build_board.write_signals)."""
+        import build_board as BB
+        a = {"season": 2027, "state": "ok", "fetched_at": "2027-02-15T04:10:00Z", "as_of": "2027-02-14",
+             "sources": 4, "n_rows": 2, "rows": {"a": 56.37, "b": 97.81}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "signals.json"
+            BB.write_signals(p, {"season": 2026, "week": 17}, {"adp": a})
+            sig = json.loads(p.read_text())
+            self.assertEqual(sig["adp"], a)
+            p.unlink()
+            BB.write_signals(p, {"season": 2026, "week": 17}, {})
+            self.assertFalse(p.exists())
+            ledger.update_signals(sig, Path(d), now=at("2027-02-15T04:20:00Z"))
+            ledger.update_signals(sig, Path(d), now=at("2027-02-15T16:20:00Z"))      # same fetch: kept once
+            b = dict(a, fetched_at="2027-02-16T04:10:00Z")                           # same list next day
+            ledger.update_signals(dict(sig, adp=b), Path(d), now=at("2027-02-16T04:20:00Z"))
+            c = dict(a, fetched_at="2027-02-17T04:10:00Z", rows={"a": 50.1}, n_rows=1, as_of="2027-02-16")
+            rec = ledger.update_signals(dict(sig, adp=c), Path(d), now=at("2027-02-17T04:20:00Z"))
+            book = rec["adp"]
+            self.assertEqual(len(book), 2)
+            self.assertEqual(book[0]["first_seen"], "2027-02-15T04:20:00Z")
+            self.assertEqual(book[0]["last_fetched_at"], "2027-02-16T04:10:00Z")
+            self.assertEqual(book[0]["rows"], {"a": 56.37, "b": 97.81})
+            self.assertEqual((book[1]["as_of"], book[1]["rows"]), ("2027-02-16", {"a": 50.1}))
 
     def test_signals_record_each_scrape_once_with_when_we_saw_it(self):
         sig = {"season": 2026, "week": 13, "experts_date": "2026-11-27", "experts_fetched_at": "2026-11-27T09:00:00Z",
