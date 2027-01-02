@@ -509,3 +509,19 @@ One note, not a correction. The check wrote ".github are identical to origin/mai
 PM commit after it (6c9580ed) adds `tests.test_adp` to the gate list in `.github/workflows/board.yml` (one line), so the
 head's diff does touch `.github`. Seven of the check's 11 breaks were not re-run (B1a, B1b, B4, B5, B6b, B8, B9): the task names B2 and the three
 build mutations; B3 (the 200-row rule) and B6a (attach moves value) are two of those three, and B7 was added.
+
+### pr_ready after items 4 and 5 and the summary
+
+`python3 scripts/dev/pr_ready.py --only tests.test_protocol`
+
+```
+gate: PASS | numpy: Ran 61 tests in 1.446s OK | no numpy: Ran 61 tests in 0.379s OK (skipped=4)
+docs: FAIL | missing lines and tokens: 33
+merge: PASS | no conflicts with origin/main
+```
+
+The docs line fails only because origin/main moved while this task ran: PR 180 merged at 13:41 SAST and added its
+rules text (33 lines and tokens such as `waivers.add_reason`, `reports/waiver_reasons.md`), which this branch, forked
+at 49b42b3d, does not hold. This branch changes no rules file (its whole diff is five files under `reports/`).
+`python3 scripts/dev/docs_check.py --base 49b42b3d` prints `missing lines and tokens: 0`. Bringing main in is the chief
+of staff's step (workers never merge).
