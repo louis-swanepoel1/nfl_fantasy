@@ -1310,7 +1310,9 @@ class ImportanceIsBounded(unittest.TestCase):
             return {**{w: 0.01 for w in range(max(first, fixtures.WEEK + 1), waivers.LAST_REG_WEEK + 1)},
                     **{w: v for w, v in real_sg(dc, drop_id, add, first).items() if v}}
         gate = waivers.plays_for_me if listing else (lambda r: bool(r.get("importance")))
+        # The pool's token rows model the list before 1 Jan 2027 too (every row has a reason, none a gamble).
         with mock.patch.object(waivers, "plays_for_me", gate), \
+                mock.patch.object(waivers, "add_reason", lambda *a, **k: {"kind": "start_now", "text": "", "to": ""}), \
                 mock.patch.object(waivers, "start_week_gain", sg or token), \
                 mock.patch.dict(fixtures.PLAYERS, more), mock.patch.dict(fixtures.GSIS, {q: f"00-00{int(q):05d}" for q in more}), \
                 mock.patch.dict(fixtures.USAGE, cls.USAGE if pool else {}), \
