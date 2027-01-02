@@ -1,0 +1,97 @@
+{
+ "id": "r1-check",
+ "checker": "fresh independent checker on Opus (the Fable call failed; owner 26 Dec 2026: \"Carry on on Opus (Recommended)\")",
+ "boards": "12, frozen Week 17 snapshot (final week), clock 2026-12-29T16:00Z; before = clean checkout 8299ba61 (rebuilt, identical to Task 1's before), after = clean checkout 4622dd78 (identical to Task 2's after). A build from the worktree itself differs (ignored private assets: sim/range/returns/keepers params), so both sides were built from clean checkouts.",
+ "miss_size_pick_right": "exactly 0: no numeric leaf on any of the 12 boards changed",
+ "primary_reason_gate": {
+  "verdict": "FAIL (part 1 as written)",
+  "p1": "FAIL: 136 listed K/DEF stream/ROS table rows carry kind gamble and lead with 'Gamble'; 13 adds, 13 plan steps, 18 advised K/DEF rows, 9 claim suggestions pass",
+  "p2": "PASS (no gamble rows on this snapshot; demotion path not exercised)",
+  "p3": "PASS: 0 hits on 12 boards (before 787 rendered hits)",
+  "p4": "PASS: all numbers, bids, drops, importance identical; only texts, add_reason, final_week, gamble and questionable_add.for/p_play added; 9 after_kickoff text blocks removed"
+ },
+ "mutations": {
+  "caught": 7,
+  "of": 10,
+  "tests": "Python mutants vs tests.test_waiver_rules + tests.test_suggestions; page mutants vs test_page.Page.test_waiver_rows_lead_with_their_reason + test_plan_board (full tests.test_page baseline timed out at 1500 s on the loaded machine)",
+  "rows": {
+   "N1 no reason reads start_now": "caught",
+   "N2a add_reason final-week guard dropped": "MISSED",
+   "N2b ROS words in claim why": "caught",
+   "N2c page FINAL_WK ignored": "caught",
+   "N3a on_list accepts gamble": "caught",
+   "N3b build_plan keeps gamble": "MISSED",
+   "N3c claim suggestion keeps gamble": "caught",
+   "N3d page isGamble always false": "MISSED",
+   "N4 claim without reason lead": "caught",
+   "N4b page row without reason lead": "caught"
+  }
+ },
+ "blocking": [
+  {
+   "id": "B1",
+   "where": "scripts/waivers.py:4255 (K/DEF stream/pivot add_reason) and index.html K/DEF stream/ROS tables",
+   "finding": "Primary part (1) fails as written: every listed K/DEF row must have a non-gamble reason, but 136 table rows read 'Gamble \u00b7'. Some of them out-project my own (roster 4 kicker table: Zvada 8.7 'Gamble' vs Reichard 8.6), the exact question the owner asked ('This player would not start, would he? If he would, state that as the reason').",
+   "scenario": "Roster 4, Week 17: Kicker 'STREAM THIS WEEK' lists Zvada 8.7, Smyth 8.4 ... each 'Gamble \u00b7 vs X'.",
+   "fix": "List only K/DEF rows with a reason in the stream/ROS tables (the rest under the gamble list or a 'Gamble (N)' fold), or have the PM rule that the spec's 'K/DEF row' means the advised/planned rows; and state why an out-projecting row is not a start (the start bar) rather than 'Gamble'."
+  },
+  {
+   "id": "B2",
+   "where": "scripts/waivers.py:2161-2163 (claim_plan pivot why) and :4198-4199 (pivot advice)",
+   "finding": "In the final week the K/DEF words print the ros (mean) figure as 'This week', contradicting the row's This week number; the branch changed the label from 'Rest of season' to 'This week' without changing the number.",
+   "scenario": "Roster 4: Bills step why 'This week 12.5 vs 8.2 for Bengals', advice 'Switch to Bills: 12.5 vs 8.2 this week'; the same row's tile reads 11.5 This week (this_week 11.5, ros 12.5).",
+   "fix": "In the final week use this_week vs my this_week in both texts (text only; no number changes)."
+  },
+  {
+   "id": "B3",
+   "where": "scripts/waivers.py:2705 (build_plan gamble filter)",
+   "finding": "Deleting the filter fails no test (mutant N3b survives), so a gamble can become the plan's claim step on Your moves; the suggestion filter hides only the suggestion. CLAUDE.md Tests: deliberately breaking a rule must fail a test.",
+   "scenario": "A gamble row with the top value_dollars: plan_top picks it, the step shows under Your moves with a bid.",
+   "fix": "Add a build_plan test with a gamble row that would win plan_top."
+  }
+ ],
+ "non_blocking": [
+  {
+   "id": "N1",
+   "where": "scripts/waivers.py:2608 and :4434",
+   "finding": "add_reason's final_week guard on start_week is untested (N2a). It is redundant when week/last are passed, but block rows call add_reason(row, final) without week/last, so a starter-soon block row in the final week would read 'Starts Week 18 ...'.",
+   "scenario": "Final week, a block row with importance class 'starter soon' and a later start week."
+  },
+  {
+   "id": "N2",
+   "where": "index.html:2393 (isGamble) / addsCard gambleIds",
+   "finding": "The page's own gamble filter on targets is untested (N3d): gambleIds already holds w.gamble ids, so isGamble only matters for a gamble target beyond GAMBLE_MAX 6 or absent from w.gamble.",
+   "scenario": "Seven gamble rows: the 7th, if ever on targets, would be a Best add with the mutation."
+  },
+  {
+   "id": "N3",
+   "where": "tests/test_page.py",
+   "finding": "The full tests.test_page baseline did not finish in 1500 s on this shared machine; narrow page tests were used for the mutation run."
+  },
+  {
+   "id": "N4",
+   "where": "reports/owner_decisions.jsonl",
+   "finding": "The owner's 1 Jan 2027 decision is still not a line in the worktree or origin/main decisions file."
+  },
+  {
+   "id": "N5",
+   "where": "snapshot",
+   "finding": "This Week 17 snapshot has no skill-position gamble row, no stash and no block, so the demotion path, stash and block reasons are covered only by tests, not by the 12 boards."
+  }
+ ],
+ "review_clean": [
+  "no player-specific code (names only in docstrings)",
+  "start/cover logic reuses importance weeks and stash_cover (cover_reason shared with stash_next)",
+  "no projection, bid, bar or drop cost changed on 12 boards",
+  "final week from waivers.last_week, no hard-coded 17",
+  "no 'slot' or 'if he plays' in new text; 204 texts, 0 over 140 characters",
+  "index.html changes only in Waivers functions and the Waivers quips; no This week rows, keepers, model code, switches, data/models or workflows touched",
+  "no owner-decision conflict: retiring rule 8's bench-depth $1 step follows the 1 Jan line ('If no reason, it's a gamble') and 11 Dec (covering a starter in doubt is no waiver need)"
+ ],
+ "files": {
+  "scores": "/tmp/claude-0/s/411218860976/scratchpad/wreason/chk/score.json",
+  "diff": "/tmp/claude-0/s/411218860976/scratchpad/wreason/chk/diff2.txt",
+  "mutations": "/tmp/claude-0/s/411218860976/scratchpad/wreason/chk/mut2.log",
+  "rendered": "/tmp/claude-0/s/411218860976/scratchpad/wreason/chk/pg_check.json"
+ }
+}

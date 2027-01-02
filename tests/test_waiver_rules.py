@@ -268,3 +268,189 @@ class WaveTwoSlots(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Every waiver needs a reason (owner, 1 Jan 2027: "Every waiver needs a reason. If no reason, it's a "gamble".
+# Also, no more weeks after this one."): waivers.add_reason, the gamble demotion and the final week's words.
+# ---------------------------------------------------------------------------
+import re  # noqa: E402
+
+import suggestions  # noqa: E402
+
+LATER = re.compile(r"/wk|a week|rest of season|playoff|W1[8-9]|Week 1[8-9]", re.I)
+
+
+def _wk(week, starts, replaces=(), gain=2.0):
+    return {"week": week, "starts": starts, "p_start": 1.0 if starts else 0.0, "gain": gain if starts else 0.0,
+            "replaces": list(replaces) if starts else [], "fills_hole": False}
+
+
+def _row(cls, weeks=(), replaces_now=(), pos="WR", name="Tutu Turpin", **extra):
+    return {"player_id": "9", "name": name, "pos": pos,
+            "importance": {"class": cls, "replaces_now": list(replaces_now), "weeks": list(weeks),
+                           "gain_wk": 2.0, "pts_over_lineup": 2.0, "value_dollars": 3.0}, **extra}
+
+
+class AddReason(unittest.TestCase):
+    def test_start_now_names_whom_he_beats(self):
+        r = waivers.add_reason(_row("starter now", [_wk(17, True, ["Jaylen Waddle"])], ["Jaylen Waddle"]))
+        self.assertEqual((r["kind"], r["text"], r["to"]), ("start_now", "Starts at WR over Waddle", "to start over Waddle"))
+
+    def test_start_now_empty_spot(self):
+        r = waivers.add_reason(_row("starter now", replaces_now=["empty TE"], pos="TE"))
+        self.assertEqual((r["kind"], r["text"]), ("start_now", "Fills the empty TE"))
+
+    def test_later_week_start_bye_and_absence_cover(self):
+        row = _row("starter soon", [_wk(15, False), _wk(16, True, ["Cooper Kupp"])])
+        r = waivers.add_reason(row, week=15, last=17)
+        self.assertEqual((r["kind"], r["text"]), ("start_week", "Starts Week 16 over Kupp"))
+        mine = [{"id": "1", "name": "Chris Olave", "pos": "WR", "slot": "WR", "byes": [16], "starter": True},
+                {"id": "2", "name": "Puka Nacua", "pos": "WR", "slot": "WR", "byes": [], "starter": True}]
+        bye = waivers.add_reason(row, week=15, last=17, cover=lambda w, x: waivers.cover_reason(
+            "WR", w, x, mine, {"1": {15: 9.0}, "2": {15: 9.0, 16: 8.0}})[2])
+        self.assertEqual((bye["kind"], bye["text"]), ("bye_cover", "Covers Olave's bye Week 16"))
+        out = waivers.add_reason(row, week=15, last=17, cover=lambda w, x: waivers.cover_reason(
+            "WR", w, x, mine[1:], {"2": {15: 9.0}})[2])
+        self.assertEqual((out["kind"], out["text"]), ("absence_cover", "Fills in for Nacua, out Week 16"))
+
+    def test_auto_sub_keeper_block_gamble(self):
+        r = waivers.add_reason(_row("bench", auto_sub_for={"name": "DeVonta Smith", "p_play": 0.4}))
+        self.assertEqual((r["kind"], r["text"]), ("auto_sub", "Covers Smith (40% to play)"))
+        k = waivers.add_reason(_row("future", keeper={"round": 10, "keepable": True, "possible": True, "p_worth": 0.6}))
+        self.assertEqual((k["kind"], k["text"]), ("keeper", "Keeper: rd 10"))
+        b = waivers.add_reason(_row("bench", block_mark="Block: keeps Turpin from Daybreakers"))
+        self.assertEqual((b["kind"], b["text"]), ("block", "Blocks Daybreakers"))
+        g = waivers.add_reason(_row("bench"))
+        self.assertEqual((g["kind"], g["text"]), ("gamble", "Gamble"))
+        self.assertEqual(set(waivers.REASON_KINDS), {"start_now", "start_week", "bye_cover", "absence_cover",
+                                                     "auto_sub", "keeper", "block", "gamble"})
+
+    def test_start_leads_block(self):
+        r = waivers.add_reason(_row("starter now", replaces_now=["Jaylen Waddle"],
+                                    block_mark="Block: keeps Turpin from Daybreakers"))
+        self.assertEqual(r["kind"], "start_now")
+
+    def test_final_week_never_a_later_week(self):
+        row = _row("starter soon", [_wk(17, False), _wk(18, True, ["Cooper Kupp"])])
+        self.assertEqual(waivers.add_reason(row, final_week=True, week=17, last=17)["kind"], "gamble")
+        self.assertEqual(waivers.add_reason(row, week=17, last=17)["kind"], "gamble")   # after the last week
+        # A block row calls it without week/last: the final week alone must keep a later-week start out.
+        self.assertEqual(waivers.add_reason(row, final_week=True)["kind"], "gamble")
+        self.assertEqual(waivers.add_reason(row)["kind"], "start_week")
+
+    def test_starter_soon_on_the_chance_of_starting(self):
+        """bid_value.classify's "starter soon" also counts a week he is SOON_P+ to start with SOON_GAIN+ points, though
+        not a sure start: the reason reads that week, never Gamble (one definition for the class and the reason)."""
+        import bid_value
+        wk = {"week": 16, "starts": False, "p_start": bid_value.SOON_P, "gain": bid_value.SOON_GAIN,
+              "replaces": ["Cooper Kupp"], "fills_hole": False}
+        self.assertEqual(bid_value.classify([_wk(15, False), wk], 15, False), "starter soon")
+        r = waivers.add_reason(_row("starter soon", [_wk(15, False), wk]), week=15, last=17)
+        self.assertEqual((r["kind"], r["text"]), ("start_week", "Starts Week 16 over Kupp"))
+        weak = {**wk, "gain": bid_value.SOON_GAIN - 0.1}
+        self.assertEqual(waivers.add_reason(_row("starter soon", [weak]), week=15, last=17)["kind"], "gamble")
+
+
+class PlanNeverClaimsAGamble(unittest.TestCase):
+    def test_build_plan_drops_gambles_before_choosing(self):
+        """build_plan's QB/RB/WR/TE step is chosen from reasoned rows only: a gamble never reaches plan_top."""
+        from unittest import mock
+        seen = []
+
+        class Chosen(Exception):
+            pass
+
+        def top(rows, imp_of=None):
+            seen.extend(r["player_id"] for r in rows)
+            raise Chosen
+
+        g = {**_row("bench", name="Gus Gamble"), "player_id": "1", "add_reason": dict(waivers.GAMBLE)}
+        s = {**_row("starter now", replaces_now=["X Y"]), "player_id": "2",
+             "add_reason": {"kind": "start_now", "text": "Starts at WR over Y", "to": "to start over Y"}}
+        with mock.patch.object(waivers, "plan_top", side_effect=top):
+            with self.assertRaises(Chosen):
+                waivers.build_plan({"faab_left": 100, "final_week": True}, [], [g, s], {})
+        self.assertEqual(seen, ["2"])
+
+
+def _board(steps, final=True, **w):
+    return {"week": 17, "generated_at": "2026-12-29T16:00:00Z", "players": [],
+            "waivers": {"final_week": final, "plan": {"steps": steps}, **w}}
+
+
+def _turpin_step(reason, gain_ros=0.0, cls="starter now"):
+    return {"kind": "claim", "order": 1, "fallback_of": None, "bid": 1, "likely": 1,
+            "add": {"id": "9", "name": "Tutu Turpin", "pos": "WR"}, "drop": {"id": "8", "name": "Jalen Price"},
+            "importance": {"class": cls}, "gain_week": 2.4, "gain_ros": gain_ros, "this_week_only": True,
+            "add_reason": reason}
+
+
+class ClaimSuggestionReason(unittest.TestCase):
+    def test_turpin_claim_leads_with_the_reason(self):
+        row = _row("starter now", [_wk(17, True, ["Jaylen Waddle"])], ["Jaylen Waddle"])
+        out = suggestions.waivers_plan(_board([_turpin_step(waivers.add_reason(row, final_week=True))]))
+        self.assertEqual(out[0]["text"], "Claim Turpin for $1 to start over Waddle; drop Price")
+        self.assertLessEqual(len(out[0]["text"]), 140)
+        self.assertNotIn("slot", (out[0]["text"] + out[0]["why"]).lower())
+
+    def test_a_switch_replaces_the_one_it_drops(self):
+        """A K/DEF switch whose reason names the drop reads "to replace Bengals", never "to start over and drop"."""
+        self.assertEqual(suggestions.claim_words("Claim Bills for $2", "to start over Bengals", "Bengals"),
+                         "Claim Bills for $2 to replace Bengals")
+
+    def test_after_kickoff_drops_this_weeks_reason(self):
+        """Once his game kicks off he helps from next week: the later claim never says he starts over anyone now."""
+        row = _row("starter now", [_wk(16, True, ["Jaylen Waddle"])], ["Jaylen Waddle"])
+        st = _turpin_step(waivers.add_reason(row), gain_ros=1.2)
+        st["this_week_only"] = False
+        st["add"]["kickoff_utc"] = "2027-01-03T18:00:00Z"
+        out = suggestions.waivers_plan(_board([st], final=False))
+        self.assertEqual(out[0]["text"], "Claim Turpin for $1 to start over Waddle; drop Price")
+        self.assertEqual(out[0]["after_kickoff"]["text"], "Claim Turpin for $1, drop Price")
+
+    def test_gamble_is_never_a_claim(self):
+        g = waivers.add_reason(_row("bench"))
+        self.assertEqual(suggestions.waivers_plan(_board([_turpin_step(g, cls="bench")])), [])
+        r = {**_row("bench"), "add_reason": g}
+        r["importance"]["gain_wk"] = 3.0
+        self.assertFalse(waivers.on_list(r, claim_id="9"))
+        self.assertTrue(waivers.on_list({**r, "add_reason": waivers.add_reason(_row("starter now",
+                                                                                     replaces_now=["X Y"]))}))
+
+
+class FinalWeekWords(unittest.TestCase):
+    def test_claim_and_no_move_words_say_this_week_only(self):
+        row = _row("starter now", replaces_now=["Jaylen Waddle"])
+        texts = []
+        for x in suggestions.waivers_plan(_board([_turpin_step(waivers.add_reason(row), gain_ros=1.3)])):
+            texts += [x["text"], x["why"], str(x.get("after_kickoff") or "")]
+        for w_ in ({"best_unclaimed": {"name": "Tutu Turpin", "gain": 1.2, "drop": "Jalen Price"}}, {}):
+            for x in suggestions.waivers_plan(_board([], **{"plan": {"steps": [], **w_}})):
+                texts += [x["text"], x["why"]]
+        for x in suggestions.waivers_plan(_board([], **{"plan": {"steps": [], "decided": "no_stakes"}})):
+            texts += [x["text"], x["why"]]
+        texts.append(waivers.gain_span(1.2, "Price", True))
+        self.assertTrue(texts)
+        for t in texts:
+            self.assertIsNone(LATER.search(t), t)
+        self.assertEqual(waivers.gain_span(1.2, "Price", False), "+1.2 a week over Price for the rest of the season")
+        self.assertEqual(suggestions.gain_words(2.0, 1.0, True), ["+2.0 this week"])
+
+    def test_final_week_from_league_settings(self):
+        class Inp:
+            week = 17
+            league = {"settings": {"playoff_week_start": 15, "playoff_teams": 6}}
+        self.assertTrue(waivers.final_week(Inp))
+        Inp.week = 16
+        self.assertFalse(waivers.final_week(Inp))
+
+
+class FinalWeekNumbersAreThisWeeks(unittest.TestCase):
+    def test_no_rest_of_season_figure_under_this_week(self):
+        """A text that says "this week" prints this week's number, never the rest-of-season mean (ros, my_ros): in the
+        final week the K/DEF step why and the switch advice once read "This week 12.5" for a row showing 11.5."""
+        src = (Path(__file__).resolve().parents[1] / "scripts" / "waivers.py").read_text().splitlines()
+        bad = [f"{i}: {ln.strip()}" for i, ln in enumerate(src, 1)
+               if re.search(r"this week", ln, re.I) and re.search(r"f[\"'].*\{[^}]*\[['\"](?:my_)?ros['\"]\]", ln)]
+        self.assertEqual(bad, [])

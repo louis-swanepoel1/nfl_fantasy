@@ -148,7 +148,9 @@ def board(kind: str = "pre") -> dict:
                 "components": {"sacks": 2.1, "int": 0.6, "fum_rec": 0.4}, "opp_line": {"out": []}, "defense": {}} if kd == "defense" else None
         this = {**base, "player_id": f"{kd[0]}1", "name": f"Played {kd.title()}", "team": team, "opp": "BBB", "home": True, "opp_week": b["week"],
                 "availability": {"status": "waivers", "clears_sast": "Wed 14 Oct 16:06", "kickoff_utc": EARLY},
-                "this_week": None, "ros": 7.7, "playoff_avg": 7.0, "bid": {"suggested": 0, "likely": 0}}
+                "this_week": None, "ros": 7.7, "playoff_avg": 7.0, "bid": {"suggested": 0, "likely": 0},
+                # A listed row has a reason (owner, 1 Jan 2027: a reason-less K/DEF is named once as a Gamble, not listed).
+                "add_reason": {"kind": "start_week", "text": "Starts over Mine", "to": "to start over Mine"}}
         nxt = {**this, "player_id": f"{kd[0]}2", "name": f"Later {kd.title()}", "opp": "CCC", "opp_week": b["week"] + 1,
                "ros_from_week": b["week"] + 1}
         if card:
