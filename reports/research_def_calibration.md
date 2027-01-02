@@ -417,3 +417,48 @@ gate: PASS | numpy: Ran 61 tests in 1.042s OK | no numpy: Ran 61 tests in 0.345s
 docs: PASS | missing lines and tokens: 0
 merge: PASS | no conflicts with origin/main
 ```
+
+## 5. Project manager's review (2 Jan 2027)
+
+Checked against the files, not the workers' summaries.
+
+- **Scorer re-run** (`python3 scripts/dev/defcalib/score.py`, 5 s from the cached control): the rebuilt `score`
+  section differs from the committed JSON in the `made` timestamp only. Primary `season_drift_shift`, read from
+  `protocol.verdict`'s own dict: `adopt: false`, `path: null`; pooled 5.1495 → 5.1500, −0.0006 points, z −0.87
+  (6,617 rows, 14 seasons); wins or ties 2 of 6; targeted rows z −0.84 (n 375); blocking reasons "2025 clearly
+  worse (z −2.05)" and "2026 clearly worse (z −3.16)"; pick-right change 0 on 65,801 pairs; `primary_passes: false`.
+- **Registry:** 5 register lines at 11:16:58 UTC (one primary), 5 result lines from 11:26 and 11:32 UTC, so the
+  registration precedes every score.
+- **Every variant is in the report:** the primary, the primary on the registered 7-point grid, `drift_unshrunk`,
+  `fit_median_def`, `calib_def_edges`, `live_walk_gap`. Two diagnostics read "adopt" on the sound path by the rule
+  alone although their pooled gain is negative (`fit_median_def` −0.04%, "adopt with guard" for 2024 at z −2.53;
+  `calib_def_edges` −0.07%, "adopt"). Both were registered as never adoptable and neither is proposed: level with
+  today's number is what the sound path lets through, and neither lowers the miss or changes a pick.
+- **Switches:** none touched. `scripts/own_model.py`, `scripts/protocol.py`, `scripts/derived_kdef.py`,
+  `scripts/delivery.py` and all of `data/` are byte-identical to origin/main. As served at this commit: DEF fit
+  mean + shift, `CALIB_MODE` interp, `CALIB_EDGES` (3, 5, 7, 9, 12, 15, 20), DEF ridge 100, derived K/DEF priors
+  on (`NQ_VET_STARTS` 1), `data/own_switch.json` DEF on.
+- **Owner decisions:** origin/main's `reports/owner_decisions.jsonl` now has 102 lines against the worktree's 101
+  (the workers' "identical" was true when written). The new line (1 Jan 2027, waiver reasons) binds
+  `scripts/waivers.py`, `scripts/suggestions.py` and the Waivers page, none touched here, and changes no number in
+  this report. It ends "Builds run on Opus; no Fable research."; this research ran on Fable after the owner's
+  message of 2 Jan, "Fable tokens have reset". The brief's "Hold for Fable" (29 Dec) is in neither copy and is
+  cited from the brief only.
+- **Fresh checker:** no gaps. It rebuilt the control walk and both re-walked arms from committed code (max
+  difference 0.0 against the saved copies) and ran the full numpy-hidden gate (4,847 tests, OK, 104 skipped).
+- **No step ran on Opus.** Commit trailers name Fable 5.2, the session's model, not the brief's Opus 5.5.
+- **Verdict on the project: the registered primary fails; DEF does not read low; closed with no change.**
+- **pr_ready at review time** (`python scripts/dev/pr_ready.py --only tests.test_protocol`):
+
+  ```
+  gate: PASS | numpy: Ran 61 tests in 1.315s OK | no numpy: Ran 61 tests in 0.345s OK (skipped=4)
+  docs: FAIL | missing lines and tokens: 33
+  merge: PASS | no conflicts with origin/main
+  ```
+
+  The docs line fails only because origin/main moved after this branch was cut: PR 180 (waiver reasons) changed
+  `.claude/rules/waivers.md`, and the check reads this branch's older copy as 3 lines and 30 tokens "missing". This
+  branch changes no rules file (`git diff origin/main...HEAD` on `CLAUDE.md`, `BACKLOG.md`, `.claude/`,
+  `reports/rules_detail.md`: empty), and against its own base the check passes (`docs_check.py --base 49b42b3d`:
+  0 missing, exit 0). It clears once the branch is brought up to main; the merge has no conflicts. Not merged here
+  (agents do not merge).
