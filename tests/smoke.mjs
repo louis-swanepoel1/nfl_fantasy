@@ -2303,7 +2303,7 @@ try {
     {
       const W = board.waivers || {}, ifp = (r, k) => r && (r[k + "_if_plays"] ?? r[k]);
       const wv = (W.kicker || W.defense || (W.targets || []).length || (W.drop_candidates || []).length) ? await (async () => { await go("waivers"); return true; })() : false;
-      for (const k of wv ? ["kicker", "defense"] : []) {
+      for (const k of wv && !W.final_week ? ["kicker", "defense"] : []) {   // the final week shows this week only
         const m = (W[k] || {}).mine, P = m && PL[String(m.id)], r = P && P.ros;
         if (!r || ifp(r, "value") == null) continue;
         const txt = await page.$$eval("#waivers .meta", els => els.map(e => e.textContent.replace(/\s+/g, " ")).filter(t => t.startsWith("Yours:")).join(" | "));
@@ -2321,6 +2321,42 @@ try {
       if (wv) {
         const items = await page.$$eval("#waivers .item[data-drop]", els => els.map(e => [e.getAttribute("data-drop"), e.textContent.replace(/\s+/g, " ")]));
         for (const [nm, txt] of items) if (spare.has(nm) && /\d+\.\d\/wk(?! from)/.test(txt)) fail.push(`${scheme}/waivers: spare ${nm} reads its gain as a value: "${txt.slice(0, 100)}"`);
+      }
+    }
+    // ---- Every waiver needs a reason (owner, 1 Jan 2027: "Every waiver needs a reason. If no reason, it's a "gamble".
+    // Also, no more weeks after this one."; waivers.add_reason) ----
+    // Each Best adds row, Your moves step, block row and stash row opens with its add_reason.text; a gamble
+    // (waivers.gamble) is never a Best adds row and is listed under Players to gamble on, labelled "Gamble"; in the
+    // season's last week (waivers.final_week) the Waivers view and its suggestions never say a later week.
+    {
+      const W = board.waivers || {};
+      const R = {};
+      for (const r of [].concat(W.targets || [], W.blocks || [])) if (r && r.add_reason && r.add_reason.text) R[String(r.player_id)] = r.add_reason.text;
+      for (const s of [].concat((W.plan && W.plan.steps) || [])) if (s && s.add && s.add_reason && s.add_reason.text) { R[String(s.add.id)] ??= s.add_reason.text; R["p" + s.add.id] = s.add_reason.text; }
+      for (const q of W.stash_next || []) if (q && q.add_reason && q.add_reason.text) R["s" + q.id] = q.add_reason.text;
+      const G = (W.gamble || []).filter(g => g && g.name);
+      if (Object.keys(R).length || G.length || W.final_week) {
+        await go("waivers");
+        const leads = await page.$$eval("#adds details.row[data-pid] > summary .who > .meta, #plan li.plan-step[data-pid] .rsnline, #blocks .blockrow[data-pid] .meta, #stashnext details.gbrow[data-stash] .gbwhy",
+          els => els.map(e => { const h = e.closest("[data-pid],[data-stash]"); return [h.matches("li.plan-step") ? "p" + h.dataset.pid : h.dataset.pid ? h.dataset.pid : "s" + h.dataset.stash, e.textContent.replace(/\s+/g, " ").trim()]; }));
+        // A this-week reason gives way to "Kicked off" once his game has started (the page's leadReason).
+        for (const [id, txt] of leads) if (R[id] && !txt.startsWith(R[id]) && !txt.startsWith("Kicked off")) fail.push(`${scheme}/waivers: a waiver row doesn't lead with its reason "${R[id]}": "${txt.slice(0, 100)}"`);
+        const addIds = new Set(await page.$$eval("#adds details.row[data-pid]", els => els.map(e => e.dataset.pid)));
+        const spikeTxt = await page.$$eval("#spikes .gamble", els => els.map(e => e.textContent.replace(/\s+/g, " ")));
+        for (const g of G) {
+          if (addIds.has(String(g.player_id))) fail.push(`${scheme}/waivers: gamble ${g.name} is a Best adds row`);
+          if (!spikeTxt.some(t => t.includes(g.name) && t.includes("Gamble"))) fail.push(`${scheme}/waivers: gamble ${g.name} isn't under Players to gamble on, labelled "Gamble"`);
+        }
+        if (W.final_week) {
+          const LATER = /\/wk|a week|rest of season|playoff|W1[89]|Week 1[89]/i;
+          await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = true; }));
+          const all = await page.evaluate(() => document.querySelector("main > .view:not([hidden])").textContent.replace(/\s+/g, " "));
+          const m = all.match(LATER);
+          if (m) fail.push(`${scheme}/waivers: the final week says a later week: "…${all.slice(Math.max(0, m.index - 50), m.index + 40)}…"`);
+          const sg = ((board.suggestions || {}).waivers || []).flatMap(s => [s.text, s.why, s.after_kickoff && s.after_kickoff.text, s.after_kickoff && s.after_kickoff.why]).filter(Boolean);
+          for (const t of sg) if (LATER.test(t)) fail.push(`${scheme}/waivers: a final-week waiver suggestion says a later week: "${t}"`);
+          await page.evaluate(() => document.querySelectorAll("main > .view:not([hidden]) details").forEach(d => { d.open = false; }));
+        }
       }
     }
     for (const Q of expect.same || []) {

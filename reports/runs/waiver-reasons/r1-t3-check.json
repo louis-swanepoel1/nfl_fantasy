@@ -1,0 +1,8 @@
+{
+ "id": "t3-check",
+ "status": "done",
+ "commits": [
+  "df593140"
+ ],
+ "summary": "Primary reason_gate: FAIL as written, on part 1 only. Part 1: 136 listed K/DEF stream/ROS table rows read 'Gamble'. All 13 Best adds, 13 plan steps, 18 advised K/DEF rows and 9 claim suggestions lead with a non-gamble reason. Parts 2, 3 and 4 PASS: no gambles in adds, steps or claims; 0 banned-phrase hits on 12 boards (787 before); every number, bid, drop and importance value identical. MAE and pick-right deltas are exactly 0. Mutations: 7 of 10 caught (N2a, N3b and N3d missed). Blocking: B1 K/DEF Gamble rows (some out-project mine: Zvada 8.7 vs Reichard 8.6); B2 final-week K/DEF words print ros 12.5 as 'This week' while the row shows 11.5 (waivers.py:2161, :4198); B3 the build_plan gamble filter (waivers.py:2705) is untested. Ran on Opus because the Fable call failed (owner 26 Dec: 'Carry on on Opus'). Records: reports/runs/waiver-reasons/r1-check.json, registry results."
+}

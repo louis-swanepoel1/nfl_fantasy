@@ -495,6 +495,106 @@ class Page(unittest.TestCase):
         w["stash_next"] = []
         self.render(b, "stash next empty", {"exact": {"#stashnext": 0}})
 
+    @staticmethod
+    def reasons_board(final: bool = True) -> dict:
+        """The fixture board, built as the season's last week when final (waivers.last_week patched to the fixture's
+        week, so the build's own words are the final week's), with one demoted row in waivers.gamble (a copy of the
+        first target, add_reason "Gamble", never in targets or the plan) and one block row with its reason."""
+        import waivers
+        if final:
+            with mock.patch.object(waivers, "last_week", return_value=fixtures.WEEK):
+                b = build_board(fixtures.inputs())
+        else:
+            b = build_board(fixtures.inputs())
+        # Today's clock: the fixture's week is read as now (every ISO time moved by the same amount), so its games are
+        # still to come and the rows are this week's, not kicked off.
+        import re
+        shift = datetime.now(timezone.utc) - timedelta(hours=1) - fixtures.inputs().now
+        iso = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$")
+
+        def move(o):
+            if isinstance(o, dict):
+                return {k: move(v) for k, v in o.items()}
+            if isinstance(o, list):
+                return [move(v) for v in o]
+            if isinstance(o, str) and iso.match(o):
+                t = datetime.strptime(o.replace("Z", "") + ("" if o.count(":") == 2 else ":00"), "%Y-%m-%dT%H:%M:%S")
+                return (t.replace(tzinfo=timezone.utc) + shift).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return o
+        b = move(b)
+        w = b["waivers"]
+        assert w.get("final_week") is final, w.get("final_week")
+        t0 = w["targets"][0]
+        g = copy.deepcopy(t0)
+        g.update(player_id="977", name="Gambler Gus", add_reason=dict(waivers.GAMBLE))
+        w["gamble"] = [g]
+        w["targets"].append(copy.deepcopy(g))    # an older board may still list him: the page keeps him out of Best adds
+        drop = t0.get("drop") or {}
+        w["blocks"] = [{"player_id": "978", "name": "Blocky Bo", "pos": "RB", "team": "NO", "bid": 1,
+                        "mark": "Block: keeps Bo from Daybreakers", "drop": {"id": drop.get("player_id"), "name": drop.get("name")},
+                        "add_reason": {"kind": "block", "text": "Blocks Daybreakers", "to": "to block Daybreakers"}}]
+        return b
+
+    def test_waiver_rows_lead_with_their_reason(self):
+        """Owner, 1 Jan 2027 ("How is this a suggested waiver? This player would not start, would he? If he would, state
+        that as the reason. Every waiver needs a reason. If no reason, it's a "gamble". Also, no more weeks after this
+        one."): every Best adds row, Your moves step and block row opens with waivers.add_reason's text (smoke.mjs, on
+        every board); the gamble row is under Players to gamble on, labelled Gamble, never a Best add; in the season's
+        last week the Waivers view and its suggestions say no later week (no /wk, a week, rest of season, playoff,
+        W18, Week 18), its tap tiles drop Rest of season/wk and Playoff avg, and the step reads this week's gain only."""
+        b = self.reasons_board(final=True)
+        t0, s0 = b["waivers"]["targets"][0], b["waivers"]["plan"]["steps"][0]
+        self.render(b, "waiver reasons, final week", {
+            "text": {"#adds details.row > summary .who > .meta": [t0["add_reason"]["text"], " this week"],
+                     "#plan .rsnline": [s0["add_reason"]["text"] + " · " + f"+{s0['gain_week']:.1f} this week"],
+                     "#spikes .gamble": ["Gambler Gus", "Gamble"], "#blocks .blockrow .meta": ["Blocks Daybreakers"]},
+            "notext": {"#adds": ["Gambler Gus", "Rest of season/wk", "Playoff avg"], "#plan": ["/wk"]},
+            "exact": {"#spikes .gamble": 1}})
+        # An ordinary week keeps its rest-of-season words; the reason still leads and the gamble is still listed.
+        b = self.reasons_board(final=False)
+        t0 = b["waivers"]["targets"][0]
+        self.render(b, "waiver reasons, a regular week", {
+            "text": {"#adds details.row > summary .who > .meta": [t0["add_reason"]["text"], "/wk"], "#spikes .gamble": ["Gamble"]},
+            "notext": {"#adds": ["Gambler Gus"]}})
+        # A gamble with no spikes still shows the section.
+        b["waivers"]["spikes"] = []
+        self.render(b, "waiver reasons, gambles only", {"text": {"#spikes .gamble": ["Gambler Gus", "Gamble"]}})
+
+    def test_kdef_tables_list_only_reasoned_rows(self):
+        """Owner, 1 Jan 2027 ("Every waiver needs a reason"): a K/DEF free agent with no reason (add_reason Gamble: he
+        wouldn't start over mine) is never a table row; the tables list the reasoned ones and name the rest once,
+        "Gamble: G. Kicky"."""
+        import waivers
+        b = self.reasons_board(final=True)
+        k = b["waivers"].get("kicker") or {}
+        self.assertTrue(k.get("stream"), "fixture board has no kicker stream")
+        ok = copy.deepcopy(k["stream"][0])
+        ok.update(player_id="981", name="Reason Rex", add_reason={"kind": "start_now", "text": "Starts at K over Mine",
+                                                                  "to": "to start over Mine"})
+        gam = copy.deepcopy(ok)
+        gam.update(player_id="982", name="Gamble Kicky", add_reason=dict(waivers.GAMBLE))
+        k["stream"], k["pivot"] = [ok, gam], [copy.deepcopy(gam)]
+        self.render(b, "K/DEF gambles named, not listed", {
+            "text": {"table.mini": ["Reason Rex", "Starts at K over Mine"], ".kdgam": ["Gamble: G. Kicky"]},
+            "notext": {"table.mini": ["Gamble Kicky"]}})
+
+    @on_purpose
+    def test_waiver_reason_rules_are_load_bearing(self):
+        """Deliberately breaking each rule fails the smoke test: the reason no longer leading a Best adds row, a gamble
+        rendered as a Best add, and the final week's "/wk" back on a row."""
+        html = (ROOT / "index.html").read_text()
+        lead = "const rsn = addReason(x) && leadReason(x, r.gone);"
+        self.assertEqual(html.count(lead), 1)
+        gam = "const gambleIds = new Set("
+        self.assertEqual(html.count(gam), 1)
+        unit = 'unit: WK_UNIT(),'
+        self.assertEqual(html.count(unit), 1)
+        for name, page in (("reason not leading", lambda h: h.replace(lead, 'const rsn = "";', 1)),
+                           ("gamble in Best adds", lambda h: h.replace(gam, "const gambleIds = new Set([]) || new Set(", 1)),
+                           ("final week says /wk", lambda h: h.replace(unit, 'unit: "/wk",', 1))):
+            out = self.run_smoke(self.reasons_board(final=True), name, {}, page=page)
+            self.assertNotEqual(out.returncode, 0, f"{name}: the smoke test passed a deliberately broken page")
+
     def test_full_board(self):
         b = build_board(fixtures.inputs())
         b["generated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -3457,14 +3557,17 @@ class Page(unittest.TestCase):
                                    "drop": {"id": bench["id"], "name": bench["name"], "pos": bench["pos"]}, "bid": None,
                                    "this_week": 12.0, "gain_week": 3.5, "gain_ros": None, "this_week_only": True, "why": "Stream"})
         b["suggestions"] = SG.suggestions(b)
-        self.assertEqual(b["suggestions"]["waivers"][0]["text"], "Add Gainwell now, drop " + step["drop"]["name"].split()[-1])
+        # Every claim leads with its reason (owner, 1 Jan 2027: waivers.add_reason's "to").
+        self.assertEqual(b["suggestions"]["waivers"][0]["text"],
+                         f"Add Gainwell now {step['add_reason']['to']}; drop " + step["drop"]["name"].split()[-1])
         return b
 
     WAIVERS_KICKED = {
         "text": {"#sugg-waivers": ["Claim Gainwell at the next run"], "#plan": ["Claim Kenny Gainwell"],
-                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"]},
+                 "#adds": ["Kicked off"], "#adds details.row[data-pid='21'] > summary": ["free now", "Free"],
+                 "#adds details.row[data-pid='20'] > summary .who > .meta": ["Kicked off ·"]},
         "notext": {"#waivers": ["Add Gainwell now", "Add Kenny Gainwell now", "Delta Dragons", "Dragons"],
-                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now"],
+                   "#adds details.row[data-pid='20'] > summary": ["Free", "free now", "Add now", "Starts at"],
                    # opened, his row says nothing about this week: not "Starts now", not this week's start
                    "#adds details.row[data-pid='20'] .rowbody": ["Starts now", "This week", "starts W5"]}}
 

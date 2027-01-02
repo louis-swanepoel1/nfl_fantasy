@@ -970,8 +970,30 @@ def waiver_item(b: dict, text: str, why: str, priority: int, kind: str, players,
     return item(text, why, priority, kind, players, **extra)
 
 
+def gain_words(gain_week, gain_ros, final: bool = False, from_txt: str = "", later_only: bool = False) -> list[str]:
+    """A claim's gain in words: "+2.1 this week", "+0.8 a week rest of season" (or from a later week). In the
+    season's last week (waivers.final_week; owner, 1 Jan 2027: "no more weeks after this one") only this week."""
+    out = []
+    if num(gain_week) is not None and not later_only:
+        out.append(f"{gain_week:+.1f} this week")
+    if num(gain_ros) is not None and not final:
+        out.append(f"{gain_ros:+.1f} a week {from_txt or 'rest of season'}")
+    return out
+
+
+def claim_words(verb: str, to: str | None, drop: str | None) -> str:
+    """"Claim Turpin for $1 to start over Waddle; drop Price": the action, its reason (waivers.add_reason's
+    "to"), then the drop. Without a reason the old ", drop Price"."""
+    if to and drop and to.endswith(f" over {drop}"):     # a K/DEF switch replaces the one it drops: "to replace Bengals"
+        return f"{verb} to replace {drop}"
+    if to:
+        return f"{verb} {to}" + (f"; drop {drop}" if drop else "")
+    return f"{verb}, drop {drop}" if drop else verb
+
+
 def waivers_plan(b: dict) -> list[dict]:
     w = b.get("waivers") or {}
+    final = bool(w.get("final_week"))
     plan = w.get("plan") if isinstance(w.get("plan"), dict) else None
     if plan is None:
         return []
@@ -981,17 +1003,19 @@ def waivers_plan(b: dict) -> list[dict]:
     if plan.get("decided") == "no_stakes" and not steps:
         why = (plan.get("decided_why") or "this week decides none of your goals")
         return [item("No moves needed this week", why[0].upper() + why[1:]
-                     + "; no pickup adds enough for the weeks you still play", 2, "waivers_none")]
+                     + ("" if final else "; no pickup adds enough for the weeks you still play"), 2, "waivers_none")]
     if plan.get("decided") and not steps:
         won = plan["decided"] == "won"
         res = matchup_result(b) if matchup_state(b) in ("settled", "over") else None
         if res:
             # Settled: the result is a fact, not a chance (owner, 21 Dec 2026).
             return [item("No pickup can change this week" if res != "won" else "No moves needed this week",
-                         f"Week {b.get('week')} is {res}; no pickup adds enough for later weeks", 2, "waivers_none")]
+                         f"Week {b.get('week')} is {res}" + ("" if final else "; no pickup adds enough for later weeks"),
+                         2, "waivers_none")]
         why = (f"{whole_pct(m.get('win_prob'))}% to win"
                + (f" and {whole_pct(m['beat_median_prob'])}% to top the median" if m.get("beat_median_prob") is not None else "")
-               + ": no pickup changes this week's result, and none adds enough for later weeks")
+               + (": no pickup changes this week's result" if final else
+                  ": no pickup changes this week's result, and none adds enough for later weeks"))
         return [item("No moves needed this week" if won else "No pickup can save this week", why, 2, "waivers_none")]
     if not steps:
         # Only the positions that hold are named, and "nothing worth claiming" is never said beside
@@ -1007,8 +1031,9 @@ def waivers_plan(b: dict) -> list[dict]:
             if kept:
                 hold.append((lab, kept[0]))
         g = num(best.get("gain"))
-        why = (f"Best is {short(best.get('name'))}, {g:+.1f} a week over {short(best.get('drop'))}, but "
-               f"{best.get('short_of') or 'not worth a claim'}" if g is not None and g > 0 else
+        why = (f"Best is {short(best.get('name'))}, {g:+.1f}{' this' if final else ' a'} week over "
+               f"{short(best.get('drop'))}, but {best.get('short_of') or 'not worth a claim'}" if g is not None and g > 0 else
+               "No free agent adds 0.5+ points to your lineup this week" if final else
                "No free agent adds 0.5+ points a week to your lineup")
         if hold:
             why += (f". {' and '.join(lab for lab, _ in hold)} hold{'s' if len(hold) == 1 else ''}: "
@@ -1018,8 +1043,10 @@ def waivers_plan(b: dict) -> list[dict]:
     out = []
     # Go for it rows whose band carries a bid (waivers.go_for_it_rows): their claim leads with "Go for it".
     go_for_it = {str(g.get("player_id")): g for g in w.get("go_for_it") or [] if g.get("bid")}
-    for s in steps[:2]:
+    # A gamble (waivers.add_reason: no reason) is never a claim suggestion (owner, 1 Jan 2027).
+    for s in [s_ for s_ in steps if (s_.get("add_reason") or {}).get("kind") != "gamble"][:2]:
         add = (s.get("add") or {}).get("name")
+        to = (s.get("add_reason") or {}).get("to")
         drop = (s.get("drop") or {}).get("name")
         # A player whose recent points lean on kick and punt returns says so in the line (ret_note.py;
         # owner, 13 Dec 2026: "it should be stated concisely that it's for/with return yards").
@@ -1067,40 +1094,34 @@ def waivers_plan(b: dict) -> list[dict]:
         if now and later_only and not on_bye(b, s):
             # A free agent valued from a later week who isn't on bye: his game has kicked off (helps_this_week),
             # so he is a claim at the next run, never "Add now".
-            text = f"Claim {an} at the next run, drop {short(drop)}" if drop else f"Claim {an} at the next run"
+            verb = f"Claim {an} at the next run"
         elif now:
-            text = f"Add {an} now, drop {short(drop)}" if drop else f"Add {an} now"
+            verb = f"Add {an} now"
         elif str(ids[0]) in go_for_it and (s.get("bid") or 0) > 0:
             # Go for it (scripts/go_for_it.py): the claim leads with it, the bid being this league's price to win.
-            text = (f"Go for it on {an}: bid ${s.get('bid', 0):g}, drop {short(drop)}" if drop
-                    else f"Go for it on {an}: bid ${s.get('bid', 0):g}")
+            verb = f"Go for it on {an}: bid ${s.get('bid', 0):g}"
         else:
-            text = (f"Claim {an} for ${s.get('bid', 0):g}, drop {short(drop)}" if drop
-                    else f"Claim {an} for ${s.get('bid', 0):g}")
+            verb = f"Claim {an} for ${s.get('bid', 0):g}"
+        text = claim_words(verb, to, drop and short(drop))
         # Once his game has kicked off he can't play for me this week: a this-week-only move goes, and
         # a move valued on later weeks is a claim at the next run, said without this week's numbers.
         later = None
-        if not one and not later_only:
-            later_text = text if not now else (f"Claim {an} at the next run, drop {short(drop)}" if drop
-                                               else f"Claim {an} at the next run")
+        if not one and not later_only and not final:
+            # A reason that is this week's (starts now, covers a starter in doubt, blocks this week's opponent) is
+            # gone with his kickoff: the later claim says only the action and the drop.
+            later_to = None if (s.get("add_reason") or {}).get("kind") in ("start_now", "auto_sub", "block") else to
+            later_text = claim_words(verb if not now else f"Claim {an} at the next run", later_to, drop and short(drop))
             later_why = (f"His game has kicked off, so he helps from next week: {s['gain_ros']:+.1f} a week"
                          f"{f' over {short(drop)}' if drop else ''} rest of season")
             if not now and num(s.get("likely")) is not None:
                 later_why += f", likely winning bid ${s['likely']:g}"
             later = (later_text, later_why)
-        if imp.get("class") == "bench" and num(s.get("gain_ros")) is not None:
-            # The best step is bench depth: say so first, and why the bid is $1 (bid_value caps it).
-            out.append(waiver_item(b, text, f"{BV.LABELS['bench']}: he wouldn't start" + ("" if now else ", so $1 at most")
-                                   + f". {s['gain_ros']:+.1f} a week over {short(drop)} {from_txt or 'rest of season'}",
-                                   1, "claim", ids, ko, later))
-            continue
+        # No "Bench: he wouldn't start" branch: a claim always has a reason (waivers.add_reason), which leads the
+        # text, so the class label is said only when there is none (a library board without reasons).
         bits = []
-        if imp.get("class"):
+        if imp.get("class") and not to:
             bits.append(BV.LABELS.get(imp["class"]) or imp["class"].capitalize())
-        if num(s.get("gain_week")) is not None and not later_only:
-            bits.append(f"{s['gain_week']:+.1f} this week")
-        if num(s.get("gain_ros")) is not None:
-            bits.append(f"{s['gain_ros']:+.1f} a week {from_txt or 'rest of season'}")
+        bits += gain_words(s.get("gain_week"), s.get("gain_ros"), final, from_txt, later_only)
         gb = go_for_it.get(str(ids[0])) if text.startswith("Go for it") else None
         if gb:
             # His reason and the measured rate; the market's "likely" bid would be a second price beside it.
