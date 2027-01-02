@@ -396,7 +396,7 @@ def git(*a) -> str:
     return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
-def ledger_part(walk_rows) -> dict:
+def ledger_part(walk_rows, keep_rows: bool = False) -> dict:
     import grade_ledger as GL
     import own_model_eval as E
     import fs_facts
@@ -481,6 +481,8 @@ def ledger_part(walk_rows) -> dict:
     calib = [r["factors"].get("calib") for r in both if r["factors"].get("calib") is not None]
     live["ledger_intercept_mean"] = float(np.mean(icpt)) if icpt else None
     live["ledger_calib_mean"] = float(np.mean(calib)) if calib else None
+    if keep_rows:                      # score.py (task 2): the graded ledger rows themselves, nothing summarised
+        return {"rows": rows}
     return {"ref": git("rev-parse", "--short", LEDGER_REF).strip(), "weeks_held": sorted(weeks),
             "weeks_without_cached_stats": no_stats, "season": coin(rows), "season_to_week_16": coin([r for r in rows if r["week"] <= 16]), "per_week": per_week,
             "own_model_rows": coin([r for r in rows if r["model_pub"] == "own_model"]),
@@ -646,6 +648,10 @@ def tables(record: bool = False) -> dict:
         print("  input gaps (ledger - walk):", json.dumps({k2: {a: round(b, 3) for a, b in v.items()} for k2, v in g["input_gaps"].items()}))
         for e in g["examples"]:
             print("   ", json.dumps(e))
+    if REPORT.exists():                # task 2's numbers (score.py) live under "score" in the same file: kept
+        old = json.loads(REPORT.read_text())
+        if "score" in old:
+            res["score"] = old["score"]
     REPORT.write_text(json.dumps(res, indent=1, default=str) + "\n")
     print(f"\nwrote {REPORT.relative_to(ROOT)} ({time.time() - t:.0f}s)")
     if record and "error" not in res["ledger"]:
