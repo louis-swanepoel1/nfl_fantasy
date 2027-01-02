@@ -3,7 +3,7 @@
 Scope: every measured claim of five items whose steps ran on Opus (PRs 172, 174, 175, 176, 177), re-run on Fable
 from origin/main 49b42b3d. Findings only: no code, switch, workflow or test changed.
 
-- **Model:** this task (t1, items 1 and 2) ran on Fable 5.2 (`claude-fable-5-2`).
+- **Model:** this task (t1, items 1 and 2) ran on Fable 5.2 (`claude-fable-5-2`). So did t2 (items 3, 4) and t3 (item 5, summary).
 - **Not in owner_decisions.jsonl:** the re-check itself. Worktree and origin/main copies are both 101 lines, 0 with
   "limit resets". Source is the project brief, owner 29 Dec 2026: "For the work completed on opus, if a fable check
   can ensure accuracy on what opus did, I want it to run when the limit resets". The chief of staff should add it.
@@ -12,6 +12,39 @@ from origin/main 49b42b3d. Findings only: no code, switch, workflow or test chan
 - **Pre-registered:** `reports/registry/fable_recheck_b_20270102.jsonl` (commit cc9820c0), primary `all_five_hold`.
 - **Classes:** CONFIRMED, CORRECTED, OVERTURNED, CAN'T CHECK, as the registry fixes them.
 - Times are SAST (UTC + 2); UTC beside each cron. Check time: 2 Jan 2027 13:17 SAST (11:17 UTC).
+
+## Summary
+
+What changed from the previous round and why: New re-check round; numbers in tables, no prose (chief of staff).
+All three tasks ran on Fable 5.2 (`claude-fable-5-2`). Counts are the five diagnostics in the registry.
+
+| item | PR | claims checked | confirmed | corrected | overturned | can't check | verdict |
+|---|---|---|---|---|---|---|---|
+| 1 on-time builds | 172 | 21 | 19 | 0 | 0 | 2 | confirmed |
+| 2 private assets | 174 | 26 | 22 | 0 | 2 | 2 | OVERTURNED on one cause (2 rows) |
+| 3 board parity r2 | 175 | 16 | 9 | 1 | 1 | 5 | OVERTURNED on one claim |
+| 4 others' ledger r1 | 176 | 12 | 9 | 0 | 0 | 3 | confirmed |
+| 5 faster smoke r1 | 177 | 20 | 15 | 4 | 0 | 1 | corrected, nothing overturned (1 flag) |
+| **all five** | | 95 | 74 | 5 | 3 | 13 | **primary all_five_hold: FAIL** (3 rows overturned, 2 causes) |
+
+Overturned: back to the owner
+- **Item 2 (PR 174), 2 rows, 1 cause.** On a checkout with no `data/models` folder `tests.test_assets` fails 1 of 16, so the offline gate fails (4705 tests, failures=1; recorded 4667 OK). The suite is in board.yml's OFFLINE_TESTS: a failed asset fetch would stop the deploy instead of falling back. Not seen live (3 of 3 fetches got 34 files).
+- **Item 3 (PR 175), 1 row.** The fallback store for pre-kickoff win chances is never written: `league_boards.pregame_dir()` raises AttributeError in 6 of 6 CI builds; the warning shows on 12 of 12 live boards.
+
+Corrected (the item's bar still holds)
+| item | what | old | new |
+|---|---|---|---|
+| 3 | others' deploy lag B, median | about 6.5 min (estimate) | 4.85 min (max 6.1; 4 second deploys) |
+| 5 | guard command, local | 349.8 s median of 2 | 573.7 s median of 3 (730.6, 573.7, 532.3), shared machine |
+| 5 | breaks command, local | 327.9 s, 25 of 25 | 445.5 s, 26 of 26 |
+| 5 | speed-up ratio | 6.44x | 3.93x (old before 2,252 s / new after 573.7 s; before not re-measured) |
+| 5 | CI smoke step before | 2,010 to 2,497 s | 1,961 to 2,389 s |
+
+Flagged, not classed overturned (chief of staff to rule)
+- Item 5's local bar (under 600 s) is not reproduced like for like: another job used 0.8 to 4 of the 4 CPUs in every run. First two runs' median 652.2 s (over); median of 3 573.7 s (under); CI 14 of 14 under 600 s, max 597 s.
+- One main build failed at the smoke step (run 53206863324, 2 Jan 00:06 SAST): a real page fault, fixed by PR 179.
+- Item 5's known gap is still open: a "Bench slot" header passes the smoke test.
+- origin/main moved from 49b42b3d to cda8d6a0 (PRs 180 to 182) during task 3; every number here is at 49b42b3d.
 
 ## 1. On-time builds (PR 172, merged 30 Dec 00:29 SAST)
 
@@ -393,3 +426,15 @@ git diff --stat 7618b016 8299ba61 -- tests/
 ```
 
 **Verdict, item 5: corrected, nothing overturned.** 15 confirmed, 4 corrected, 0 overturned, 1 can't check. Corrected: local guard time 349.8 → 573.7 s on a shared machine (one run 730.6 s); breaks 327.9 → 445.5 s; ratio 6.44x → 3.93x; CI before 2,010-2,497 → 1,961-2,389 s.
+
+## PR-ready lines (task 3)
+
+`python3 scripts/dev/pr_ready.py --only tests.test_on_time_builds tests.test_build_due tests.test_ci_gate tests.test_train_workflow tests.test_assets tests.test_assets_missing tests.test_private_assets_ci tests.test_ledger_push tests.test_ledger_others tests.test_smoke_split` (2 Jan 14:30 SAST):
+
+```
+gate: PASS | numpy: Ran 274 tests in 31.318s OK | no numpy: Ran 274 tests in 30.144s OK (skipped=2)
+docs: FAIL | missing lines and tokens: 50
+merge: PASS | no conflicts with origin/main
+```
+
+- docs FAIL is not this report: origin/main moved to cda8d6a0 while the task ran, and its new docs lines (PRs 180 to 182) are not on this branch. `python3 scripts/dev/docs_check.py --base 49b42b3d` (the base this round is pinned to): "missing lines and tokens: 0". No other doc was edited.
